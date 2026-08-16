@@ -1,4 +1,7 @@
 {
+  "badge": {
+    "remove": "Remover {label}"
+  },
   "cards": {
     "screen": {
       "title": "Cartões",
