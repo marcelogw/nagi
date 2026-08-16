@@ -22,6 +22,18 @@ import type { Month } from './month'
 export type CategoryId = Branded<string, 'CategoryId'>
 export type CardId = Branded<string, 'CardId'>
 
+/**
+ * A tag's id is its own normalised slug, not a surrogate `Uuid` — unique,
+ * deterministic, immutable, and readable in the JSON export
+ * (`docs/specs/tags.md`).
+ *
+ * The `Tag` entity itself, its store and its referential invariant belong to
+ * EPIC-015. What lands here is only the reference an entry carries, because
+ * the entries themselves are being shaped now and every field they gain later
+ * is a migration with users on the other side of it.
+ */
+export type TagId = Branded<string, 'TagId'>
+
 /** No invariant governs colour format in Phase 1 — branding it would buy nothing. */
 export type HexColor = string
 
@@ -73,31 +85,53 @@ export type CreditCard = {
   order: number
 }
 
-export type Income = {
+/**
+ * What every entry carries, whichever of the three it is.
+ *
+ * One name per concept: the free-text label was `description` on income and
+ * expenses, `name` on cards, plans and goals, and `source` plus `note` on a
+ * savings entry. It is `name` everywhere now — what the thing is — with
+ * `description` for what is worth remembering later, read in the entry's info
+ * panel and by search.
+ *
+ * `date` carries a day on all three: any screen listing income and expenses in
+ * time order has nothing to sort half its rows by otherwise. No time of day —
+ * the hour a user actually wants is "when did I enter this", which is
+ * `createdAt`. Timestamps are the one kind of field that cannot be backfilled
+ * honestly, which is why they land before the ledger has any data in it.
+ */
+type Entry = {
   id: Uuid
   month: Month
-  description: string
+  date: IsoDate
+  name: string
+  description?: string
   amount: Cents
+  /** Required on every entry, savings included — an entry with no category cannot be grouped, and every column groups. */
+  categoryId: CategoryId
+  createdAt: Timestamp
+  updatedAt: Timestamp
+}
+
+export type Income = Entry & {
+  tagIds?: TagId[]
   /** Set when this row was expanded from a Recurrence rule. */
   recurrenceId?: Uuid
 }
 
-export type Expense = {
-  id: Uuid
-  month: Month
-  description: string
-  amount: Cents
-  categoryId: CategoryId
+export type Expense = Entry & {
   kind: 'fixed' | 'variable'
-  date: IsoDate
+  tagIds?: TagId[]
   recurrenceId?: Uuid
 }
 
 export type RecurrenceTemplate = {
-  description: string
+  name: string
+  description?: string
   amount: Cents
-  /** Expenses only. */
-  categoryId?: CategoryId
+  /** Required, income rules included — the row a rule expands into is an entry, and every entry carries a category. */
+  categoryId: CategoryId
+  tagIds?: TagId[]
 }
 
 /** A single-month deviation from a Recurrence's template, or an omission. */
@@ -127,11 +161,14 @@ export const MAX_TOTAL_INSTALLMENTS = 48
 export type Installment = {
   id: Uuid
   name: string
+  description?: string
   /** Required — never empty. An installment with no card is P-11 in the predecessor. */
   cardId: CardId
   totalInstallments: number
   amountPerInstallment: Cents
   startMonth: Month
+  /** On the plan; every occurrence inherits it (`docs/specs/tags.md`). */
+  tagIds?: TagId[]
 }
 
 /** Derived, never stored — present in month M when `0 <= monthDiff(startMonth, M) < totalInstallments`. */
@@ -142,13 +179,12 @@ export type InstallmentOccurrence = {
   month: Month
 }
 
-export type SavingsEntry = {
-  id: Uuid
-  month: Month
-  amount: Cents
-  date: IsoDate
-  source?: string
-  note?: string
+/**
+ * No `tagIds`: a `Goal` already models money set aside for something
+ * (`docs/specs/tags.md`). `categoryId` answers what the money was set aside
+ * *as*, `goalId` what it was set aside *for*, and most saving has no goal.
+ */
+export type SavingsEntry = Entry & {
   goalId?: Uuid
   /** `false` = forecast, `true` = actually transferred. Goal progress counts only confirmed entries. */
   confirmed: boolean

@@ -2,7 +2,6 @@ import type {
   Category,
   CategoryId,
   CategoryType,
-  Expense,
   Recurrence,
   RecurrenceException,
 } from './entities'
@@ -199,16 +198,23 @@ export function reorderCategories(
   })
 }
 
-/** Reassigns every expense pointing at `fromId` to `toId`, across all months — used when a category is deleted. */
-export function reassignExpensesCategory(
-  expenses: Readonly<Record<Month, Expense[]>>,
+/**
+ * Reassigns every entry pointing at `fromId` to `toId`, across all months —
+ * used when a category is deleted.
+ *
+ * Generic over the entry, not expense-shaped: income and savings entries each
+ * carry a required category too, and a per-collection copy of this loop is how
+ * one of the three gets forgotten and left on an id that no longer resolves.
+ */
+export function reassignEntriesCategory<T extends { categoryId: CategoryId }>(
+  entries: Readonly<Record<Month, T[]>>,
   fromId: CategoryId,
   toId: CategoryId,
-): Record<Month, Expense[]> {
-  const result: Record<Month, Expense[]> = {}
-  for (const [month, monthExpenses] of Object.entries(expenses)) {
-    result[month as Month] = monthExpenses.map((expense) =>
-      expense.categoryId === fromId ? { ...expense, categoryId: toId } : expense,
+): Record<Month, T[]> {
+  const result: Record<Month, T[]> = {}
+  for (const [month, rows] of Object.entries(entries)) {
+    result[month as Month] = rows.map((row) =>
+      row.categoryId === fromId ? { ...row, categoryId: toId } : row,
     )
   }
   return result

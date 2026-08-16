@@ -1,7 +1,7 @@
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 import { immer } from 'zustand/middleware/immer'
-import { reassignExpensesCategory, reassignRecurrencesCategory } from '@/domain/categories'
+import { reassignEntriesCategory, reassignRecurrencesCategory } from '@/domain/categories'
 import type { CategoryId, Expense, Income, Recurrence, SavingsEntry } from '@/domain/entities'
 import type { Month } from '@/domain/month'
 import { indexedDbAdapter } from '@/persistence/db'
@@ -19,7 +19,7 @@ export type LedgerData = {
 }
 
 export type LedgerState = LedgerData & {
-  /** Reassigns every expense and recurrence reference from `fromId` to `toId` — used when a category or card is deleted. */
+  /** Reassigns every entry and recurrence reference from `fromId` to `toId` — used when a category is deleted. */
   reassignCategory: (fromId: CategoryId, toId: CategoryId) => void
 }
 
@@ -33,7 +33,12 @@ export const useLedgerStore = create<LedgerState>()(
 
       reassignCategory: (fromId, toId) => {
         set((state) => {
-          state.expenses = reassignExpensesCategory(state.expenses, fromId, toId)
+          // All four collections, not just expenses: income and savings
+          // entries each carry a required category, so skipping either leaves
+          // it on an id the deletion just removed (invariant 3).
+          state.incomes = reassignEntriesCategory(state.incomes, fromId, toId)
+          state.expenses = reassignEntriesCategory(state.expenses, fromId, toId)
+          state.savingsEntries = reassignEntriesCategory(state.savingsEntries, fromId, toId)
           state.recurrences = reassignRecurrencesCategory(state.recurrences, fromId, toId)
         })
       },

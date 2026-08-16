@@ -1,5 +1,7 @@
 import type {
   Category,
+  CategoryId,
+  CategoryType,
   CreditCard,
   Expense,
   Goal,
@@ -53,7 +55,7 @@ export function validate(state: DomainState): ValidationResult {
   const report = (entity: string, id: string, reason: string) =>
     violations.push({ entity, id, reason })
 
-  const categoryIds = new Set(state.categories.map((c) => c.id))
+  const categoryTypes = new Map(state.categories.map((c) => [c.id, c.type]))
   const cardIds = new Set(state.creditCards.map((c) => c.id))
   const goalIds = new Set(state.goals.map((g) => g.id))
 
@@ -69,11 +71,30 @@ export function validate(state: DomainState): ValidationResult {
     }
   }
 
+  // Invariant 3 — categoryId resolves to an existing category, *of the entry's
+  // own type*. Resolving is not enough on its own: an income filed under an
+  // expense category is a live id, and the whole reason the type exists is
+  // that every column groups on it.
+  const checkCategory = (
+    entity: string,
+    id: string,
+    categoryId: CategoryId,
+    expected: CategoryType,
+  ) => {
+    const type = categoryTypes.get(categoryId)
+    if (type === undefined) {
+      report(entity, id, `categoryId does not resolve to a category: ${categoryId}`)
+    } else if (type !== expected) {
+      report(entity, id, `categoryId "${categoryId}" is a ${type} category, not ${expected}`)
+    }
+  }
+
   for (const [key, rows] of Object.entries(state.incomes)) {
     checkMonthKey('Income', key, key)
     for (const income of rows) {
       checkAmount('Income', income.id, income.amount)
       checkMonthKey('Income', income.id, income.month)
+      checkCategory('Income', income.id, income.categoryId, 'income')
     }
   }
 
@@ -82,14 +103,7 @@ export function validate(state: DomainState): ValidationResult {
     for (const expense of rows) {
       checkAmount('Expense', expense.id, expense.amount)
       checkMonthKey('Expense', expense.id, expense.month)
-      // Invariant 3 — Expense.categoryId resolves to an existing category.
-      if (!categoryIds.has(expense.categoryId)) {
-        report(
-          'Expense',
-          expense.id,
-          `categoryId does not resolve to a category: ${expense.categoryId}`,
-        )
-      }
+      checkCategory('Expense', expense.id, expense.categoryId, 'expense')
     }
   }
 
@@ -98,6 +112,7 @@ export function validate(state: DomainState): ValidationResult {
     for (const entry of rows) {
       checkAmount('SavingsEntry', entry.id, entry.amount)
       checkMonthKey('SavingsEntry', entry.id, entry.month)
+      checkCategory('SavingsEntry', entry.id, entry.categoryId, 'savings')
       // Invariant 9 — SavingsEntry.goalId, when present, resolves to an existing goal.
       if (entry.goalId !== undefined && !goalIds.has(entry.goalId)) {
         report('SavingsEntry', entry.id, `goalId does not resolve to a goal: ${entry.goalId}`)
@@ -167,6 +182,15 @@ export function validate(state: DomainState): ValidationResult {
   for (const recurrence of state.recurrences) {
     checkMonthKey('Recurrence', recurrence.id, recurrence.startMonth)
     checkAmount('Recurrence', recurrence.id, recurrence.template.amount)
+    // A rule's template outlives every row it has already expanded into, so a
+    // category it points at has to hold on its own — invariant 3 over the
+    // template, with the rule's own kind as the expected type.
+    checkCategory(
+      'Recurrence',
+      recurrence.id,
+      recurrence.template.categoryId,
+      recurrence.kind === 'income' ? 'income' : 'expense',
+    )
     // Invariant 8 — a closed Recurrence has endMonth >= startMonth.
     if (recurrence.endMonth !== null) {
       checkMonthKey('Recurrence', recurrence.id, recurrence.endMonth)

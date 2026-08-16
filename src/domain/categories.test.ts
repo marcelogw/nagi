@@ -10,12 +10,12 @@ import {
   InvalidCategoryIdError,
   normalizeCategoryId,
   ProtectedCategoryError,
-  reassignExpensesCategory,
+  reassignEntriesCategory,
   reassignRecurrencesCategory,
   reorderCategories,
   requireCategory,
 } from './categories'
-import type { Category, CategoryId, CategoryType, Expense, Recurrence } from './entities'
+import type { Category, CategoryId, CategoryType, Expense, Income, Recurrence } from './entities'
 import { SYSTEM_CATEGORY_IDS } from './entities'
 import type { Cents } from './money'
 import type { Month } from './month'
@@ -41,7 +41,7 @@ function makeRecurrence(
     startMonth: '2026-01' as Month,
     endMonth: null,
     template: {
-      description: 'x',
+      name: 'x',
       amount: 100 as Cents,
       categoryId: templateCategoryId as CategoryId,
     },
@@ -53,11 +53,13 @@ function makeExpense(id: string, categoryId: string, month: Month): Expense {
   return {
     id: id as never,
     month,
-    description: 'x',
+    name: 'x',
     amount: 100 as Cents,
     categoryId: categoryId as CategoryId,
     kind: 'variable',
     date: '2026-08-01' as never,
+    createdAt: '2026-08-01T00:00:00.000Z' as never,
+    updatedAt: '2026-08-01T00:00:00.000Z' as never,
   }
 }
 
@@ -172,7 +174,7 @@ describe('reorderCategories', () => {
   })
 })
 
-describe('reassignExpensesCategory', () => {
+describe('reassignEntriesCategory', () => {
   it('reassigns every expense pointing at fromId to toId, across all months', () => {
     const expenses: Record<Month, Expense[]> = {
       ['2026-07' as Month]: [makeExpense('e1', 'lazer', '2026-07' as Month)],
@@ -182,7 +184,7 @@ describe('reassignExpensesCategory', () => {
       ],
     }
 
-    const result = reassignExpensesCategory(
+    const result = reassignEntriesCategory(
       expenses,
       'lazer' as CategoryId,
       SYSTEM_CATEGORY_IDS.expense,
@@ -198,7 +200,7 @@ describe('reassignExpensesCategory', () => {
       ['2026-07' as Month]: [makeExpense('e1', 'health', '2026-07' as Month)],
     }
 
-    const result = reassignExpensesCategory(
+    const result = reassignEntriesCategory(
       expenses,
       'lazer' as CategoryId,
       SYSTEM_CATEGORY_IDS.expense,
@@ -213,9 +215,36 @@ describe('reassignExpensesCategory', () => {
     }
     const snapshot = structuredClone(expenses)
 
-    reassignExpensesCategory(expenses, 'lazer' as CategoryId, SYSTEM_CATEGORY_IDS.expense)
+    reassignEntriesCategory(expenses, 'lazer' as CategoryId, SYSTEM_CATEGORY_IDS.expense)
 
     expect(expenses).toEqual(snapshot)
+  })
+
+  // The generic is the point: income and savings entries carry a required
+  // category too, and an expense-shaped helper only ever reached one of three.
+  it('reassigns any entry that carries a categoryId, not only expenses', () => {
+    const incomes: Record<Month, Income[]> = {
+      ['2026-07' as Month]: [
+        {
+          id: 'i1' as never,
+          month: '2026-07' as Month,
+          date: '2026-07-01' as never,
+          name: 'Bonus',
+          amount: 100 as Cents,
+          categoryId: 'freela' as CategoryId,
+          createdAt: '2026-07-01T00:00:00.000Z' as never,
+          updatedAt: '2026-07-01T00:00:00.000Z' as never,
+        },
+      ],
+    }
+
+    const result = reassignEntriesCategory(
+      incomes,
+      'freela' as CategoryId,
+      SYSTEM_CATEGORY_IDS.income,
+    )
+
+    expect(result['2026-07' as Month]?.[0]?.categoryId).toBe(SYSTEM_CATEGORY_IDS.income)
   })
 })
 

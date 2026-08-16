@@ -1,9 +1,14 @@
 import { del, get, keys, set } from 'idb-keyval'
 import { beforeEach, describe, expect, it } from 'vitest'
-import type { CategoryId, Expense, Income, Recurrence } from '@/domain/entities'
+import { SYSTEM_CATEGORY_IDS, type CategoryId, type Income } from '@/domain/entities'
 import type { Uuid } from '@/domain/ids'
-import type { Cents } from '@/domain/money'
 import type { Month } from '@/domain/month'
+import {
+  makeExpense,
+  makeIncome,
+  makeRecurrence,
+  makeSavingsEntry,
+} from '@/domain/testing/fixtures'
 import { LEDGER_STORAGE_KEY, useLedgerStore } from './ledger-store'
 
 describe('useLedgerStore', () => {
@@ -35,12 +40,10 @@ describe('useLedgerStore', () => {
   })
 
   it('updates state via setState correctly and persists to IndexedDB', async () => {
-    const sampleIncome: Income = {
+    const sampleIncome: Income = makeIncome({
       id: '11111111-1111-4111-8111-111111111111' as Uuid,
       month: '2026-08' as Month,
-      description: 'Salary',
-      amount: 500000 as Cents,
-    }
+    })
 
     useLedgerStore.setState({
       incomes: {
@@ -62,12 +65,10 @@ describe('useLedgerStore', () => {
   })
 
   it('rehydrates state from IndexedDB end-to-end', async () => {
-    const sampleIncome: Income = {
+    const sampleIncome: Income = makeIncome({
       id: '22222222-2222-4222-8222-222222222222' as Uuid,
       month: '2026-09' as Month,
-      description: 'Freelance',
-      amount: 150000 as Cents,
-    }
+    })
 
     const payload = JSON.stringify({
       state: {
@@ -90,39 +91,53 @@ describe('useLedgerStore', () => {
 
   describe('reassignCategory', () => {
     it('reassigns matching expenses and recurrence references from fromId to toId', () => {
-      const expense: Expense = {
-        id: 'e1' as never,
-        month: '2026-08' as Month,
-        description: 'Milk',
-        amount: 500 as Cents,
-        categoryId: 'groceries' as CategoryId,
-        kind: 'variable',
-        date: '2026-08-01' as never,
-      }
-      const recurrence: Recurrence = {
-        id: 'r1' as Uuid,
-        kind: 'expense',
-        startMonth: '2026-01' as Month,
-        endMonth: null,
-        template: {
-          description: 'Rent',
-          amount: 100000 as Cents,
-          categoryId: 'groceries' as CategoryId,
-        },
-        exceptions: {},
-      }
-
       useLedgerStore.setState({
         incomes: {},
-        expenses: { ['2026-08' as Month]: [expense] },
+        expenses: {
+          ['2026-08' as Month]: [makeExpense({ categoryId: 'groceries' as CategoryId })],
+        },
         savingsEntries: {},
-        recurrences: [recurrence],
+        recurrences: [
+          makeRecurrence({
+            template: {
+              name: 'Rent',
+              amount: 100000 as never,
+              categoryId: 'groceries' as CategoryId,
+            },
+          }),
+        ],
       })
 
-      useLedgerStore.getState().reassignCategory('groceries' as CategoryId, 'other' as CategoryId)
+      useLedgerStore
+        .getState()
+        .reassignCategory('groceries' as CategoryId, SYSTEM_CATEGORY_IDS.expense)
 
-      expect(useLedgerStore.getState().expenses['2026-08' as Month]?.[0]?.categoryId).toBe('other')
-      expect(useLedgerStore.getState().recurrences[0]?.template.categoryId).toBe('other')
+      expect(useLedgerStore.getState().expenses['2026-08' as Month]?.[0]?.categoryId).toBe(
+        SYSTEM_CATEGORY_IDS.expense,
+      )
+      expect(useLedgerStore.getState().recurrences[0]?.template.categoryId).toBe(
+        SYSTEM_CATEGORY_IDS.expense,
+      )
+    })
+
+    // Income and savings entries carry a required category too. Reaching only
+    // expenses and recurrences left both pointing at the id just deleted.
+    it('reaches incomes and savings entries, not just expenses and recurrences', () => {
+      useLedgerStore.setState({
+        incomes: { ['2026-08' as Month]: [makeIncome({ categoryId: 'freela' as CategoryId })] },
+        expenses: {},
+        savingsEntries: {
+          ['2026-08' as Month]: [makeSavingsEntry({ categoryId: 'freela' as CategoryId })],
+        },
+        recurrences: [],
+      })
+
+      useLedgerStore.getState().reassignCategory('freela' as CategoryId, 'other-x' as CategoryId)
+
+      expect(useLedgerStore.getState().incomes['2026-08' as Month]?.[0]?.categoryId).toBe('other-x')
+      expect(useLedgerStore.getState().savingsEntries['2026-08' as Month]?.[0]?.categoryId).toBe(
+        'other-x',
+      )
     })
   })
 })

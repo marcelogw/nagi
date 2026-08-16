@@ -13,9 +13,16 @@ import type {
 import { SYSTEM_CATEGORY_IDS } from './entities'
 import type { Cents } from './money'
 import type { Month } from './month'
-import type { IsoDate, Timestamp } from './date'
+import type { Timestamp } from './date'
 import type { Uuid } from './ids'
 import { type DomainState, validate } from './invariants'
+import {
+  makeExpense,
+  makeIncome,
+  makeRecurrence,
+  makeSavingsEntry,
+  systemCategories as makeSystemCategories,
+} from './testing/fixtures'
 
 // Casts throughout: these are hand-built fixtures for a validator that exists
 // specifically to catch data that never went through the domain's own
@@ -32,16 +39,7 @@ const timestamp = (value: string) => value as Timestamp
 const PLACEHOLDER_COLOR = 'brand-ink'
 
 /** One system category per type — invariant 4 wants all three, so every fixture starts from them. */
-const systemCategories: Category[] = Object.entries(SYSTEM_CATEGORY_IDS).map(
-  ([type, id], index) => ({
-    id,
-    type: type as Category['type'],
-    color: PLACEHOLDER_COLOR,
-    icon: null,
-    isSystem: true,
-    order: index,
-  }),
-)
+const systemCategories: Category[] = makeSystemCategories()
 
 const groceriesCategory: Category = {
   id: 'groceries' as CategoryId,
@@ -83,9 +81,7 @@ describe('invariant 1 — every Month key is well-formed', () => {
   it('rejects a malformed month key on the ledger record', () => {
     const state = emptyState()
     state.incomes = {
-      [month('banana')]: [
-        { id: uuid('i1'), month: month('banana'), description: 'x', amount: cents(100) },
-      ],
+      [month('banana')]: [makeIncome({ id: uuid('i1'), month: month('banana') })],
     }
 
     const result = validate(state)
@@ -99,9 +95,7 @@ describe('invariant 2 — amounts are non-negative integers', () => {
   it('rejects a negative income amount', () => {
     const state = emptyState()
     const m = month('2026-07')
-    state.incomes = {
-      [m]: [{ id: uuid('i1'), month: m, description: 'x', amount: cents(-100) }],
-    }
+    state.incomes = { [m]: [makeIncome({ id: uuid('i1'), month: m, amount: cents(-100) })] }
 
     const result = validate(state)
 
@@ -109,19 +103,15 @@ describe('invariant 2 — amounts are non-negative integers', () => {
   })
 })
 
-describe('invariant 3 — Expense.categoryId resolves to an existing category', () => {
+describe('invariant 3 — an entry categoryId resolves to a category of its own type', () => {
   it('rejects an expense filed under an unknown category', () => {
     const state = emptyState()
     const m = month('2026-07')
-    const expense: Expense = {
+    const expense: Expense = makeExpense({
       id: uuid('e1'),
       month: m,
-      description: 'x',
-      amount: cents(100),
       categoryId: 'ghost' as CategoryId,
-      kind: 'variable',
-      date: '2026-07-01' as IsoDate,
-    }
+    })
     state.expenses = { [m]: [expense] }
 
     expect(validate(state).ok).toBe(false)
@@ -131,18 +121,61 @@ describe('invariant 3 — Expense.categoryId resolves to an existing category', 
     const state = emptyState()
     state.categories.push(groceriesCategory)
     const m = month('2026-07')
-    const expense: Expense = {
+    const expense: Expense = makeExpense({
       id: uuid('e1'),
       month: m,
-      description: 'x',
-      amount: cents(100),
       categoryId: groceriesCategory.id,
-      kind: 'variable',
-      date: '2026-07-01' as IsoDate,
-    }
+    })
     state.expenses = { [m]: [expense] }
 
     expect(validate(state)).toEqual({ ok: true })
+  })
+
+  it('rejects an income filed under an unknown category', () => {
+    const state = emptyState()
+    const m = month('2026-07')
+    state.incomes = { [m]: [makeIncome({ month: m, categoryId: 'ghost' as CategoryId })] }
+
+    expect(validate(state).ok).toBe(false)
+  })
+
+  it('rejects a savings entry filed under an unknown category', () => {
+    const state = emptyState()
+    const m = month('2026-07')
+    state.savingsEntries = {
+      [m]: [makeSavingsEntry({ month: m, categoryId: 'ghost' as CategoryId })],
+    }
+
+    expect(validate(state).ok).toBe(false)
+  })
+
+  // The defect three system categories exist to make unrepresentable: with one
+  // global `other`, an income landed on an expense category and the id still
+  // resolved, so nothing reported it.
+  it('rejects an income filed under an expense category, even though the id resolves', () => {
+    const state = emptyState()
+    state.categories.push(groceriesCategory)
+    const m = month('2026-07')
+    state.incomes = { [m]: [makeIncome({ month: m, categoryId: groceriesCategory.id })] }
+
+    expect(validate(state).ok).toBe(false)
+  })
+
+  it('rejects a recurrence template filed under a category of the wrong kind', () => {
+    const state = emptyState()
+    state.recurrences = [
+      makeRecurrence({
+        id: uuid('r1'),
+        kind: 'income',
+        template: {
+          name: 'Salary',
+          amount: cents(100000),
+          categoryId: SYSTEM_CATEGORY_IDS.expense,
+        },
+      }),
+    ]
+
+    expect(validate(state).ok).toBe(false)
   })
 })
 
@@ -262,14 +295,12 @@ describe('invariant 7 — totalInstallments is between 2 and 48', () => {
 describe('invariant 8 — a closed Recurrence has endMonth >= startMonth', () => {
   it('rejects an endMonth before startMonth', () => {
     const state = emptyState()
-    const recurrence: Recurrence = {
+    const recurrence: Recurrence = makeRecurrence({
       id: uuid('r1'),
       kind: 'income',
       startMonth: month('2026-07'),
       endMonth: month('2026-06'),
-      template: { description: 'Salary', amount: cents(100000) },
-      exceptions: {},
-    }
+    })
     state.recurrences = [recurrence]
 
     expect(validate(state).ok).toBe(false)
@@ -277,14 +308,12 @@ describe('invariant 8 — a closed Recurrence has endMonth >= startMonth', () =>
 
   it('accepts an open-ended recurrence (endMonth null)', () => {
     const state = emptyState()
-    const recurrence: Recurrence = {
+    const recurrence: Recurrence = makeRecurrence({
       id: uuid('r1'),
       kind: 'income',
       startMonth: month('2026-07'),
       endMonth: null,
-      template: { description: 'Salary', amount: cents(100000) },
-      exceptions: {},
-    }
+    })
     state.recurrences = [recurrence]
 
     expect(validate(state)).toEqual({ ok: true })
@@ -295,14 +324,11 @@ describe('invariant 9 — SavingsEntry.goalId, when present, resolves to an exis
   it('rejects a savings entry pointing at an unknown goal', () => {
     const state = emptyState()
     const m = month('2026-07')
-    const entry: SavingsEntry = {
+    const entry: SavingsEntry = makeSavingsEntry({
       id: uuid('s1'),
       month: m,
-      amount: cents(100),
-      date: '2026-07-01' as IsoDate,
-      confirmed: true,
       goalId: uuid('ghost'),
-    }
+    })
     state.savingsEntries = { [m]: [entry] }
 
     expect(validate(state).ok).toBe(false)

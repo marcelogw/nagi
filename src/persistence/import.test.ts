@@ -1,7 +1,13 @@
 import { describe, expect, it } from 'vitest'
-import type { IsoDate, Timestamp } from '@/domain/date'
+import type { Timestamp } from '@/domain/date'
 import type { CardId, CategoryId } from '@/domain/entities'
-import { systemCategories } from '@/domain/testing/fixtures'
+import {
+  makeExpense,
+  makeIncome,
+  makeRecurrence,
+  makeSavingsEntry,
+  systemCategories,
+} from '@/domain/testing/fixtures'
 import type { Uuid } from '@/domain/ids'
 import type { Cents } from '@/domain/money'
 import type { Month } from '@/domain/month'
@@ -116,17 +122,7 @@ describe('persistence/import', () => {
       creditCards: [],
       incomes: {},
       expenses: {
-        '2026-08': [
-          {
-            id: 'exp-1' as Uuid,
-            month: '2026-08' as Month,
-            description: 'Invalid Expense',
-            amount: 1000 as Cents,
-            categoryId: 'non-existent' as CategoryId,
-            kind: 'variable' as const,
-            date: '2026-08-05' as IsoDate,
-          },
-        ],
+        '2026-08': [makeExpense({ id: 'exp-1' as Uuid, categoryId: 'non-existent' as CategoryId })],
       },
       savingsEntries: {},
       recurrences: [],
@@ -209,57 +205,26 @@ describe('persistence/import', () => {
     }
 
     const initialLedger = {
-      incomes: {
-        '2026-08': [
-          {
-            id: 'inc-1' as Uuid,
-            month: '2026-08' as Month,
-            description: 'Salary',
-            amount: 300000 as Cents,
-          },
-        ],
-      },
+      incomes: { '2026-08': [makeIncome({ id: 'inc-1' as Uuid })] },
       expenses: {
-        '2026-08': [
-          {
-            id: 'exp-1' as Uuid,
-            month: '2026-08' as Month,
-            description: 'Lunch',
-            amount: 2500 as Cents,
-            categoryId: 'cat-food' as CategoryId,
-            kind: 'variable' as const,
-            date: '2026-08-05' as IsoDate,
-          },
-        ],
+        '2026-08': [makeExpense({ id: 'exp-1' as Uuid, categoryId: 'cat-food' as CategoryId })],
       },
       savingsEntries: {
-        '2026-08': [
-          {
-            id: 'sav-1' as Uuid,
-            month: '2026-08' as Month,
-            amount: 50000 as Cents,
-            date: '2026-08-05' as IsoDate,
-            confirmed: true,
-            goalId: 'goal-1' as Uuid,
-          },
-        ],
+        '2026-08': [makeSavingsEntry({ id: 'sav-1' as Uuid, goalId: 'goal-1' as Uuid })],
       },
       recurrences: [
-        {
+        makeRecurrence({
           id: 'rec-1' as Uuid,
-          kind: 'expense' as const,
-          startMonth: '2026-01' as Month,
-          endMonth: null,
           template: {
-            description: 'Sub',
+            name: 'Sub',
             amount: 1500 as Cents,
             categoryId: 'cat-food' as CategoryId,
           },
           exceptions: {
-            '2026-05': { skip: true },
-            '2026-06': { override: { amount: 2000 as Cents } },
+            ['2026-05' as Month]: { skip: true },
+            ['2026-06' as Month]: { override: { amount: 2000 as Cents } },
           },
-        },
+        }),
       ],
     }
 

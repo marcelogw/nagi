@@ -17,6 +17,7 @@ import type {
 } from '@/domain/entities'
 import { SYSTEM_CATEGORY_IDS } from '@/domain/entities'
 import type { Uuid } from '@/domain/ids'
+import { makeExpense } from '@/domain/testing/fixtures'
 import type { Cents } from '@/domain/money'
 import type { Month } from '@/domain/month'
 import { CATALOG_STORAGE_KEY, useCatalogStore } from './catalog-store'
@@ -265,15 +266,7 @@ describe('useCatalogStore', () => {
       })
 
       it('reassigns expenses pointing at the deleted category to the system category', () => {
-        const expense: Expense = {
-          id: 'e1' as never,
-          month: '2026-08' as Month,
-          description: 'Milk',
-          amount: 500 as Cents,
-          categoryId: 'groceries' as CategoryId,
-          kind: 'variable',
-          date: '2026-08-01' as never,
-        }
+        const expense: Expense = makeExpense({ categoryId: 'groceries' as CategoryId })
         useLedgerStore.setState({
           incomes: {},
           expenses: { ['2026-08' as Month]: [expense] },
