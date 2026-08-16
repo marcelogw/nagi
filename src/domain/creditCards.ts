@@ -1,4 +1,4 @@
-import type { CardId, CreditCard, Installment } from './entities'
+import type { CardId, CreditCard, Installment, Recurrence, RecurrenceException } from './entities'
 import { add, ZERO_CENTS, type Cents } from './money'
 import { diffMonths, type Month } from './month'
 
@@ -62,6 +62,68 @@ export function reassignInstallmentsCard(
   return installments.map((installment) =>
     installment.cardId === fromId ? { ...installment, cardId: toId } : installment,
   )
+}
+
+/**
+ * Reassigns every entry pointing at `fromId` to `toId`, across all months —
+ * the ledger half of a card deletion.
+ *
+ * Instalments were the only holders of a `cardId`, so a card deletion stopped
+ * at `planning-store`. An expense carries one now, and a reference with no
+ * cascade is a dangling id the next import reports (invariant 6).
+ */
+export function reassignEntriesCard<T extends { cardId?: CardId }>(
+  entries: Readonly<Record<Month, T[]>>,
+  fromId: CardId,
+  toId: CardId,
+): Record<Month, T[]> {
+  const result: Record<Month, T[]> = {}
+  for (const [month, rows] of Object.entries(entries)) {
+    result[month as Month] = rows.map((row) =>
+      row.cardId === fromId ? { ...row, cardId: toId } : row,
+    )
+  }
+  return result
+}
+
+/**
+ * Reassigns `fromId` to `toId` inside every recurrence that references it —
+ * its template, and any exception override.
+ *
+ * The mirror of `reassignRecurrencesCategory`, and for the same reason: a
+ * rule's template outlives the rows it has already expanded into, so a card id
+ * left there resurfaces the next time the rule expands.
+ */
+export function reassignRecurrencesCard(
+  recurrences: readonly Recurrence[],
+  fromId: CardId,
+  toId: CardId,
+): Recurrence[] {
+  return recurrences.map((recurrence) => {
+    const template =
+      recurrence.template.cardId === fromId
+        ? { ...recurrence.template, cardId: toId }
+        : recurrence.template
+
+    const exceptions = Object.fromEntries(
+      Object.entries(recurrence.exceptions).map(([month, exception]) => [
+        month,
+        reassignExceptionCard(exception, fromId, toId),
+      ]),
+    ) as Record<Month, RecurrenceException>
+
+    return { ...recurrence, template, exceptions }
+  })
+}
+
+function reassignExceptionCard(
+  exception: RecurrenceException,
+  fromId: CardId,
+  toId: CardId,
+): RecurrenceException {
+  if ('skip' in exception) return exception
+  if (exception.override.cardId !== fromId) return exception
+  return { override: { ...exception.override, cardId: toId } }
 }
 
 /**

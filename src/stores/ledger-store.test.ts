@@ -1,6 +1,6 @@
 import { del, get, keys, set } from 'idb-keyval'
 import { beforeEach, describe, expect, it } from 'vitest'
-import { SYSTEM_CATEGORY_IDS, type CategoryId, type Income } from '@/domain/entities'
+import { SYSTEM_CATEGORY_IDS, type CardId, type CategoryId, type Income } from '@/domain/entities'
 import type { Uuid } from '@/domain/ids'
 import type { Month } from '@/domain/month'
 import {
@@ -138,6 +138,51 @@ describe('useLedgerStore', () => {
       expect(useLedgerStore.getState().savingsEntries['2026-08' as Month]?.[0]?.categoryId).toBe(
         'other-x',
       )
+    })
+  })
+
+  describe('reassignCard', () => {
+    it('reassigns expenses and recurrence templates charged to the deleted card', () => {
+      useLedgerStore.setState({
+        incomes: {},
+        expenses: { ['2026-08' as Month]: [makeExpense({ cardId: 'nubank' as CardId })] },
+        savingsEntries: {},
+        recurrences: [
+          makeRecurrence({
+            template: {
+              name: 'Streaming',
+              amount: 1500 as never,
+              categoryId: SYSTEM_CATEGORY_IDS.expense,
+              cardId: 'nubank' as CardId,
+            },
+          }),
+        ],
+      })
+
+      useLedgerStore.getState().reassignCard('nubank' as CardId, 'itau' as CardId)
+
+      expect(useLedgerStore.getState().expenses['2026-08' as Month]?.[0]?.cardId).toBe('itau')
+      expect(useLedgerStore.getState().recurrences[0]?.template.cardId).toBe('itau')
+    })
+
+    it('leaves an expense on another card, and one on no card, untouched', () => {
+      useLedgerStore.setState({
+        incomes: {},
+        expenses: {
+          ['2026-08' as Month]: [
+            makeExpense({ id: 'e1' as never, cardId: 'itau' as CardId }),
+            makeExpense({ id: 'e2' as never }),
+          ],
+        },
+        savingsEntries: {},
+        recurrences: [],
+      })
+
+      useLedgerStore.getState().reassignCard('nubank' as CardId, 'inter' as CardId)
+
+      const expenses = useLedgerStore.getState().expenses['2026-08' as Month]
+      expect(expenses?.[0]?.cardId).toBe('itau')
+      expect(expenses?.[1]?.cardId).toBeUndefined()
     })
   })
 })

@@ -121,6 +121,16 @@ export type Income = Entry & {
 
 export type Expense = Entry & {
   kind: 'fixed' | 'variable'
+  /**
+   * A card expense with no installment plan behind it — "Fatura — outros ·
+   * Nubank" in the anchor, unrepresentable before this and drawable only by
+   * inventing a one-month plan that would then show up in every plan total.
+   *
+   * Optional, and checked like every other reference: present means it
+   * resolves to an existing card (invariant 6). An optional field is exactly
+   * where a dangling id survives an import unnoticed.
+   */
+  cardId?: CardId
   tagIds?: TagId[]
   recurrenceId?: Uuid
 }
@@ -131,6 +141,8 @@ export type RecurrenceTemplate = {
   amount: Cents
   /** Required, income rules included — the row a rule expands into is an entry, and every entry carries a category. */
   categoryId: CategoryId
+  /** Same reference, same invariant, as the expense a rule expands into. */
+  cardId?: CardId
   tagIds?: TagId[]
 }
 

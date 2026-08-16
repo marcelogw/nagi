@@ -165,7 +165,11 @@ export const useCatalogStore = create<CatalogState>()(
           state.creditCards = remaining
         })
 
+        // Both halves: instalments live in planning, expenses and recurrence
+        // templates in the ledger. Instalments were once the only holders of a
+        // card id, and stopping there is now a dangling reference.
         usePlanningStore.getState().reassignCard(id, reassignToId)
+        useLedgerStore.getState().reassignCard(id, reassignToId)
       },
 
       reorderCards: (orderedIds) => {

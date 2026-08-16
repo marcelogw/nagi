@@ -406,6 +406,21 @@ describe('useCatalogStore', () => {
         expect(usePlanningStore.getState().installments[0]?.cardId).toBe('itau')
       })
 
+      // Instalments were once the only holders of a card id, so the cascade
+      // stopped at planning-store. An expense holds one now.
+      it('reassigns the ledger too, not only the instalments', () => {
+        useLedgerStore.setState({
+          incomes: {},
+          expenses: { ['2026-08' as Month]: [makeExpense({ cardId: 'nubank' as CardId })] },
+          savingsEntries: {},
+          recurrences: [],
+        })
+
+        useCatalogStore.getState().deleteCard('nubank' as CardId, 'itau' as CardId)
+
+        expect(useLedgerStore.getState().expenses['2026-08' as Month]?.[0]?.cardId).toBe('itau')
+      })
+
       it('throws InvalidCardReassignmentError when reassignToId equals id', () => {
         expect(() =>
           useCatalogStore.getState().deleteCard('nubank' as CardId, 'nubank' as CardId),

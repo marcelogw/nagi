@@ -239,7 +239,48 @@ describe('invariant 5 — order is contiguous from 0', () => {
   })
 })
 
-describe('invariant 6 — Installment.cardId resolves to an existing card', () => {
+describe('invariant 6 — a cardId resolves to an existing card', () => {
+  it('rejects an expense charged to a card that does not exist', () => {
+    const state = emptyState()
+    const m = month('2026-07')
+    state.expenses = { [m]: [makeExpense({ month: m, cardId: 'ghost' as CardId })] }
+
+    expect(validate(state).ok).toBe(false)
+  })
+
+  it('accepts an expense charged to a card that exists', () => {
+    const state = emptyState()
+    state.creditCards = [card]
+    const m = month('2026-07')
+    state.expenses = { [m]: [makeExpense({ month: m, cardId: card.id })] }
+
+    expect(validate(state)).toEqual({ ok: true })
+  })
+
+  it('accepts an expense with no card at all — the field is optional', () => {
+    const state = emptyState()
+    const m = month('2026-07')
+    state.expenses = { [m]: [makeExpense({ month: m })] }
+
+    expect(validate(state)).toEqual({ ok: true })
+  })
+
+  it('rejects a recurrence template charged to a card that does not exist', () => {
+    const state = emptyState()
+    state.recurrences = [
+      makeRecurrence({
+        template: {
+          name: 'Streaming',
+          amount: cents(1500),
+          categoryId: SYSTEM_CATEGORY_IDS.expense,
+          cardId: 'ghost' as CardId,
+        },
+      }),
+    ]
+
+    expect(validate(state).ok).toBe(false)
+  })
+
   it('rejects an installment against a card that does not exist', () => {
     const state = emptyState()
     const installment: Installment = {

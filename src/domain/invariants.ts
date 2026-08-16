@@ -1,4 +1,5 @@
 import type {
+  CardId,
   Category,
   CategoryId,
   CategoryType,
@@ -89,6 +90,13 @@ export function validate(state: DomainState): ValidationResult {
     }
   }
 
+  // Invariant 6 — a cardId, wherever it appears, resolves to an existing card.
+  const checkCard = (entity: string, id: string, cardId: CardId | undefined) => {
+    if (cardId !== undefined && !cardIds.has(cardId)) {
+      report(entity, id, `cardId does not resolve to a card: ${cardId}`)
+    }
+  }
+
   for (const [key, rows] of Object.entries(state.incomes)) {
     checkMonthKey('Income', key, key)
     for (const income of rows) {
@@ -104,6 +112,7 @@ export function validate(state: DomainState): ValidationResult {
       checkAmount('Expense', expense.id, expense.amount)
       checkMonthKey('Expense', expense.id, expense.month)
       checkCategory('Expense', expense.id, expense.categoryId, 'expense')
+      checkCard('Expense', expense.id, expense.cardId)
     }
   }
 
@@ -158,14 +167,7 @@ export function validate(state: DomainState): ValidationResult {
   checkContiguousOrder('CreditCard', state.creditCards)
 
   for (const installment of state.installments) {
-    // Invariant 6 — Installment.cardId resolves to an existing card.
-    if (!cardIds.has(installment.cardId)) {
-      report(
-        'Installment',
-        installment.id,
-        `cardId does not resolve to a card: ${installment.cardId}`,
-      )
-    }
+    checkCard('Installment', installment.id, installment.cardId)
     // Invariant 7 — 2 <= totalInstallments <= 48, integer.
     const n = installment.totalInstallments
     if (!Number.isInteger(n) || n < MIN_TOTAL_INSTALLMENTS || n > MAX_TOTAL_INSTALLMENTS) {
@@ -191,6 +193,7 @@ export function validate(state: DomainState): ValidationResult {
       recurrence.template.categoryId,
       recurrence.kind === 'income' ? 'income' : 'expense',
     )
+    checkCard('Recurrence', recurrence.id, recurrence.template.cardId)
     // Invariant 8 — a closed Recurrence has endMonth >= startMonth.
     if (recurrence.endMonth !== null) {
       checkMonthKey('Recurrence', recurrence.id, recurrence.endMonth)
