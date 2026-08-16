@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Month } from '@/domain/month'
 import { systemCategories } from '@/domain/testing/fixtures'
-import { buildSnapshot, toJson } from './export'
+import { buildSnapshot, SNAPSHOT_VERSION, toJson } from './export'
 
 describe('persistence/export', () => {
   const catalogState = {
@@ -22,7 +22,7 @@ describe('persistence/export', () => {
     goals: [],
   }
 
-  it('buildSnapshot constructs snapshot with version 1 and ISO timestamp', () => {
+  it('buildSnapshot constructs snapshot with the current version and an ISO timestamp', () => {
     const fixedNow = 1700000000000
     const snapshot = buildSnapshot({
       catalog: catalogState,
@@ -31,7 +31,7 @@ describe('persistence/export', () => {
       now: () => fixedNow,
     })
 
-    expect(snapshot.version).toBe(1)
+    expect(snapshot.version).toBe(SNAPSHOT_VERSION)
     expect(snapshot.exportedAt).toBe(new Date(fixedNow).toISOString())
     expect(snapshot.categories).toEqual(catalogState.categories)
     expect(snapshot.creditCards).toEqual(catalogState.creditCards)

@@ -2,7 +2,7 @@ import { validate } from '@/domain/invariants'
 import type { CatalogData } from '@/stores/catalog-store'
 import type { LedgerData } from '@/stores/ledger-store'
 import type { PlanningData } from '@/stores/planning-store'
-import type { Snapshot } from './export'
+import { SNAPSHOT_VERSION, type Snapshot } from './export'
 
 export type ImportResult = { ok: true } | { ok: false; errors: string[] }
 
@@ -28,6 +28,12 @@ export function parseSnapshot(
 
   if (typeof parsed['version'] !== 'number') {
     errors.push('Snapshot missing or invalid "version" field')
+  } else if (parsed['version'] !== SNAPSHOT_VERSION) {
+    // Named as a version mismatch rather than left to fail as a dozen invariant
+    // violations further down, which is one root cause reported a dozen times.
+    errors.push(
+      `Snapshot version ${parsed['version']} is not supported — this app reads version ${SNAPSHOT_VERSION}`,
+    )
   }
   if (typeof parsed['exportedAt'] !== 'string') {
     errors.push('Snapshot missing or invalid "exportedAt" field')

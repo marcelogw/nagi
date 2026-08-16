@@ -15,13 +15,13 @@ import { CATALOG_STORAGE_KEY, useCatalogStore } from '@/stores/catalog-store'
 import { LEDGER_STORAGE_KEY, useLedgerStore } from '@/stores/ledger-store'
 import { PLANNING_STORAGE_KEY, usePlanningStore } from '@/stores/planning-store'
 import { indexedDbAdapter } from './db'
-import { buildSnapshot, toJson } from './export'
+import { buildSnapshot, SNAPSHOT_VERSION, toJson } from './export'
 import { commitSnapshot, parseSnapshot } from './import'
 
 describe('persistence/import', () => {
   it('parseSnapshot parses valid JSON snapshot', () => {
     const validSnapshot = {
-      version: 1,
+      version: SNAPSHOT_VERSION,
       exportedAt: '2026-08-05T12:00:00.000Z',
       categories: systemCategories(),
       creditCards: [],
@@ -58,7 +58,7 @@ describe('persistence/import', () => {
 
   it('parseSnapshot returns errors for missing or invalid top-level fields', () => {
     const validBase = {
-      version: 1,
+      version: SNAPSHOT_VERSION,
       exportedAt: '2026-08-05T12:00:00.000Z',
       categories: [],
       creditCards: [],
@@ -72,6 +72,12 @@ describe('persistence/import', () => {
     }
 
     expect(parseSnapshot(JSON.stringify({ ...validBase, version: '1' })).ok).toBe(false)
+    // A v1 backup used to pass shape validation and fall over at the
+    // invariants instead — a dozen violations for one root cause.
+    const stale = parseSnapshot(JSON.stringify({ ...validBase, version: 1 }))
+    expect(stale.ok).toBe(false)
+    if (!stale.ok) expect(stale.errors[0]).toContain('version 1 is not supported')
+    expect(parseSnapshot(JSON.stringify({ ...validBase, version: 99 })).ok).toBe(false)
     expect(parseSnapshot(JSON.stringify({ ...validBase, horizon: 12 })).ok).toBe(false)
     expect(parseSnapshot(JSON.stringify({ ...validBase, exportedAt: 123 })).ok).toBe(false)
     expect(parseSnapshot(JSON.stringify({ ...validBase, categories: 'invalid' })).ok).toBe(false)
@@ -120,7 +126,7 @@ describe('persistence/import', () => {
 
     // Snapshot containing an expense with invalid categoryId 'non-existent'
     const invalidSnapshot = {
-      version: 1,
+      version: SNAPSHOT_VERSION,
       exportedAt: '2026-08-05T12:00:00.000Z',
       categories: systemCategories(),
       creditCards: [],
