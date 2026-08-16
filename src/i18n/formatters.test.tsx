@@ -13,6 +13,13 @@ function Currency({ cents }: { cents: number }) {
   return <output>{format.currency(cents)}</output>
 }
 
+function CurrencyParts({ cents, signed }: { cents: number; signed?: boolean }) {
+  const format = useFormatters()
+  const { main, fraction } = format.currencyParts(cents, { signed })
+
+  return <output>{`${main} | ${fraction}`}</output>
+}
+
 function MonthName({ month }: { month: Month }) {
   const format = useFormatters()
 
@@ -46,6 +53,32 @@ describe('format.currency', () => {
     render(<Currency cents={123_456} />, { locale: 'pt-BR' })
 
     expect(formatted()).toHaveTextContent('US$ 1.234,56')
+  })
+})
+
+describe('format.currencyParts', () => {
+  beforeEach(() => {
+    useSettingsStore.setState({ currency: 'BRL' })
+  })
+
+  it('splits the amount where the locale puts its decimal separator', () => {
+    render(<CurrencyParts cents={123_456} />, { locale: 'pt-BR' })
+
+    // The separator travels with the cents: `MoneyText` sets that half quieter,
+    // and a `main` ending in a lone comma would read as a typo.
+    expect(formatted()).toHaveTextContent('R$ 1.234 | ,56')
+  })
+
+  it('splits at the same place when the locale moves the separator', () => {
+    render(<CurrencyParts cents={123_456} />)
+
+    expect(formatted()).toHaveTextContent('R$1,234 | .56')
+  })
+
+  it('shows the sign of a positive amount only when asked', () => {
+    render(<CurrencyParts cents={123_456} signed />)
+
+    expect(formatted()).toHaveTextContent('+R$1,234 | .56')
   })
 })
 

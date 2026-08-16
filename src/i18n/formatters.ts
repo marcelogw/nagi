@@ -1,4 +1,4 @@
-import { useFormatter } from 'use-intl'
+import { useFormatter, useLocale } from 'use-intl'
 import { monthToDate, type Month } from '@/domain/month'
 import { useSettingsStore } from '@/stores/settings-store'
 
@@ -13,6 +13,7 @@ import { useSettingsStore } from '@/stores/settings-store'
  */
 export function useFormatters() {
   const format = useFormatter()
+  const locale = useLocale()
   const currency = useSettingsStore((state) => state.currency)
 
   return {
@@ -22,6 +23,42 @@ export function useFormatters() {
      * text. The currency is a setting, not a property of the language.
      */
     currency: (cents: number) => format.number(cents / 100, { style: 'currency', currency }),
+
+    /**
+     * The same amount, split where `MoneyText` needs to break it: everything
+     * up to the decimal separator, and the separator plus the cents.
+     *
+     * It lives here rather than in the component because the split is a
+     * *formatting* decision — which glyph separates the two halves is a
+     * property of the locale, not of the markup — and the design system's rule
+     * is that money becomes text exactly once, at this boundary.
+     *
+     * `Intl.NumberFormat` is reached for directly because `use-intl` returns a
+     * finished string and offers no `formatToParts`. The locale is the app's
+     * own (`useLocale`), never the browser's — that distinction is the whole
+     * reason this module exists.
+     */
+    currencyParts: (cents: number, { signed = false }: { signed?: boolean } = {}) => {
+      const parts = new Intl.NumberFormat(locale, {
+        style: 'currency',
+        currency,
+        signDisplay: signed ? 'always' : 'auto',
+      }).formatToParts(cents / 100)
+
+      const isFraction = (part: Intl.NumberFormatPart) =>
+        part.type === 'decimal' || part.type === 'fraction'
+
+      return {
+        main: parts
+          .filter((part) => !isFraction(part))
+          .map((part) => part.value)
+          .join(''),
+        fraction: parts
+          .filter(isFraction)
+          .map((part) => part.value)
+          .join(''),
+      }
+    },
 
     /** The localised month name, via `monthToDate` — never `new Date(month)`. */
     month: (month: Month) =>
