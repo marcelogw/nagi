@@ -9,7 +9,7 @@ import {
   makeRecurrence,
   makeSavingsEntry,
 } from '@/domain/testing/fixtures'
-import { LEDGER_STORAGE_KEY, useLedgerStore } from './ledger-store'
+import { LEDGER_STORAGE_KEY, LEDGER_STORE_VERSION, useLedgerStore } from './ledger-store'
 
 describe('useLedgerStore', () => {
   beforeEach(async () => {
@@ -77,7 +77,7 @@ describe('useLedgerStore', () => {
     const rawStored = await get(LEDGER_STORAGE_KEY)
     expect(rawStored).toBeDefined()
     const parsed = typeof rawStored === 'string' ? JSON.parse(rawStored) : rawStored
-    expect(parsed.version).toBe(1)
+    expect(parsed.version).toBe(LEDGER_STORE_VERSION)
     expect(parsed.state.incomes['2026-08']).toEqual([sampleIncome])
   })
 
@@ -96,7 +96,7 @@ describe('useLedgerStore', () => {
         savingsEntries: {},
         recurrences: [],
       },
-      version: 1,
+      version: LEDGER_STORE_VERSION,
     })
 
     await set(LEDGER_STORAGE_KEY, payload)

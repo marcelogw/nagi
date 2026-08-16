@@ -20,7 +20,7 @@ import type { Uuid } from '@/domain/ids'
 import { makeExpense } from '@/domain/testing/fixtures'
 import type { Cents } from '@/domain/money'
 import type { Month } from '@/domain/month'
-import { CATALOG_STORAGE_KEY, useCatalogStore } from './catalog-store'
+import { CATALOG_STORAGE_KEY, CATALOG_STORE_VERSION, useCatalogStore } from './catalog-store'
 import { useLedgerStore } from './ledger-store'
 import { usePlanningStore } from './planning-store'
 
@@ -102,7 +102,7 @@ describe('useCatalogStore', () => {
     const rawStored = await get(CATALOG_STORAGE_KEY)
     expect(rawStored).toBeDefined()
     const parsed = typeof rawStored === 'string' ? JSON.parse(rawStored) : rawStored
-    expect(parsed.version).toBe(1)
+    expect(parsed.version).toBe(CATALOG_STORE_VERSION)
     expect(parsed.state.creditCards).toEqual([sampleCard])
   })
 
@@ -121,7 +121,7 @@ describe('useCatalogStore', () => {
         categories: [],
         creditCards: [sampleCard],
       },
-      version: 1,
+      version: CATALOG_STORE_VERSION,
     })
 
     await set(CATALOG_STORAGE_KEY, payload)

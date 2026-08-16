@@ -1,0 +1,249 @@
+import { describe, expect, it } from 'vitest'
+import type { IsoDate } from '@/domain/date'
+import { SYSTEM_CATEGORY_IDS, type CategoryId } from '@/domain/entities'
+import type { Uuid } from '@/domain/ids'
+import { validate, type DomainState } from '@/domain/invariants'
+import type { Cents } from '@/domain/money'
+import { lastMonthOfYear, type Month } from '@/domain/month'
+import {
+  CATALOG_MIGRATIONS,
+  LEDGER_MIGRATIONS,
+  makeLedgerV1ToV2,
+  migrateCatalogV1ToV2,
+} from './migrations'
+
+// The two halves are one migration: the catalogue alone leaves every stored
+// income and savings entry without the category v2 made required, and the
+// ledger alone points them at system categories that do not exist yet. Both are
+// exercised here, and then run together through `validate` — which is where the
+// real regression shows up, on the next load rather than in either half.
+
+const MIGRATED_AT = new Date(2026, 7, 16, 10, 0, 0).getTime()
+const migrateLedger = makeLedgerV1ToV2(() => MIGRATED_AT)
+
+/** A v1 catalogue: one system category with the old global id, every other one an expense. */
+function catalogV1() {
+  return {
+    categories: [
+      { id: 'other' as CategoryId, color: 'brand-ink', icon: null, isSystem: true, order: 0 },
+      {
+        id: 'groceries' as CategoryId,
+        color: 'brand-ink',
+        icon: 'shopping-cart',
+        isSystem: false,
+        order: 1,
+      },
+      {
+        id: 'pets' as CategoryId,
+        customLabel: 'Pets',
+        color: 'brand-ink',
+        icon: 'cat',
+        isSystem: false,
+        order: 2,
+      },
+    ],
+    creditCards: [],
+  }
+}
+
+/** A v1 ledger: no category on income or savings, no timestamps, no horizon. */
+function ledgerV1() {
+  return {
+    incomes: {
+      ['2026-08' as Month]: [
+        {
+          id: 'inc-1' as Uuid,
+          month: '2026-08' as Month,
+          description: 'Salary',
+          amount: 300000 as Cents,
+        },
+      ],
+    },
+    expenses: {
+      ['2026-08' as Month]: [
+        {
+          id: 'exp-1' as Uuid,
+          month: '2026-08' as Month,
+          description: 'Lunch',
+          amount: 2500 as Cents,
+          categoryId: 'groceries' as CategoryId,
+          kind: 'variable' as const,
+          date: '2026-08-05' as IsoDate,
+        },
+      ],
+    },
+    savingsEntries: {
+      ['2026-08' as Month]: [
+        {
+          id: 'sav-1' as Uuid,
+          month: '2026-08' as Month,
+          amount: 50000 as Cents,
+          date: '2026-08-05' as IsoDate,
+          source: 'Bonus',
+          note: 'half of it',
+          confirmed: true,
+        },
+      ],
+    },
+    recurrences: [
+      {
+        id: 'rec-income' as Uuid,
+        kind: 'income' as const,
+        startMonth: '2026-01' as Month,
+        endMonth: null,
+        template: { description: 'Salary', amount: 300000 as Cents },
+        exceptions: {},
+      },
+      {
+        id: 'rec-expense' as Uuid,
+        kind: 'expense' as const,
+        startMonth: '2026-01' as Month,
+        endMonth: null,
+        template: {
+          description: 'Rent',
+          amount: 180000 as Cents,
+          categoryId: 'groceries' as CategoryId,
+        },
+        exceptions: {},
+      },
+    ],
+  }
+}
+
+describe('catalogue v1 -> v2', () => {
+  it('maps the single `other` onto other-expense, keeping it protected', () => {
+    const { categories } = migrateCatalogV1ToV2(catalogV1())
+
+    expect(categories.find((c) => c.id === 'other')).toBeUndefined()
+    expect(categories.find((c) => c.id === SYSTEM_CATEGORY_IDS.expense)).toMatchObject({
+      type: 'expense',
+      isSystem: true,
+    })
+  })
+
+  it('seeds the two system categories v1 never had', () => {
+    const { categories } = migrateCatalogV1ToV2(catalogV1())
+
+    expect(
+      categories
+        .filter((c) => c.isSystem)
+        .map((c) => c.id)
+        .toSorted(),
+    ).toEqual(Object.values(SYSTEM_CATEGORY_IDS).toSorted())
+  })
+
+  it('backfills type on every user-created category, and keeps order contiguous', () => {
+    const { categories } = migrateCatalogV1ToV2(catalogV1())
+
+    expect(categories.find((c) => c.id === 'pets')).toMatchObject({
+      type: 'expense',
+      customLabel: 'Pets',
+    })
+    // Every category v1 could hold was an expense; only the two seeded system
+    // categories are of another type.
+    expect(categories.filter((c) => c.type !== 'expense').map((c) => c.id)).toEqual([
+      SYSTEM_CATEGORY_IDS.income,
+      SYSTEM_CATEGORY_IDS.savings,
+    ])
+    expect(categories.map((c) => c.order)).toEqual([...categories.keys()])
+  })
+})
+
+describe('ledger v1 -> v2', () => {
+  it('injects other-income on every stored income, and gives it a day', () => {
+    const { incomes } = migrateLedger(ledgerV1())
+
+    expect(incomes['2026-08' as Month]?.[0]).toMatchObject({
+      categoryId: SYSTEM_CATEGORY_IDS.income,
+      name: 'Salary',
+      date: '2026-08-01',
+    })
+  })
+
+  it('injects other-savings, and moves source/note onto name/description', () => {
+    const { savingsEntries } = migrateLedger(ledgerV1())
+
+    expect(savingsEntries['2026-08' as Month]?.[0]).toMatchObject({
+      categoryId: SYSTEM_CATEGORY_IDS.savings,
+      name: 'Bonus',
+      description: 'half of it',
+    })
+  })
+
+  it('keeps an expense on its own category, and renames its description', () => {
+    const { expenses } = migrateLedger(ledgerV1())
+
+    expect(expenses['2026-08' as Month]?.[0]).toMatchObject({
+      categoryId: 'groceries',
+      name: 'Lunch',
+    })
+  })
+
+  // `categoryId` on a template was "expenses only" in v1, so every income rule
+  // is missing it outright — and a rule outlives every row it expanded into.
+  it('gives an income recurrence template the category it never had', () => {
+    const { recurrences } = migrateLedger(ledgerV1())
+
+    expect(recurrences[0]?.template).toMatchObject({
+      categoryId: SYSTEM_CATEGORY_IDS.income,
+      name: 'Salary',
+    })
+    expect(recurrences[1]?.template.categoryId).toBe('groceries')
+  })
+
+  it('stamps the migration clock on rows that predate createdAt/updatedAt', () => {
+    const { incomes } = migrateLedger(ledgerV1())
+    const stamp = new Date(MIGRATED_AT).toISOString()
+
+    expect(incomes['2026-08' as Month]?.[0]).toMatchObject({ createdAt: stamp, updatedAt: stamp })
+  })
+
+  it('gives a v1 ledger the horizon it never carried', () => {
+    expect(migrateLedger(ledgerV1()).horizon).toBe(lastMonthOfYear(new Date(MIGRATED_AT)))
+  })
+})
+
+describe('both halves together', () => {
+  const planning = { installments: [], goals: [] }
+
+  it('produces a state that passes every invariant', () => {
+    const catalog = migrateCatalogV1ToV2(catalogV1())
+    const ledger = migrateLedger(ledgerV1())
+
+    expect(validate({ ...catalog, ...ledger, ...planning })).toEqual({ ok: true })
+  })
+
+  it('fails on the pre-v2 catalogue when only the ledger half runs', () => {
+    const ledger = migrateLedger(ledgerV1())
+    const stale = catalogV1() as unknown as Pick<DomainState, 'categories' | 'creditCards'>
+
+    expect(validate({ ...stale, ...ledger, ...planning }).ok).toBe(false)
+  })
+
+  it('fails on the pre-v2 ledger when only the catalogue half runs', () => {
+    const catalog = migrateCatalogV1ToV2(catalogV1())
+    const stale = ledgerV1() as unknown as Pick<
+      DomainState,
+      'incomes' | 'expenses' | 'savingsEntries' | 'recurrences'
+    >
+
+    expect(validate({ ...catalog, ...stale, ...planning, horizon: '2026-12' as Month }).ok).toBe(
+      false,
+    )
+  })
+})
+
+// The registries are what the stores actually reach for; a migration exported
+// but never registered is the same as no migration at all.
+describe('registry wiring', () => {
+  it('registers a v1 migration for both stores that reached v2', () => {
+    expect(typeof CATALOG_MIGRATIONS[1]).toBe('function')
+    expect(typeof LEDGER_MIGRATIONS[1]).toBe('function')
+  })
+
+  it('runs the registered ledger migration against the live clock', () => {
+    const migrated = (LEDGER_MIGRATIONS[1] as (s: unknown) => { horizon: Month })(ledgerV1())
+
+    expect(migrated.horizon).toBe(lastMonthOfYear())
+  })
+})

@@ -34,6 +34,9 @@ import { usePlanningStore } from './planning-store'
 
 export const CATALOG_STORAGE_KEY = 'nagi-catalog'
 
+/** Bumped to 2 by EPIC-005: `Category.type`, and one system category per type. */
+export const CATALOG_STORE_VERSION = 2
+
 /** The persisted/exported shape — no actions. What `persistence/export.ts` and `import.ts` read and write. */
 export type CatalogData = {
   categories: Category[]
@@ -183,12 +186,12 @@ export const useCatalogStore = create<CatalogState>()(
     {
       name: CATALOG_STORAGE_KEY,
       storage: createAdapterStorage(indexedDbAdapter),
-      version: 1,
+      version: CATALOG_STORE_VERSION,
       migrate: (persistedState, version) =>
         migrate({
           key: CATALOG_STORAGE_KEY,
           storedVersion: version,
-          targetVersion: 1,
+          targetVersion: CATALOG_STORE_VERSION,
           state: persistedState as CatalogState,
           now: Date.now,
           adapter: indexedDbAdapter,

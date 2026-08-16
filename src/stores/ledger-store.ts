@@ -19,6 +19,9 @@ import { createAdapterStorage } from '@/persistence/storage-adapter'
 
 export const LEDGER_STORAGE_KEY = 'nagi-ledger'
 
+/** Bumped to 2 by EPIC-005: a required category on every entry, and the horizon. */
+export const LEDGER_STORE_VERSION = 2
+
 /** The persisted/exported shape — no actions. What `persistence/export.ts` and `import.ts` read and write. */
 export type LedgerData = {
   incomes: Record<Month, Income[]>
@@ -81,12 +84,12 @@ export const useLedgerStore = create<LedgerState>()(
     {
       name: LEDGER_STORAGE_KEY,
       storage: createAdapterStorage(indexedDbAdapter),
-      version: 1,
+      version: LEDGER_STORE_VERSION,
       migrate: (persistedState, version) =>
         migrate({
           key: LEDGER_STORAGE_KEY,
           storedVersion: version,
-          targetVersion: 1,
+          targetVersion: LEDGER_STORE_VERSION,
           state: persistedState as LedgerState,
           now: Date.now,
           adapter: indexedDbAdapter,
