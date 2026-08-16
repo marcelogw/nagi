@@ -152,6 +152,12 @@ Nothing ships on the strength of "it compiles". Before a change is called done:
 3. **Look at it.** Drive the screen, capture a screenshot, compare it side by side with the
    design artefact and with an existing screen. An agent has no eyes by default — the
    screenshot is the eyes.
+   **Headless, always — never open a visible browser window.** A window that pops up steals
+   keyboard focus from whoever is at the machine, and a screenshot taken headless is the same
+   screenshot. `npm run test:e2e` is already headless; `.mcp.json` pins the Chrome DevTools
+   server to `--headless --isolated`; and anything that still insists on a window goes through
+   `xvfb-run -a <command>`, which gives it a display nobody is looking at. **Never drive the
+   maintainer's own Chrome** — that opens tabs in the session they are working in.
 4. Both themes, and both breakpoints (the <960px rail → TabBar switch).
 5. The pitfalls linked from the feature's spec are verified as *not reproduced*.
 6. A second instance reviews the diff before it reaches `master`.
