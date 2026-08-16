@@ -27,6 +27,7 @@ import { newId } from '@/domain/ids'
 import type { Cents } from '@/domain/money'
 import { indexedDbAdapter } from '@/persistence/db'
 import { migrate } from '@/persistence/migrate'
+import { CATALOG_MIGRATIONS } from '@/persistence/migrations'
 import { createAdapterStorage } from '@/persistence/storage-adapter'
 import { useLedgerStore } from './ledger-store'
 import { usePlanningStore } from './planning-store'
@@ -191,6 +192,7 @@ export const useCatalogStore = create<CatalogState>()(
           state: persistedState as CatalogState,
           now: Date.now,
           adapter: indexedDbAdapter,
+          migrations: CATALOG_MIGRATIONS,
         }),
     },
   ),

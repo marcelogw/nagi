@@ -14,6 +14,7 @@ import type {
 import { lastMonthOfYear, type Month } from '@/domain/month'
 import { indexedDbAdapter } from '@/persistence/db'
 import { migrate } from '@/persistence/migrate'
+import { LEDGER_MIGRATIONS } from '@/persistence/migrations'
 import { createAdapterStorage } from '@/persistence/storage-adapter'
 
 export const LEDGER_STORAGE_KEY = 'nagi-ledger'
@@ -89,6 +90,7 @@ export const useLedgerStore = create<LedgerState>()(
           state: persistedState as LedgerState,
           now: Date.now,
           adapter: indexedDbAdapter,
+          migrations: LEDGER_MIGRATIONS,
         }),
     },
   ),

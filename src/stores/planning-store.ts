@@ -5,6 +5,7 @@ import { reassignInstallmentsCard } from '@/domain/creditCards'
 import type { CardId, Goal, Installment } from '@/domain/entities'
 import { indexedDbAdapter } from '@/persistence/db'
 import { migrate } from '@/persistence/migrate'
+import { PLANNING_MIGRATIONS } from '@/persistence/migrations'
 import { createAdapterStorage } from '@/persistence/storage-adapter'
 
 export const PLANNING_STORAGE_KEY = 'nagi-planning'
@@ -44,6 +45,7 @@ export const usePlanningStore = create<PlanningState>()(
           state: persistedState as PlanningState,
           now: Date.now,
           adapter: indexedDbAdapter,
+          migrations: PLANNING_MIGRATIONS,
         }),
     },
   ),

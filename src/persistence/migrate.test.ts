@@ -1,10 +1,17 @@
 import { describe, expect, it } from 'vitest'
 import { indexedDbAdapter } from './db'
-import { MIGRATIONS, migrate, MissingMigrationError, type Migration } from './migrate'
+import { migrate, MissingMigrationError, type Migration } from './migrate'
+import { CATALOG_MIGRATIONS, LEDGER_MIGRATIONS, PLANNING_MIGRATIONS } from './migrations'
 
 describe('persistence/migrate', () => {
-  it('MIGRATIONS registry is exported and empty by default', () => {
-    expect(MIGRATIONS).toEqual({})
+  // A single global registry keyed by version alone runs the catalogue's
+  // `1 -> 2` over ledger state the moment both stores reach v2. Each store owns
+  // its own map, and `migrations` is required so none can fall back to a shared
+  // one by omission.
+  it('each store has its own registry', () => {
+    expect(CATALOG_MIGRATIONS).not.toBe(LEDGER_MIGRATIONS)
+    expect(LEDGER_MIGRATIONS).not.toBe(PLANNING_MIGRATIONS)
+    expect(PLANNING_MIGRATIONS).toEqual({})
   })
 
   it('MissingMigrationError has correct name and version properties', () => {
@@ -26,6 +33,7 @@ describe('persistence/migrate', () => {
       state: initialState,
       now: clock,
       adapter: indexedDbAdapter,
+      migrations: {},
     })
 
     expect(result).toBe(initialState)
@@ -44,6 +52,7 @@ describe('persistence/migrate', () => {
         state: initialState,
         now: clock,
         adapter: indexedDbAdapter,
+        migrations: {},
       }),
     ).rejects.toThrow(MissingMigrationError)
 
@@ -55,6 +64,7 @@ describe('persistence/migrate', () => {
         state: initialState,
         now: clock,
         adapter: indexedDbAdapter,
+        migrations: {},
       })
     } catch (err) {
       expect(err).toBeInstanceOf(MissingMigrationError)

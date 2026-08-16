@@ -2,8 +2,14 @@ import type { StorageAdapter } from './storage-adapter'
 
 export type Migration<From = unknown, To = unknown> = (state: From) => To
 
-/** Application migration registry, empty by default for app version 1. */
-export const MIGRATIONS: Record<number, Migration<unknown, unknown>> = {}
+/**
+ * One store's migrations, keyed by the version each one migrates *from*.
+ *
+ * Per store, never global. A single registry keyed by version alone means the
+ * catalogue's `1 -> 2` runs over ledger state the moment both stores reach v2,
+ * and the key that decides it — the version — is the one thing they share.
+ */
+export type MigrationRegistry = Record<number, Migration<unknown, unknown>>
 
 export class MissingMigrationError extends Error {
   readonly version: number
@@ -22,7 +28,8 @@ export type MigrateParams<T> = {
   state: T
   now: () => number
   adapter: StorageAdapter
-  migrations?: Record<number, Migration<unknown, unknown>>
+  /** Required, and the caller's own — see `MigrationRegistry`. */
+  migrations: MigrationRegistry
 }
 
 /**
@@ -32,7 +39,7 @@ export type MigrateParams<T> = {
  * and executes migrations sequentially without mutating input state.
  */
 export async function migrate<T>(params: MigrateParams<T>): Promise<T> {
-  const { key, storedVersion, targetVersion, state, now, adapter, migrations = MIGRATIONS } = params
+  const { key, storedVersion, targetVersion, state, now, adapter, migrations } = params
 
   if (storedVersion === targetVersion) {
     return state
