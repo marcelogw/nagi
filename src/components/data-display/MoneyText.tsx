@@ -1,0 +1,53 @@
+import { cn } from '@/lib/utils'
+import type { Cents } from '@/domain/money'
+import { useFormatters } from '@/i18n/formatters'
+
+type MoneyTextProps = {
+  /** Integer cents. Never a float and never a pre-formatted string. */
+  value: Cents
+  /** Always show the sign, so an income reads `+` rather than merely lacking a `−`. */
+  signed?: boolean
+  /** What the amount *is*, which is what decides its colour. */
+  tone?: 'income' | 'expense'
+}
+
+/**
+ * An amount, rendered.
+ *
+ * The one contract that does not cross over from the design repo: its
+ * `MoneyText.d.ts` takes a signed float and a `locale`/`currency` pair, and
+ * ours takes `Cents` and reads both settings from the app. Money is an integer
+ * everywhere it is stored, passed or calculated; it becomes text exactly once,
+ * here, through `useFormatters()`.
+ *
+ * There is no `size` prop either. The design's is "any CSS length", which is an
+ * arbitrary value by another name — the size comes from whatever type role the
+ * caller sets on the surrounding element, and this span inherits it.
+ *
+ * Tabular figures so columns of amounts line up by contract rather than by
+ * luck, and `--font-sans` explicitly: Nunito carries no `tnum`, so an amount
+ * that inherited the heading family would align by accident (see the note in
+ * `tokens/typography.css`).
+ *
+ * The cents are quieter than the integer part — a `<small>` at reduced opacity,
+ * exactly as the specimen draws it. An expense is `--foreground`, never red and
+ * never `--expense`: that token is a data-viz slate for fills, unreadable as
+ * text. Red on a grocery bill would turn ordinary spending into an error.
+ */
+export function MoneyText({ value, signed = false, tone }: MoneyTextProps) {
+  const format = useFormatters()
+  const { main, fraction } = format.currencyParts(value, { signed })
+
+  return (
+    <span
+      className={cn(
+        'numeric font-sans whitespace-nowrap',
+        tone === 'income' && 'text-success-text',
+        tone === 'expense' && 'text-foreground',
+      )}
+    >
+      {main}
+      {fraction ? <small className="opacity-55">{fraction}</small> : null}
+    </span>
+  )
+}
