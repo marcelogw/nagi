@@ -15,6 +15,7 @@ a new catalogue plus a registry entry and changes nothing in this file.
 | savings entry | `savingsEntry`, `SavingsEntry` — set aside, not spent |
 | net balance | `netBalance` — what the month leaves |
 | goal | `goal`, `Goal` |
+| objectives | `objectives` — the seeded savings category for money put aside towards a plan. Not `goals`: a `Goal` is its own entity, tracked against a target, and one name means one thing |
 | installment plan | `installmentPlan`, `InstallmentPlan`; one month's share is an `installment` |
 | credit card | `creditCard`, `CreditCard` |
 | category | `category`, `Category` — the *kind* of an operation, single-valued, mandatory |

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { IsoDate, Timestamp } from '@/domain/date'
 import type { CardId, CategoryId } from '@/domain/entities'
+import { systemCategories } from '@/domain/testing/fixtures'
 import type { Uuid } from '@/domain/ids'
 import type { Cents } from '@/domain/money'
 import type { Month } from '@/domain/month'
@@ -16,16 +17,7 @@ describe('persistence/import', () => {
     const validSnapshot = {
       version: 1,
       exportedAt: '2026-08-05T12:00:00.000Z',
-      categories: [
-        {
-          id: 'other',
-          // check-patterns-ignore-next-line: test fixture hex color
-          color: '#808080',
-          icon: 'folder',
-          isSystem: true,
-          order: 0,
-        },
-      ],
+      categories: systemCategories(),
       creditCards: [],
       incomes: {},
       expenses: {},
@@ -98,16 +90,7 @@ describe('persistence/import', () => {
   it('commitSnapshot rejects snapshot with domain invariant violations without mutating stores', () => {
     // Set up initial store state
     const initialCatalog = {
-      categories: [
-        {
-          id: 'other' as CategoryId,
-          // check-patterns-ignore-next-line: test fixture hex color
-          color: '#808080',
-          icon: 'folder',
-          isSystem: true,
-          order: 0,
-        },
-      ],
+      categories: systemCategories(),
       creditCards: [],
     }
     const initialLedger = {
@@ -129,16 +112,7 @@ describe('persistence/import', () => {
     const invalidSnapshot = {
       version: 1,
       exportedAt: '2026-08-05T12:00:00.000Z',
-      categories: [
-        {
-          id: 'other' as CategoryId,
-          // check-patterns-ignore-next-line: test fixture hex color
-          color: '#808080',
-          icon: 'folder',
-          isSystem: true,
-          order: 0,
-        },
-      ],
+      categories: systemCategories(),
       creditCards: [],
       incomes: {},
       expenses: {
@@ -185,22 +159,16 @@ describe('persistence/import', () => {
     // 1. Populate stores with non-trivial state (at least one entity of each type, including recurrence with exception)
     const initialCatalog = {
       categories: [
-        {
-          id: 'other' as CategoryId,
-          // check-patterns-ignore-next-line: test fixture hex color
-          color: '#808080',
-          icon: 'folder',
-          isSystem: true,
-          order: 0,
-        },
+        ...systemCategories(),
         {
           id: 'cat-food' as CategoryId,
+          type: 'expense' as const,
           customLabel: 'Food',
           // check-patterns-ignore-next-line: test fixture hex color
           color: '#ff0000',
           icon: 'utensils',
           isSystem: false,
-          order: 1,
+          order: 3,
         },
       ],
       creditCards: [

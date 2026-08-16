@@ -15,7 +15,7 @@ describe('DeleteCategoryDialog', () => {
 
     expect(
       screen.getByRole('alertdialog', { name: 'Delete this category?' }),
-    ).toHaveAccessibleDescription('Groceries will be removed. Expenses using it move to Other.')
+    ).toHaveAccessibleDescription('Groceries will be removed. Entries using it move to Other.')
   })
 
   it('confirms on the destructive action', async () => {

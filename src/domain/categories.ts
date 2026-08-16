@@ -1,5 +1,12 @@
-import type { Category, CategoryId, Expense, Recurrence, RecurrenceException } from './entities'
-import { SYSTEM_CATEGORY_ID } from './entities'
+import type {
+  Category,
+  CategoryId,
+  CategoryType,
+  Expense,
+  Recurrence,
+  RecurrenceException,
+} from './entities'
+import { SYSTEM_CATEGORY_IDS } from './entities'
 import type { Month } from './month'
 
 export class InvalidCategoryIdError extends Error {
@@ -84,43 +91,80 @@ const DEFAULT_CATEGORY_COLOR_CYCLE = [
   'oklch(0.63 0.11 350)',
 ]
 
+/** The colour every system category carries — a neutral, outside the swatch cycle the pickable defaults use. */
+const SYSTEM_CATEGORY_COLOR = 'brand-ink'
+
+type CategorySeed = readonly [id: string, type: CategoryType, icon: string | null]
+
 /**
- * The 11 categories every fresh install ships with, plus the protected system
- * category (`SYSTEM_CATEGORY_ID`, seeded separately at order 0 by the store).
+ * The catalogue every fresh install ships with: 18 defaults plus the three
+ * protected system categories (`SYSTEM_CATEGORY_IDS`), one per type.
+ *
+ * Grouped by type, in the monthly view's own column order (income, expense,
+ * savings), with each type's system category last inside its group — a typed
+ * list has to open non-empty for all three, and before this every default was
+ * an expense.
+ *
  * No `name`/label field: a default's display name is never stored, it is
  * always resolved at render time by translating the id — see the dual-label
- * rule on `Category.customLabel`. Ids are the canonical English term per the glossary;
- * colours cycle through the curated 8-swatch palette the colour picker offers.
+ * rule on `Category.customLabel`. Ids are the canonical English term per the
+ * glossary, and the income and savings ids name the same concepts the design
+ * dataset does (Salário · Renda extra · Rendimentos · Reembolsos, Reserva ·
+ * Investimentos · Objetivos). `objectives` rather than `goals`: a `Goal` is a
+ * different concept in this domain, and one name means one thing.
  */
-const DEFAULT_CATEGORY_SEEDS: readonly [id: string, icon: string][] = [
-  ['housing', 'house'],
-  ['utilities', 'plug-zap'],
-  ['education', 'graduation-cap'],
-  ['subscriptions', 'credit-card'],
-  ['groceries', 'shopping-cart'],
-  ['food', 'utensils'],
-  ['transport', 'car'],
-  ['health', 'heart-pulse'],
-  ['leisure', 'film'],
-  ['electronics', 'wifi'],
-  ['courses', 'book-open'],
+const CATEGORY_SEEDS: readonly CategorySeed[] = [
+  ['salary', 'income', 'briefcase'],
+  ['extra-income', 'income', 'sparkle'],
+  ['investment-income', 'income', 'trending-up'],
+  ['reimbursements', 'income', 'undo-2'],
+  [SYSTEM_CATEGORY_IDS.income, 'income', null],
+
+  ['housing', 'expense', 'house'],
+  ['utilities', 'expense', 'plug-zap'],
+  ['education', 'expense', 'graduation-cap'],
+  ['subscriptions', 'expense', 'credit-card'],
+  ['groceries', 'expense', 'shopping-cart'],
+  ['food', 'expense', 'utensils'],
+  ['transport', 'expense', 'car'],
+  ['health', 'expense', 'heart-pulse'],
+  ['leisure', 'expense', 'film'],
+  ['electronics', 'expense', 'wifi'],
+  ['courses', 'expense', 'book-open'],
+  [SYSTEM_CATEGORY_IDS.expense, 'expense', null],
+
+  ['reserve', 'savings', 'shield'],
+  ['investments', 'savings', 'landmark'],
+  ['objectives', 'savings', 'piggy-bank'],
+  [SYSTEM_CATEGORY_IDS.savings, 'savings', null],
 ]
 
-export const DEFAULT_CATEGORIES: readonly Category[] = DEFAULT_CATEGORY_SEEDS.map(
-  ([id, icon], index) => ({
+/**
+ * Every seeded category, in `order` 0..n-1 — invariant 5 wants the collection
+ * contiguous, and the system categories sit inside that one sequence rather
+ * than beside it, so the store seeds one list instead of splicing two.
+ */
+export const DEFAULT_CATEGORIES: readonly Category[] = CATEGORY_SEEDS.map(
+  ([id, type, icon], index) => ({
     id: id as CategoryId,
-    color: DEFAULT_CATEGORY_COLOR_CYCLE[index % DEFAULT_CATEGORY_COLOR_CYCLE.length] as string,
+    type,
+    color: isSystemCategoryId(id)
+      ? SYSTEM_CATEGORY_COLOR
+      : (DEFAULT_CATEGORY_COLOR_CYCLE[index % DEFAULT_CATEGORY_COLOR_CYCLE.length] as string),
     icon,
-    isSystem: false,
-    order: index + 1,
+    isSystem: isSystemCategoryId(id),
+    order: index,
   }),
 )
 
-/** Every reserved category id — the 11 defaults plus the system category — never assignable to a new custom category, even if the default was since deleted. */
-export const DEFAULT_CATEGORY_IDS: ReadonlySet<CategoryId> = new Set([
-  SYSTEM_CATEGORY_ID,
-  ...DEFAULT_CATEGORIES.map((c) => c.id),
-])
+function isSystemCategoryId(id: string): boolean {
+  return Object.values(SYSTEM_CATEGORY_IDS).includes(id as CategoryId)
+}
+
+/** Every reserved category id — the 18 defaults plus the three system categories — never assignable to a new custom category, even if the default was since deleted. */
+export const DEFAULT_CATEGORY_IDS: ReadonlySet<CategoryId> = new Set(
+  DEFAULT_CATEGORIES.map((c) => c.id),
+)
 
 /** Throws DuplicateCategoryIdError if `id` is already in use or reserved by a default. */
 export function assertCanCreateCategory(existing: readonly Category[], id: CategoryId): void {

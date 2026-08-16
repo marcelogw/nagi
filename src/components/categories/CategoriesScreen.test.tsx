@@ -1,47 +1,40 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { render, screen, waitFor, within } from '@/test/render'
 import { DEFAULT_CATEGORIES } from '@/domain/categories'
-import { SYSTEM_CATEGORY_ID, type Category } from '@/domain/entities'
+import { SYSTEM_CATEGORY_IDS } from '@/domain/entities'
 import { useCatalogStore } from '@/stores/catalog-store'
 import { useLedgerStore } from '@/stores/ledger-store'
 import { CategoriesScreen } from './CategoriesScreen'
 
-const SYSTEM_CATEGORY: Category = {
-  id: SYSTEM_CATEGORY_ID,
-  color: 'brand-ink',
-  icon: null,
-  isSystem: true,
-  order: 0,
-}
-
 describe('CategoriesScreen', () => {
   beforeEach(() => {
     useCatalogStore.setState({
-      categories: [SYSTEM_CATEGORY, ...DEFAULT_CATEGORIES],
+      categories: [...DEFAULT_CATEGORIES],
       creditCards: [],
     })
     useLedgerStore.setState({ incomes: {}, expenses: {}, savingsEntries: {}, recurrences: [] })
   })
 
-  it('lists every category, including the system one, in order', () => {
+  it('lists every seeded category, the three system ones included, in order', () => {
     render(<CategoriesScreen />)
 
     const rows = screen.getAllByTestId(/^category-row-/)
-    expect(rows).toHaveLength(SYSTEM_CATEGORY.order === 0 ? DEFAULT_CATEGORIES.length + 1 : 0)
-    expect(rows[0]).toHaveAttribute('data-testid', `category-row-${SYSTEM_CATEGORY_ID}`)
+    expect(rows).toHaveLength(DEFAULT_CATEGORIES.length)
+    expect(rows.map((row) => row.getAttribute('data-testid'))).toEqual(
+      DEFAULT_CATEGORIES.map((c) => `category-row-${c.id}`),
+    )
   })
 
-  it('hides edit/delete for the protected system category', () => {
-    render(<CategoriesScreen />)
+  it.each(Object.values(SYSTEM_CATEGORY_IDS))(
+    'hides edit/delete for the protected system category %s',
+    (id) => {
+      render(<CategoriesScreen />)
 
-    const systemRow = screen.getByTestId(`category-row-${SYSTEM_CATEGORY_ID}`)
-    expect(
-      within(systemRow).queryByTestId(`category-edit-${SYSTEM_CATEGORY_ID}`),
-    ).not.toBeInTheDocument()
-    expect(
-      within(systemRow).queryByTestId(`category-delete-${SYSTEM_CATEGORY_ID}`),
-    ).not.toBeInTheDocument()
-  })
+      const systemRow = screen.getByTestId(`category-row-${id}`)
+      expect(within(systemRow).queryByTestId(`category-edit-${id}`)).not.toBeInTheDocument()
+      expect(within(systemRow).queryByTestId(`category-delete-${id}`)).not.toBeInTheDocument()
+    },
+  )
 
   it('creates a category that then appears in the list', async () => {
     const { user } = render(<CategoriesScreen />)
@@ -123,7 +116,7 @@ describe('CategoriesScreen', () => {
 
     await user.click(screen.getByTestId('category-delete-groceries'))
     expect(screen.getByRole('alertdialog')).toHaveAccessibleDescription(
-      'Groceries will be removed. Expenses using it move to Other.',
+      'Groceries will be removed. Entries using it move to Other.',
     )
 
     await user.click(screen.getByTestId('delete-category-confirm'))
@@ -131,7 +124,7 @@ describe('CategoriesScreen', () => {
     expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
     expect(screen.queryByTestId('category-row-groceries')).not.toBeInTheDocument()
     expect(useLedgerStore.getState().expenses['2026-08' as never]?.[0]?.categoryId).toBe(
-      SYSTEM_CATEGORY_ID,
+      SYSTEM_CATEGORY_IDS.expense,
     )
   })
 
@@ -163,14 +156,13 @@ describe('CategoriesScreen', () => {
   it('reorders a category with the keyboard grip handle', async () => {
     const { user } = render(<CategoriesScreen />)
 
-    // System category is order 0; 'housing' and 'utilities' are the first
-    // two defaults (DEFAULT_CATEGORY_SEEDS) — Alt+ArrowDown on 'housing'
-    // should swap the two.
+    // 'housing' and 'utilities' are the first two expense defaults, adjacent
+    // in the seeded order — Alt+ArrowDown on 'housing' should swap the two.
     const grip = screen.getByTestId('category-reorder-housing')
     grip.focus()
     await user.keyboard('{Alt>}{ArrowDown}{/Alt}')
 
     const ids = useCatalogStore.getState().categories.map((c) => c.id)
-    expect(ids.slice(0, 3)).toEqual([SYSTEM_CATEGORY_ID, 'utilities', 'housing'])
+    expect(ids.slice(5, 7)).toEqual(['utilities', 'housing'])
   })
 })

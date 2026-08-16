@@ -48,6 +48,11 @@
     }
   },
   "categories": {
+    "salary": "Salário",
+    "extra-income": "Renda extra",
+    "investment-income": "Rendimentos",
+    "reimbursements": "Reembolsos",
+    "other-income": "Outras entradas",
     "housing": "Moradia",
     "utilities": "Contas",
     "education": "Educação",
@@ -59,7 +64,11 @@
     "leisure": "Lazer",
     "electronics": "Eletrônicos",
     "courses": "Cursos",
-    "other": "Outros",
+    "other-expense": "Outras despesas",
+    "reserve": "Reserva",
+    "investments": "Investimentos",
+    "objectives": "Objetivos",
+    "other-savings": "Outros guardados",
     "screen": {
       "title": "Categorias",
       "subtitle": "{count, plural, one {# categoria} other {# categorias}}",
@@ -88,7 +97,7 @@
     },
     "delete": {
       "title": "Excluir esta categoria?",
-      "body": "{name} será removida. Os gastos que a usam passam para Outros.",
+      "body": "{name} será removida. Os lançamentos que a usam passam para Outros.",
       "cancel": "Manter",
       "confirm": "Excluir"
     }

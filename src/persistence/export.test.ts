@@ -1,19 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import type { CategoryId } from '@/domain/entities'
+import { systemCategories } from '@/domain/testing/fixtures'
 import { buildSnapshot, toJson } from './export'
 
 describe('persistence/export', () => {
   const catalogState = {
-    categories: [
-      {
-        id: 'other' as CategoryId,
-        // check-patterns-ignore-next-line: test fixture hex color
-        color: '#808080',
-        icon: 'folder',
-        isSystem: true,
-        order: 0,
-      },
-    ],
+    categories: systemCategories(),
     creditCards: [],
   }
 

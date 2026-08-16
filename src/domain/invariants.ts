@@ -8,7 +8,7 @@ import type {
   Recurrence,
   SavingsEntry,
 } from './entities'
-import { MAX_TOTAL_INSTALLMENTS, MIN_TOTAL_INSTALLMENTS, SYSTEM_CATEGORY_ID } from './entities'
+import { MAX_TOTAL_INSTALLMENTS, MIN_TOTAL_INSTALLMENTS, SYSTEM_CATEGORY_IDS } from './entities'
 import { isCents } from './money'
 import { diffMonths, isMonth } from './month'
 
@@ -105,20 +105,25 @@ export function validate(state: DomainState): ValidationResult {
     }
   }
 
-  // Invariant 4 — exactly one category has isSystem: true, and its id is SYSTEM_CATEGORY_ID.
-  const systemCategories = state.categories.filter((c) => c.isSystem)
-  if (systemCategories.length !== 1) {
-    report(
-      'Category',
-      '(system)',
-      `expected exactly one system category, found ${systemCategories.length}`,
-    )
-  } else if (systemCategories[0]?.id !== SYSTEM_CATEGORY_ID) {
-    report(
-      'Category',
-      systemCategories[0]?.id ?? '(system)',
-      `system category id must be "${SYSTEM_CATEGORY_ID}"`,
-    )
+  // Invariant 4 — exactly one isSystem category *per type*, with that type's id.
+  // Per type rather than one overall (`decisions.md`, 2026-08-16): the delete
+  // reassignment picks its target by the deleted category's own type, so a
+  // missing one leaves an income with nowhere to go that is not an expense.
+  for (const [type, systemId] of Object.entries(SYSTEM_CATEGORY_IDS)) {
+    const systemCategories = state.categories.filter((c) => c.isSystem && c.type === type)
+    if (systemCategories.length !== 1) {
+      report(
+        'Category',
+        systemId,
+        `expected exactly one system category of type "${type}", found ${systemCategories.length}`,
+      )
+    } else if (systemCategories[0]?.id !== systemId) {
+      report(
+        'Category',
+        systemCategories[0]?.id ?? systemId,
+        `the system category of type "${type}" must have id "${systemId}"`,
+      )
+    }
   }
 
   // Invariant 5 — order is contiguous from 0, per collection.

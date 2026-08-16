@@ -26,14 +26,36 @@ export type CardId = Branded<string, 'CardId'>
 export type HexColor = string
 
 /**
- * The one protected system category: cannot be renamed or deleted, and is the
- * reassignment target when any other category is deleted. `domain/invariants.ts`
- * checks every category list contains exactly one, with this id.
+ * Which of the monthly view's three columns a category answers to. Mandatory,
+ * and the axis every category list groups on.
+ *
+ * No `subtype`: the design's `subtipo` splits expenses into fixed and variable,
+ * which is already `Expense.kind`, and its third value ("cartão") is derived
+ * from `Expense.cardId` or an installment occurrence. Storing it would give the
+ * same fact two homes.
  */
-export const SYSTEM_CATEGORY_ID = 'other' as CategoryId
+export type CategoryType = 'income' | 'expense' | 'savings'
+
+/**
+ * The protected system category of each type: cannot be renamed or deleted, and
+ * is the reassignment target when another category *of that type* is deleted.
+ * `domain/invariants.ts` checks every category list contains exactly one system
+ * category per type, with these ids.
+ *
+ * One per type rather than one overall: a single global `other` is
+ * expense-typed, so deleting an income category would file every income under
+ * an expense category — an id that resolves, which is why invariant 3 cannot
+ * catch it.
+ */
+export const SYSTEM_CATEGORY_IDS = {
+  income: 'other-income' as CategoryId,
+  expense: 'other-expense' as CategoryId,
+  savings: 'other-savings' as CategoryId,
+} as const satisfies Record<CategoryType, CategoryId>
 
 export type Category = {
   id: CategoryId
+  type: CategoryType
   /** Present only for user-created categories. Absent means the label comes from `t('categories.' + id)` — see the dual-label rule in 03-domain-model.md. */
   customLabel?: string
   color: HexColor

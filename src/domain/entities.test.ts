@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { MAX_TOTAL_INSTALLMENTS, MIN_TOTAL_INSTALLMENTS, SYSTEM_CATEGORY_ID } from './entities'
+import { MAX_TOTAL_INSTALLMENTS, MIN_TOTAL_INSTALLMENTS, SYSTEM_CATEGORY_IDS } from './entities'
 
 // entities.ts is otherwise types only — no logic to unit test. These three
 // constants are the exception: P-10 in the predecessor filed every projected
@@ -7,9 +7,13 @@ import { MAX_TOTAL_INSTALLMENTS, MIN_TOTAL_INSTALLMENTS, SYSTEM_CATEGORY_ID } fr
 // fallback was a string literal repeated at each call site rather than one
 // named constant checked in one place (domain/invariants.ts).
 
-describe('SYSTEM_CATEGORY_ID', () => {
-  it('is the one category id every category list must contain', () => {
-    expect(SYSTEM_CATEGORY_ID).toBe('other')
+describe('SYSTEM_CATEGORY_IDS', () => {
+  it('names one protected id per category type, which every category list must contain', () => {
+    expect(SYSTEM_CATEGORY_IDS).toEqual({
+      income: 'other-income',
+      expense: 'other-expense',
+      savings: 'other-savings',
+    })
   })
 })
 

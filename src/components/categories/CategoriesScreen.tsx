@@ -26,10 +26,10 @@ const BLANK_CATEGORY: CategoryFormValues = {
  *
  * `categorias.card.html` groups rows into three buckets (Entradas/Guardou/
  * Despesas) with a period selector reading usage totals from the ledger's
- * transactions. Neither exists here: `Category` carries no bucket field, and
- * the usage stats are Phase 3 (Ledger) data this screen was never given.
- * Trimmed to a single ordered list — the one shape the real domain supports —
- * rather than inventing either.
+ * transactions. Neither is drawn here yet: the usage stats are ledger data this
+ * screen was never given, and the grouping — now that `Category.type` exists to
+ * group on — is a UI card of its own. Still a single ordered list, which the
+ * seeded `order` already lays out type by type.
  */
 export function CategoriesScreen() {
   const t = useTranslations('categories.screen')
@@ -89,7 +89,14 @@ export function CategoriesScreen() {
   function handleSubmit(values: CategoryFormValues) {
     try {
       if (formTarget === 'new') {
-        createCategory(values.name, { color: values.color, icon: values.icon })
+        // The form has no type control yet — `categorias.card.html` draws a
+        // three-segment one and defaults it to Despesa, and building it is a
+        // UI card, not this one. The same default is passed until it exists.
+        createCategory(values.name, {
+          type: 'expense',
+          color: values.color,
+          icon: values.icon,
+        })
       } else if (formTarget) {
         updateCategory(formTarget.id, {
           customLabel: values.name,

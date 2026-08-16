@@ -15,7 +15,7 @@ import type {
   Expense,
   Installment,
 } from '@/domain/entities'
-import { SYSTEM_CATEGORY_ID } from '@/domain/entities'
+import { SYSTEM_CATEGORY_IDS } from '@/domain/entities'
 import type { Uuid } from '@/domain/ids'
 import type { Cents } from '@/domain/money'
 import type { Month } from '@/domain/month'
@@ -41,21 +41,35 @@ describe('useCatalogStore', () => {
     expect(state.creditCards).toEqual([])
   })
 
-  it('boots with the system category and the 11 defaults already present (Invariant 4)', async () => {
+  it('boots with the 18 defaults and one system category per type already present (Invariant 4)', async () => {
     vi.resetModules()
     const { useCatalogStore: freshStore } = await import('./catalog-store')
     const categories = freshStore.getState().categories
 
-    expect(categories).toHaveLength(12)
-    expect(categories[0]).toEqual(
-      expect.objectContaining({ id: SYSTEM_CATEGORY_ID, isSystem: true, order: 0 }),
-    )
-    expect(categories.map((c) => c.order)).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11])
+    expect(categories).toHaveLength(21)
+    expect(categories.map((c) => c.order)).toEqual([...Array(21).keys()])
+
+    for (const [type, id] of Object.entries(SYSTEM_CATEGORY_IDS)) {
+      expect(categories.filter((c) => c.isSystem && c.type === type)).toEqual([
+        expect.objectContaining({ id, type, isSystem: true }),
+      ])
+    }
+  })
+
+  it('seeds every type non-empty — a typed list that opens empty has nothing to pick from', async () => {
+    vi.resetModules()
+    const { useCatalogStore: freshStore } = await import('./catalog-store')
+    const byType = freshStore.getState().categories.filter((c) => !c.isSystem)
+
+    expect(byType.filter((c) => c.type === 'income')).toHaveLength(4)
+    expect(byType.filter((c) => c.type === 'expense')).toHaveLength(11)
+    expect(byType.filter((c) => c.type === 'savings')).toHaveLength(3)
   })
 
   it('updates state via setState correctly and persists to IndexedDB', async () => {
     const sampleCategory: Category = {
       id: 'groceries' as CategoryId,
+      type: 'expense',
       // check-patterns-ignore-next-line
       color: '#00ff00',
       icon: 'shopping-cart',
@@ -120,9 +134,17 @@ describe('useCatalogStore', () => {
     beforeEach(() => {
       useCatalogStore.setState({
         categories: [
-          { id: SYSTEM_CATEGORY_ID, color: 'brand-ink', icon: null, isSystem: true, order: 0 },
+          {
+            id: SYSTEM_CATEGORY_IDS.expense,
+            type: 'expense',
+            color: 'brand-ink',
+            icon: null,
+            isSystem: true,
+            order: 0,
+          },
           {
             id: 'groceries' as CategoryId,
+            type: 'expense',
             color: 'oklch(0.64 0.10 168)',
             icon: 'shopping-cart',
             isSystem: false,
@@ -130,10 +152,27 @@ describe('useCatalogStore', () => {
           },
           {
             id: 'health' as CategoryId,
+            type: 'expense',
             color: 'oklch(0.63 0.11 350)',
             icon: 'heart-pulse',
             isSystem: false,
             order: 2,
+          },
+          {
+            id: SYSTEM_CATEGORY_IDS.income,
+            type: 'income',
+            color: 'brand-ink',
+            icon: null,
+            isSystem: true,
+            order: 3,
+          },
+          {
+            id: 'salary' as CategoryId,
+            type: 'income',
+            color: 'oklch(0.64 0.10 168)',
+            icon: 'briefcase',
+            isSystem: false,
+            order: 4,
           },
         ],
         creditCards: [],
@@ -143,36 +182,45 @@ describe('useCatalogStore', () => {
 
     describe('createCategory', () => {
       it('adds a new category with a normalised id and the given name as customLabel', () => {
-        const created = useCatalogStore
-          .getState()
-          .createCategory('Pets & Vet', { color: 'oklch(0.62 0.11 300)', icon: 'cat' })
+        const created = useCatalogStore.getState().createCategory('Pets & Vet', {
+          type: 'expense',
+          color: 'oklch(0.62 0.11 300)',
+          icon: 'cat',
+        })
 
         expect(created).toMatchObject({
           id: 'pets-vet',
+          type: 'expense',
           customLabel: 'Pets & Vet',
           color: 'oklch(0.62 0.11 300)',
           icon: 'cat',
           isSystem: false,
-          order: 3,
+          order: 5,
         })
         expect(useCatalogStore.getState().categories).toContainEqual(created)
       })
 
       it('throws DuplicateCategoryIdError when the name collides with an existing category', () => {
         expect(() =>
-          useCatalogStore.getState().createCategory('Groceries', { color: 'x', icon: null }),
+          useCatalogStore
+            .getState()
+            .createCategory('Groceries', { type: 'expense', color: 'x', icon: null }),
         ).toThrow(DuplicateCategoryIdError)
       })
 
       it('throws DuplicateCategoryIdError when the name collides with a reserved default id', () => {
         expect(() =>
-          useCatalogStore.getState().createCategory('Housing', { color: 'x', icon: null }),
+          useCatalogStore
+            .getState()
+            .createCategory('Housing', { type: 'expense', color: 'x', icon: null }),
         ).toThrow(DuplicateCategoryIdError)
       })
 
       it('throws InvalidCategoryIdError when the name normalises to empty', () => {
         expect(() =>
-          useCatalogStore.getState().createCategory('🎉', { color: 'x', icon: null }),
+          useCatalogStore
+            .getState()
+            .createCategory('🎉', { type: 'expense', color: 'x', icon: null }),
         ).toThrow(InvalidCategoryIdError)
       })
     })
@@ -189,7 +237,9 @@ describe('useCatalogStore', () => {
 
       it('throws ProtectedCategoryError when renaming the system category', () => {
         expect(() =>
-          useCatalogStore.getState().updateCategory(SYSTEM_CATEGORY_ID, { customLabel: 'Renamed' }),
+          useCatalogStore
+            .getState()
+            .updateCategory(SYSTEM_CATEGORY_IDS.expense, { customLabel: 'Renamed' }),
         ).toThrow(ProtectedCategoryError)
       })
 
@@ -205,8 +255,13 @@ describe('useCatalogStore', () => {
         useCatalogStore.getState().deleteCategory('groceries' as CategoryId)
 
         const categories = useCatalogStore.getState().categories
-        expect(categories.map((c) => c.id)).toEqual([SYSTEM_CATEGORY_ID, 'health'])
-        expect(categories.map((c) => c.order)).toEqual([0, 1])
+        expect(categories.map((c) => c.id)).toEqual([
+          SYSTEM_CATEGORY_IDS.expense,
+          'health',
+          SYSTEM_CATEGORY_IDS.income,
+          'salary',
+        ])
+        expect(categories.map((c) => c.order)).toEqual([0, 1, 2, 3])
       })
 
       it('reassigns expenses pointing at the deleted category to the system category', () => {
@@ -229,14 +284,26 @@ describe('useCatalogStore', () => {
         useCatalogStore.getState().deleteCategory('groceries' as CategoryId)
 
         expect(useLedgerStore.getState().expenses['2026-08' as Month]?.[0]?.categoryId).toBe(
-          SYSTEM_CATEGORY_ID,
+          SYSTEM_CATEGORY_IDS.expense,
         )
       })
 
-      it('throws ProtectedCategoryError when deleting the system category', () => {
-        expect(() => useCatalogStore.getState().deleteCategory(SYSTEM_CATEGORY_ID)).toThrow(
-          ProtectedCategoryError,
-        )
+      // The whole reason there are three system categories: with one global
+      // `other`, deleting an income category filed every income under an
+      // expense category — an id that resolves, so invariant 3 stayed silent.
+      it('picks the reassignment target by the deleted category own type', () => {
+        const reassign = vi.spyOn(useLedgerStore.getState(), 'reassignCategory')
+
+        useCatalogStore.getState().deleteCategory('salary' as CategoryId)
+
+        expect(reassign).toHaveBeenCalledWith('salary', SYSTEM_CATEGORY_IDS.income)
+        reassign.mockRestore()
+      })
+
+      it('throws ProtectedCategoryError when deleting a system category', () => {
+        expect(() =>
+          useCatalogStore.getState().deleteCategory(SYSTEM_CATEGORY_IDS.expense),
+        ).toThrow(ProtectedCategoryError)
       })
 
       it('throws CategoryNotFoundError for an unknown id', () => {
@@ -250,11 +317,23 @@ describe('useCatalogStore', () => {
       it('reassigns order to match the given id sequence', () => {
         useCatalogStore
           .getState()
-          .reorderCategories([SYSTEM_CATEGORY_ID, 'health', 'groceries'] as CategoryId[])
+          .reorderCategories([
+            SYSTEM_CATEGORY_IDS.expense,
+            'health',
+            'groceries',
+            SYSTEM_CATEGORY_IDS.income,
+            'salary',
+          ] as CategoryId[])
 
         const categories = useCatalogStore.getState().categories
-        expect(categories.map((c) => c.id)).toEqual([SYSTEM_CATEGORY_ID, 'health', 'groceries'])
-        expect(categories.map((c) => c.order)).toEqual([0, 1, 2])
+        expect(categories.map((c) => c.id)).toEqual([
+          SYSTEM_CATEGORY_IDS.expense,
+          'health',
+          'groceries',
+          SYSTEM_CATEGORY_IDS.income,
+          'salary',
+        ])
+        expect(categories.map((c) => c.order)).toEqual([0, 1, 2, 3, 4])
       })
     })
   })

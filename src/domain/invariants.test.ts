@@ -10,7 +10,7 @@ import type {
   Recurrence,
   SavingsEntry,
 } from './entities'
-import { SYSTEM_CATEGORY_ID } from './entities'
+import { SYSTEM_CATEGORY_IDS } from './entities'
 import type { Cents } from './money'
 import type { Month } from './month'
 import type { IsoDate, Timestamp } from './date'
@@ -31,20 +31,25 @@ const uuid = (value: string) => value as Uuid
 const timestamp = (value: string) => value as Timestamp
 const PLACEHOLDER_COLOR = 'brand-ink'
 
-const otherCategory: Category = {
-  id: SYSTEM_CATEGORY_ID,
-  color: PLACEHOLDER_COLOR,
-  icon: null,
-  isSystem: true,
-  order: 0,
-}
+/** One system category per type — invariant 4 wants all three, so every fixture starts from them. */
+const systemCategories: Category[] = Object.entries(SYSTEM_CATEGORY_IDS).map(
+  ([type, id], index) => ({
+    id,
+    type: type as Category['type'],
+    color: PLACEHOLDER_COLOR,
+    icon: null,
+    isSystem: true,
+    order: index,
+  }),
+)
 
 const groceriesCategory: Category = {
   id: 'groceries' as CategoryId,
+  type: 'expense',
   color: PLACEHOLDER_COLOR,
   icon: 'shopping-cart',
   isSystem: false,
-  order: 1,
+  order: 3,
 }
 
 const card: CreditCard = {
@@ -57,7 +62,7 @@ const card: CreditCard = {
 
 function emptyState(): DomainState {
   return {
-    categories: [otherCategory],
+    categories: [...systemCategories],
     creditCards: [],
     incomes: {},
     expenses: {},
@@ -141,24 +146,38 @@ describe('invariant 3 — Expense.categoryId resolves to an existing category', 
   })
 })
 
-describe('invariant 4 — exactly one system category, id "other"', () => {
-  it('rejects a state with no system category', () => {
+describe('invariant 4 — exactly one system category per type', () => {
+  it('rejects a state with no system category at all', () => {
     const state = emptyState()
-    state.categories = [groceriesCategory]
+    state.categories = [{ ...groceriesCategory, order: 0 }]
 
     expect(validate(state).ok).toBe(false)
   })
 
-  it('rejects a state with two system categories', () => {
+  it.each(['income', 'expense', 'savings'] as const)(
+    'rejects a state missing the %s system category',
+    (type) => {
+      const state = emptyState()
+      state.categories = systemCategories
+        .filter((c) => c.type !== type)
+        .map((c, index) => ({ ...c, order: index }))
+
+      expect(validate(state).ok).toBe(false)
+    },
+  )
+
+  it('rejects two system categories of the same type', () => {
     const state = emptyState()
-    state.categories = [otherCategory, { ...groceriesCategory, isSystem: true }]
+    state.categories = [...systemCategories, { ...groceriesCategory, isSystem: true }]
 
     expect(validate(state).ok).toBe(false)
   })
 
-  it('rejects a system category whose id is not "other"', () => {
+  it('rejects a system category whose id is not its type own', () => {
     const state = emptyState()
-    state.categories = [{ ...otherCategory, id: 'weird' as CategoryId }]
+    state.categories = systemCategories.map((c) =>
+      c.type === 'savings' ? { ...c, id: 'weird' as CategoryId } : c,
+    )
 
     expect(validate(state).ok).toBe(false)
   })
@@ -167,7 +186,7 @@ describe('invariant 4 — exactly one system category, id "other"', () => {
 describe('invariant 5 — order is contiguous from 0', () => {
   it('rejects a category order gap', () => {
     const state = emptyState()
-    state.categories.push({ ...groceriesCategory, order: 5 })
+    state.categories.push({ ...groceriesCategory, order: 9 })
 
     expect(validate(state).ok).toBe(false)
   })
@@ -345,7 +364,7 @@ describe('invariant 10 — Goal.completedAt is present iff status is completed',
 describe('multiple violations', () => {
   it('reports every violation found, not just the first', () => {
     const state = emptyState()
-    state.categories = [] // violates invariant 4
+    state.categories = [] // violates invariant 4, once per type
     state.creditCards = [card, { ...card, id: 'itau' as CardId, order: 5 }] // violates 5
 
     const result = validate(state)

@@ -15,10 +15,11 @@ import {
   requireCard,
 } from '@/domain/creditCards'
 import {
-  SYSTEM_CATEGORY_ID,
+  SYSTEM_CATEGORY_IDS,
   type Category,
   type CardId,
   type CategoryId,
+  type CategoryType,
   type CreditCard,
   type HexColor,
 } from '@/domain/entities'
@@ -39,7 +40,10 @@ export type CatalogData = {
 }
 
 export type CatalogState = CatalogData & {
-  createCategory: (name: string, options: { color: HexColor; icon: string | null }) => Category
+  createCategory: (
+    name: string,
+    options: { type: CategoryType; color: HexColor; icon: string | null },
+  ) => Category
   updateCategory: (
     id: CategoryId,
     changes: Partial<Pick<Category, 'customLabel' | 'color' | 'icon'>>,
@@ -54,20 +58,12 @@ export type CatalogState = CatalogData & {
   reorderCards: (orderedIds: CardId[]) => void
 }
 
-/** Invariant 4 (domain/invariants.ts) requires exactly one system category to
- * exist in any valid state — a fresh store must already satisfy it. */
-const DEFAULT_SYSTEM_CATEGORY: Category = {
-  id: SYSTEM_CATEGORY_ID,
-  color: 'brand-ink',
-  icon: null,
-  isSystem: true,
-  order: 0,
-}
-
 export const useCatalogStore = create<CatalogState>()(
   persist(
     immer<CatalogState>((set, get) => ({
-      categories: [DEFAULT_SYSTEM_CATEGORY, ...DEFAULT_CATEGORIES],
+      // DEFAULT_CATEGORIES already carries the three system categories invariant
+      // 4 requires — a fresh store must satisfy it without splicing them in here.
+      categories: [...DEFAULT_CATEGORIES],
       creditCards: [],
 
       createCategory: (name, options) => {
@@ -76,6 +72,7 @@ export const useCatalogStore = create<CatalogState>()(
 
         const category: Category = {
           id,
+          type: options.type,
           customLabel: name,
           color: options.color,
           icon: options.icon,
@@ -114,7 +111,9 @@ export const useCatalogStore = create<CatalogState>()(
           state.categories = remaining
         })
 
-        useLedgerStore.getState().reassignCategory(id, SYSTEM_CATEGORY_ID)
+        // The target is the system category of the *deleted* category's own
+        // type: a global one would file every income under an expense category.
+        useLedgerStore.getState().reassignCategory(id, SYSTEM_CATEGORY_IDS[category.type])
       },
 
       reorderCategories: (orderedIds) => {

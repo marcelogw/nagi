@@ -18,9 +18,13 @@ import {
   PiggyBank,
   Plane,
   PlugZap,
+  Shield,
   Shirt,
   ShoppingCart,
+  Sparkle,
   Tag,
+  TrendingUp,
+  Undo2,
   Utensils,
   Wifi,
   type LucideIcon,
@@ -46,8 +50,13 @@ import {
  * normal main chunk like any other component.
  *
  * Add an icon here in the same change that adds it to a screen's curated
- * list (`CATEGORY_ICON_CHOICES` today) — never reach for the barrel or a
- * dynamic import to avoid the one extra line.
+ * list (`CATEGORY_ICON_CHOICES` today) or to a seeded default's `icon` — never
+ * reach for the barrel or a dynamic import to avoid the one extra line.
+ * `shield`, `sparkle`, `trending-up` and `undo-2` are here for the second
+ * reason: the design dataset assigns them to the income and savings defaults,
+ * and a seeded icon that does not resolve renders an empty tile. They are
+ * deliberately not in `CATEGORY_ICON_CHOICES`, which is the picker's own
+ * curated list and belongs to `categorias.card.html`.
  */
 const ICONS: Record<string, LucideIcon> = {
   'book-open': BookOpen,
@@ -69,9 +78,13 @@ const ICONS: Record<string, LucideIcon> = {
   'piggy-bank': PiggyBank,
   plane: Plane,
   'plug-zap': PlugZap,
+  shield: Shield,
   shirt: Shirt,
   'shopping-cart': ShoppingCart,
+  sparkle: Sparkle,
   tag: Tag,
+  'trending-up': TrendingUp,
+  'undo-2': Undo2,
   utensils: Utensils,
   wifi: Wifi,
 }

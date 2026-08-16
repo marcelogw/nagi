@@ -15,14 +15,19 @@ import {
   reorderCategories,
   requireCategory,
 } from './categories'
-import type { Category, CategoryId, Expense, Recurrence } from './entities'
-import { SYSTEM_CATEGORY_ID } from './entities'
+import type { Category, CategoryId, CategoryType, Expense, Recurrence } from './entities'
+import { SYSTEM_CATEGORY_IDS } from './entities'
 import type { Cents } from './money'
 import type { Month } from './month'
 import type { Uuid } from './ids'
 
-function makeCategory(id: string, order: number, isSystem = false): Category {
-  return { id: id as CategoryId, color: 'oklch(0.62 0.10 250)', icon: null, isSystem, order }
+function makeCategory(
+  id: string,
+  order: number,
+  isSystem = false,
+  type: CategoryType = 'expense',
+): Category {
+  return { id: id as CategoryId, type, color: 'oklch(0.62 0.10 250)', icon: null, isSystem, order }
 }
 
 function makeRecurrence(
@@ -89,18 +94,31 @@ describe('normalizeCategoryId', () => {
 })
 
 describe('DEFAULT_CATEGORIES / DEFAULT_CATEGORY_IDS', () => {
-  it('has exactly 11 entries, ordered contiguously from 1', () => {
-    expect(DEFAULT_CATEGORIES).toHaveLength(11)
-    expect(DEFAULT_CATEGORIES.map((c) => c.order)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11])
+  it('has 21 entries — 18 defaults plus one system category per type — ordered contiguously from 0', () => {
+    expect(DEFAULT_CATEGORIES).toHaveLength(21)
+    expect(DEFAULT_CATEGORIES.map((c) => c.order)).toEqual([...Array(21).keys()])
   })
 
-  it('none of the defaults is the system category', () => {
-    expect(DEFAULT_CATEGORIES.every((c) => !c.isSystem)).toBe(true)
+  it('opens non-empty for every type, not just expense', () => {
+    const pickable = DEFAULT_CATEGORIES.filter((c) => !c.isSystem)
+    expect(pickable.filter((c) => c.type === 'income')).toHaveLength(4)
+    expect(pickable.filter((c) => c.type === 'expense')).toHaveLength(11)
+    expect(pickable.filter((c) => c.type === 'savings')).toHaveLength(3)
   })
 
-  it('includes the 11 defaults plus the system category id', () => {
-    expect(DEFAULT_CATEGORY_IDS.size).toBe(12)
-    expect(DEFAULT_CATEGORY_IDS.has(SYSTEM_CATEGORY_ID)).toBe(true)
+  it('carries exactly one system category per type, with that type id', () => {
+    for (const [type, id] of Object.entries(SYSTEM_CATEGORY_IDS)) {
+      const system = DEFAULT_CATEGORIES.filter((c) => c.isSystem && c.type === type)
+      expect(system).toHaveLength(1)
+      expect(system[0]?.id).toBe(id)
+    }
+  })
+
+  it('reserves every seeded id, system categories included', () => {
+    expect(DEFAULT_CATEGORY_IDS.size).toBe(21)
+    for (const id of Object.values(SYSTEM_CATEGORY_IDS)) {
+      expect(DEFAULT_CATEGORY_IDS.has(id)).toBe(true)
+    }
     for (const category of DEFAULT_CATEGORIES) {
       expect(DEFAULT_CATEGORY_IDS.has(category.id)).toBe(true)
     }
@@ -110,7 +128,7 @@ describe('DEFAULT_CATEGORIES / DEFAULT_CATEGORY_IDS', () => {
   // drops it silently — 'housing' shipped with 'home' after lucide-react 1.27
   // renamed it to 'house', so every default rendered with no icon at all.
   it('every icon resolves to a real lucide-react icon', () => {
-    for (const category of DEFAULT_CATEGORIES) {
+    for (const category of DEFAULT_CATEGORIES.filter((c) => c.icon !== null)) {
       const pascalCase = category
         .icon!.split('-')
         .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
@@ -164,10 +182,14 @@ describe('reassignExpensesCategory', () => {
       ],
     }
 
-    const result = reassignExpensesCategory(expenses, 'lazer' as CategoryId, SYSTEM_CATEGORY_ID)
+    const result = reassignExpensesCategory(
+      expenses,
+      'lazer' as CategoryId,
+      SYSTEM_CATEGORY_IDS.expense,
+    )
 
-    expect(result['2026-07' as Month]?.[0]?.categoryId).toBe(SYSTEM_CATEGORY_ID)
-    expect(result['2026-08' as Month]?.[0]?.categoryId).toBe(SYSTEM_CATEGORY_ID)
+    expect(result['2026-07' as Month]?.[0]?.categoryId).toBe(SYSTEM_CATEGORY_IDS.expense)
+    expect(result['2026-08' as Month]?.[0]?.categoryId).toBe(SYSTEM_CATEGORY_IDS.expense)
     expect(result['2026-08' as Month]?.[1]?.categoryId).toBe('health')
   })
 
@@ -176,7 +198,11 @@ describe('reassignExpensesCategory', () => {
       ['2026-07' as Month]: [makeExpense('e1', 'health', '2026-07' as Month)],
     }
 
-    const result = reassignExpensesCategory(expenses, 'lazer' as CategoryId, SYSTEM_CATEGORY_ID)
+    const result = reassignExpensesCategory(
+      expenses,
+      'lazer' as CategoryId,
+      SYSTEM_CATEGORY_IDS.expense,
+    )
 
     expect(result).toEqual(expenses)
   })
@@ -187,7 +213,7 @@ describe('reassignExpensesCategory', () => {
     }
     const snapshot = structuredClone(expenses)
 
-    reassignExpensesCategory(expenses, 'lazer' as CategoryId, SYSTEM_CATEGORY_ID)
+    reassignExpensesCategory(expenses, 'lazer' as CategoryId, SYSTEM_CATEGORY_IDS.expense)
 
     expect(expenses).toEqual(snapshot)
   })
@@ -200,10 +226,10 @@ describe('reassignRecurrencesCategory', () => {
     const result = reassignRecurrencesCategory(
       recurrences,
       'lazer' as CategoryId,
-      SYSTEM_CATEGORY_ID,
+      SYSTEM_CATEGORY_IDS.expense,
     )
 
-    expect(result[0]?.template.categoryId).toBe(SYSTEM_CATEGORY_ID)
+    expect(result[0]?.template.categoryId).toBe(SYSTEM_CATEGORY_IDS.expense)
   })
 
   it("leaves a recurrence's template.categoryId untouched when it does not match fromId", () => {
@@ -212,7 +238,7 @@ describe('reassignRecurrencesCategory', () => {
     const result = reassignRecurrencesCategory(
       recurrences,
       'lazer' as CategoryId,
-      SYSTEM_CATEGORY_ID,
+      SYSTEM_CATEGORY_IDS.expense,
     )
 
     expect(result[0]?.template.categoryId).toBe('health')
@@ -228,12 +254,12 @@ describe('reassignRecurrencesCategory', () => {
     const result = reassignRecurrencesCategory(
       recurrences,
       'lazer' as CategoryId,
-      SYSTEM_CATEGORY_ID,
+      SYSTEM_CATEGORY_IDS.expense,
     )
 
     const exception = result[0]?.exceptions['2026-08' as Month]
     expect(exception && 'override' in exception ? exception.override.categoryId : undefined).toBe(
-      SYSTEM_CATEGORY_ID,
+      SYSTEM_CATEGORY_IDS.expense,
     )
   })
 
@@ -243,7 +269,7 @@ describe('reassignRecurrencesCategory', () => {
     const result = reassignRecurrencesCategory(
       recurrences,
       'lazer' as CategoryId,
-      SYSTEM_CATEGORY_ID,
+      SYSTEM_CATEGORY_IDS.expense,
     )
 
     expect(result[0]?.exceptions['2026-08' as Month]).toEqual({ skip: true })
@@ -259,7 +285,7 @@ describe('reassignRecurrencesCategory', () => {
     const result = reassignRecurrencesCategory(
       recurrences,
       'lazer' as CategoryId,
-      SYSTEM_CATEGORY_ID,
+      SYSTEM_CATEGORY_IDS.expense,
     )
 
     const exception = result[0]?.exceptions['2026-08' as Month]
@@ -272,7 +298,7 @@ describe('reassignRecurrencesCategory', () => {
     const recurrences = [makeRecurrence('r1', 'lazer')]
     const snapshot = structuredClone(recurrences)
 
-    reassignRecurrencesCategory(recurrences, 'lazer' as CategoryId, SYSTEM_CATEGORY_ID)
+    reassignRecurrencesCategory(recurrences, 'lazer' as CategoryId, SYSTEM_CATEGORY_IDS.expense)
 
     expect(recurrences).toEqual(snapshot)
   })
@@ -308,14 +334,14 @@ describe('assertCanCreateCategory', () => {
 
 describe('assertMutableCategory', () => {
   it('throws ProtectedCategoryError carrying the category id for the system category', () => {
-    expect(() => assertMutableCategory(makeCategory(SYSTEM_CATEGORY_ID, 0, true))).toThrow(
+    expect(() => assertMutableCategory(makeCategory(SYSTEM_CATEGORY_IDS.expense, 0, true))).toThrow(
       ProtectedCategoryError,
     )
     try {
-      assertMutableCategory(makeCategory(SYSTEM_CATEGORY_ID, 0, true))
+      assertMutableCategory(makeCategory(SYSTEM_CATEGORY_IDS.expense, 0, true))
     } catch (error) {
       expect(error).toBeInstanceOf(ProtectedCategoryError)
-      expect((error as ProtectedCategoryError).id).toBe(SYSTEM_CATEGORY_ID)
+      expect((error as ProtectedCategoryError).id).toBe(SYSTEM_CATEGORY_IDS.expense)
     }
   })
 

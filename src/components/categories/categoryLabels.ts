@@ -13,6 +13,11 @@ export function useDefaultCategoryLabels(): Record<string, string> {
   const t = useTranslations('categories')
 
   return {
+    salary: t('salary'),
+    'extra-income': t('extra-income'),
+    'investment-income': t('investment-income'),
+    reimbursements: t('reimbursements'),
+    'other-income': t('other-income'),
     housing: t('housing'),
     utilities: t('utilities'),
     education: t('education'),
@@ -24,7 +29,11 @@ export function useDefaultCategoryLabels(): Record<string, string> {
     leisure: t('leisure'),
     electronics: t('electronics'),
     courses: t('courses'),
-    other: t('other'),
+    'other-expense': t('other-expense'),
+    reserve: t('reserve'),
+    investments: t('investments'),
+    objectives: t('objectives'),
+    'other-savings': t('other-savings'),
   }
 }
 
