@@ -130,9 +130,12 @@ export function makeLedgerV1ToV2(now: () => number) {
     const stamp = new Date(now()).toISOString() as Timestamp
     const stamps = { createdAt: stamp, updatedAt: stamp }
 
-    const incomes = mapMonths(state.incomes, (income, month): Income => ({
+    // Each rename destructures the v1 field out rather than spreading over it:
+    // a leftover `description` on a row whose text moved to `name` is the same
+    // string twice, and `description` now means something else entirely.
+    const incomes = mapMonths(state.incomes, ({ description, ...income }, month): Income => ({
       ...income,
-      name: income.description,
+      name: description,
       // v1 income had no day at all, only the month it was filed under.
       date: dayOf(month),
       // v1 income carried no category, and v2 requires one of the right type.
@@ -140,32 +143,36 @@ export function makeLedgerV1ToV2(now: () => number) {
       ...stamps,
     }))
 
-    const expenses = mapMonths(state.expenses, (expense): Expense => ({
+    const expenses = mapMonths(state.expenses, ({ description, ...expense }): Expense => ({
       ...expense,
-      name: expense.description,
+      name: description,
       ...stamps,
     }))
 
-    const savingsEntries = mapMonths(state.savingsEntries, (entry): SavingsEntry => ({
-      ...entry,
-      name: entry.source ?? '',
-      description: entry.note,
-      categoryId: SYSTEM_CATEGORY_IDS.savings,
-      ...stamps,
-    }))
+    const savingsEntries = mapMonths(
+      state.savingsEntries,
+      ({ source, note, ...entry }): SavingsEntry => ({
+        ...entry,
+        name: source ?? '',
+        description: note,
+        categoryId: SYSTEM_CATEGORY_IDS.savings,
+        ...stamps,
+      }),
+    )
 
-    const recurrences = state.recurrences.map((recurrence): Recurrence => ({
-      ...recurrence,
-      template: {
-        ...recurrence.template,
-        name: recurrence.template.description,
-        // "Expenses only" in v1, so every income rule is missing it outright
-        // and an expense rule may be too.
-        categoryId:
-          recurrence.template.categoryId ??
-          (recurrence.kind === 'income' ? SYSTEM_CATEGORY_IDS.income : SYSTEM_CATEGORY_IDS.expense),
-      },
-    }))
+    const recurrences = state.recurrences.map((recurrence): Recurrence => {
+      const { description, ...template } = recurrence.template
+      return {
+        ...recurrence,
+        template: {
+          ...template,
+          name: description,
+          // "Expenses only" in v1, so every income rule is missing it outright
+          // and an expense rule may be too.
+          categoryId: template.categoryId ?? SYSTEM_CATEGORY_IDS[recurrence.kind],
+        },
+      }
+    })
 
     return {
       incomes,

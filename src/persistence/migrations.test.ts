@@ -179,6 +179,18 @@ describe('ledger v1 -> v2', () => {
     })
   })
 
+  // A rename that spreads over the old field leaves the same text twice, under
+  // a key that now means something else — `description` is optional detail now.
+  it('leaves no v1 field behind on a renamed row', () => {
+    const migrated = migrateLedger(ledgerV1())
+
+    expect(migrated.expenses['2026-08' as Month]?.[0]).not.toHaveProperty('description', 'Lunch')
+    expect(migrated.incomes['2026-08' as Month]?.[0]).not.toHaveProperty('description')
+    expect(migrated.savingsEntries['2026-08' as Month]?.[0]).not.toHaveProperty('source')
+    expect(migrated.savingsEntries['2026-08' as Month]?.[0]).not.toHaveProperty('note')
+    expect(migrated.recurrences[0]?.template).not.toHaveProperty('description')
+  })
+
   // `categoryId` on a template was "expenses only" in v1, so every income rule
   // is missing it outright — and a rule outlives every row it expanded into.
   it('gives an income recurrence template the category it never had', () => {

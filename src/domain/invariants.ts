@@ -188,12 +188,7 @@ export function validate(state: DomainState): ValidationResult {
     // A rule's template outlives every row it has already expanded into, so a
     // category it points at has to hold on its own — invariant 3 over the
     // template, with the rule's own kind as the expected type.
-    checkCategory(
-      'Recurrence',
-      recurrence.id,
-      recurrence.template.categoryId,
-      recurrence.kind === 'income' ? 'income' : 'expense',
-    )
+    checkCategory('Recurrence', recurrence.id, recurrence.template.categoryId, recurrence.kind)
     checkCard('Recurrence', recurrence.id, recurrence.template.cardId)
     // Invariant 8 — a closed Recurrence has endMonth >= startMonth.
     if (recurrence.endMonth !== null) {
