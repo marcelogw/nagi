@@ -31,6 +31,7 @@ describe('persistence/import', () => {
       recurrences: [],
       installments: [],
       goals: [],
+      horizon: '2026-12',
     }
 
     const result = parseSnapshot(JSON.stringify(validSnapshot))
@@ -67,9 +68,11 @@ describe('persistence/import', () => {
       recurrences: [],
       installments: [],
       goals: [],
+      horizon: '2026-12',
     }
 
     expect(parseSnapshot(JSON.stringify({ ...validBase, version: '1' })).ok).toBe(false)
+    expect(parseSnapshot(JSON.stringify({ ...validBase, horizon: 12 })).ok).toBe(false)
     expect(parseSnapshot(JSON.stringify({ ...validBase, exportedAt: 123 })).ok).toBe(false)
     expect(parseSnapshot(JSON.stringify({ ...validBase, categories: 'invalid' })).ok).toBe(false)
     expect(parseSnapshot(JSON.stringify({ ...validBase, creditCards: 'invalid' })).ok).toBe(false)
@@ -104,6 +107,7 @@ describe('persistence/import', () => {
       expenses: {},
       savingsEntries: {},
       recurrences: [],
+      horizon: '2026-12' as Month,
     }
     const initialPlanning = {
       installments: [],
@@ -128,6 +132,7 @@ describe('persistence/import', () => {
       recurrences: [],
       installments: [],
       goals: [],
+      horizon: '2026-12' as Month,
     }
 
     const result = commitSnapshot(invalidSnapshot, {
@@ -226,6 +231,7 @@ describe('persistence/import', () => {
           },
         }),
       ],
+      horizon: '2027-06' as Month,
     }
 
     useCatalogStore.setState(initialCatalog)
@@ -249,7 +255,13 @@ describe('persistence/import', () => {
 
     // 3. Wipe all data in IDB and reset store states to empty
     await indexedDbAdapter.wipe([LEDGER_STORAGE_KEY, CATALOG_STORAGE_KEY, PLANNING_STORAGE_KEY])
-    useLedgerStore.setState({ incomes: {}, expenses: {}, savingsEntries: {}, recurrences: [] })
+    useLedgerStore.setState({
+      incomes: {},
+      expenses: {},
+      savingsEntries: {},
+      recurrences: [],
+      horizon: '2026-01' as Month,
+    })
     useCatalogStore.setState({ categories: [], creditCards: [] })
     usePlanningStore.setState({ installments: [], goals: [] })
 

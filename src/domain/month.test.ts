@@ -7,6 +7,7 @@ import {
   diffMonths,
   InvalidMonthError,
   isMonth,
+  lastMonthOfYear,
   type Month,
   monthToDate,
   nextMonth,
@@ -190,6 +191,13 @@ describe('currentMonth', () => {
 
   it('produces a month this module accepts back', () => {
     expect(isMonth(currentMonth())).toBe(true)
+  })
+})
+
+describe('lastMonthOfYear', () => {
+  it('is December of the year the given date falls in', () => {
+    expect(lastMonthOfYear(new Date(2026, 6, 15))).toBe('2026-12')
+    expect(lastMonthOfYear(new Date(2026, 11, 31))).toBe('2026-12')
   })
 })
 

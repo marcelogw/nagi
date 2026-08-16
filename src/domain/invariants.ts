@@ -13,7 +13,7 @@ import type {
 } from './entities'
 import { MAX_TOTAL_INSTALLMENTS, MIN_TOTAL_INSTALLMENTS, SYSTEM_CATEGORY_IDS } from './entities'
 import { isCents } from './money'
-import { diffMonths, isMonth } from './month'
+import { diffMonths, isMonth, type Month } from './month'
 
 /**
  * The three Phase 1 stores' state, combined into the one shape the JSON
@@ -29,6 +29,7 @@ export type DomainState = {
   recurrences: Recurrence[]
   installments: Installment[]
   goals: Goal[]
+  horizon: Month
 }
 
 export type Violation = {
@@ -208,6 +209,11 @@ export function validate(state: DomainState): ValidationResult {
       }
     }
   }
+
+  // Invariant 11 — the horizon is a well-formed month. It bounds every
+  // derivation the app performs, so a malformed one makes every open rule
+  // expand into nothing rather than fail loudly.
+  checkMonthKey('Horizon', '(horizon)', state.horizon)
 
   for (const card of state.creditCards) {
     if (card.limit !== null) checkAmount('CreditCard', card.id, card.limit)

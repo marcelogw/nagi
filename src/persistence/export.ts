@@ -23,6 +23,7 @@ export function buildSnapshot(params: {
     expenses: params.ledger.expenses,
     savingsEntries: params.ledger.savingsEntries,
     recurrences: params.ledger.recurrences,
+    horizon: params.ledger.horizon,
     installments: params.planning.installments,
     goals: params.planning.goals,
   }

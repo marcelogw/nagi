@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import type { Month } from '@/domain/month'
 import { systemCategories } from '@/domain/testing/fixtures'
 import { buildSnapshot, toJson } from './export'
 
@@ -13,6 +14,7 @@ describe('persistence/export', () => {
     expenses: {},
     savingsEntries: {},
     recurrences: [],
+    horizon: '2026-12' as Month,
   }
 
   const planningState = {
@@ -39,6 +41,9 @@ describe('persistence/export', () => {
     expect(snapshot.recurrences).toEqual(ledgerState.recurrences)
     expect(snapshot.installments).toEqual(planningState.installments)
     expect(snapshot.goals).toEqual(planningState.goals)
+    // The horizon travels in the backup, not in localStorage: a restore that
+    // dropped it would silently change what every open rule expands into.
+    expect(snapshot.horizon).toBe(ledgerState.horizon)
   })
 
   it('toJson serializes snapshot into pretty-printed JSON', () => {

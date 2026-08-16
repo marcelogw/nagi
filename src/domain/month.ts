@@ -73,6 +73,13 @@ export function currentYear(now: Date = new Date()): number {
   return now.getFullYear()
 }
 
+/** December of the calendar year `now` falls in. */
+export function lastMonthOfYear(now: Date = new Date()): Month {
+  return format(currentYear(now), DECEMBER)
+}
+
+const DECEMBER = 12
+
 /** The first instant of the month, in the running timezone. */
 export function monthToDate(month: Month): Date {
   const [year, m] = parse(month)

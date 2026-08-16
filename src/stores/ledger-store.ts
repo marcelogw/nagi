@@ -11,7 +11,7 @@ import type {
   Recurrence,
   SavingsEntry,
 } from '@/domain/entities'
-import type { Month } from '@/domain/month'
+import { lastMonthOfYear, type Month } from '@/domain/month'
 import { indexedDbAdapter } from '@/persistence/db'
 import { migrate } from '@/persistence/migrate'
 import { createAdapterStorage } from '@/persistence/storage-adapter'
@@ -24,6 +24,18 @@ export type LedgerData = {
   expenses: Record<Month, Expense[]>
   savingsEntries: Record<Month, SavingsEntry[]>
   recurrences: Recurrence[]
+  /**
+   * How far ahead the app derives and navigates. A recurrence is one rule with
+   * occurrences derived per month and can be open-ended, so without a bound
+   * "the total for this tag" is an unbounded sum.
+   *
+   * Ledger state, not a setting: `settings-store` persists to localStorage and
+   * is absent from the snapshot, and a horizon outside the backup means a
+   * restore silently changes what every open rule expands into — the same data
+   * yielding a different set of rows. It is domain state that happens to be
+   * user-adjustable.
+   */
+  horizon: Month
 }
 
 export type LedgerState = LedgerData & {
@@ -40,6 +52,9 @@ export const useLedgerStore = create<LedgerState>()(
       expenses: {},
       savingsEntries: {},
       recurrences: [],
+      // A fresh install looks to the end of the current year; the user moves it
+      // forward deliberately from there.
+      horizon: lastMonthOfYear(),
 
       reassignCategory: (fromId, toId) => {
         set((state) => {

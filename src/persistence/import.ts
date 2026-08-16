@@ -65,6 +65,9 @@ export function parseSnapshot(
   if (!Array.isArray(parsed['goals'])) {
     errors.push('Snapshot missing or invalid "goals" field')
   }
+  if (typeof parsed['horizon'] !== 'string') {
+    errors.push('Snapshot missing or invalid "horizon" field')
+  }
 
   if (errors.length > 0) {
     return { ok: false, errors }
@@ -99,6 +102,7 @@ export function commitSnapshot(
     expenses: snapshot.expenses,
     savingsEntries: snapshot.savingsEntries,
     recurrences: snapshot.recurrences,
+    horizon: snapshot.horizon,
   })
 
   stores.setPlanning({

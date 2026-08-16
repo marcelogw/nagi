@@ -68,6 +68,7 @@ function emptyState(): DomainState {
     recurrences: [],
     installments: [],
     goals: [],
+    horizon: month('2026-12'),
   }
 }
 
@@ -213,6 +214,22 @@ describe('invariant 4 — exactly one system category per type', () => {
     )
 
     expect(validate(state).ok).toBe(false)
+  })
+})
+
+describe('invariant 11 — the horizon is a well-formed month', () => {
+  it('rejects a malformed horizon', () => {
+    const state = emptyState()
+    state.horizon = month('banana')
+
+    expect(validate(state).ok).toBe(false)
+  })
+
+  it('accepts a well-formed one', () => {
+    const state = emptyState()
+    state.horizon = month('2027-01')
+
+    expect(validate(state)).toEqual({ ok: true })
   })
 })
 

@@ -1,8 +1,8 @@
 import { del, get, keys, set } from 'idb-keyval'
-import { beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { SYSTEM_CATEGORY_IDS, type CardId, type CategoryId, type Income } from '@/domain/entities'
 import type { Uuid } from '@/domain/ids'
-import type { Month } from '@/domain/month'
+import { lastMonthOfYear, type Month } from '@/domain/month'
 import {
   makeExpense,
   makeIncome,
@@ -19,6 +19,7 @@ describe('useLedgerStore', () => {
       expenses: {},
       savingsEntries: {},
       recurrences: [],
+      horizon: lastMonthOfYear(),
     })
     // Clear IndexedDB keys
     const allKeys = await keys()
@@ -37,6 +38,22 @@ describe('useLedgerStore', () => {
     expect(Object.keys(state.incomes)).toHaveLength(0)
     expect(Object.keys(state.expenses)).toHaveLength(0)
     expect(Object.keys(state.savingsEntries)).toHaveLength(0)
+  })
+
+  it('boots with a horizon at the end of the current year, and persists it', async () => {
+    vi.resetModules()
+    const { useLedgerStore: freshStore } = await import('./ledger-store')
+
+    expect(freshStore.getState().horizon).toBe(lastMonthOfYear())
+
+    freshStore.setState({ horizon: '2027-06' as Month })
+    await new Promise((resolve) => setTimeout(resolve, 50))
+
+    const rawStored = await get(LEDGER_STORAGE_KEY)
+    const parsed = typeof rawStored === 'string' ? JSON.parse(rawStored) : rawStored
+    // Ledger state, not a setting: it has to be in the payload a backup reads,
+    // or a restore silently changes what every open rule expands into.
+    expect(parsed.state.horizon).toBe('2027-06')
   })
 
   it('updates state via setState correctly and persists to IndexedDB', async () => {
