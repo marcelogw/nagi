@@ -707,6 +707,23 @@ optional override of a translated label — absent means the label comes from
 the message catalogue — and a category is not an entry. Renaming it `name`
 would give `name` two meanings, required on every entry and optional here.
 
+### The horizon in effect is never earlier than this December
+
+_2026-10-14 · refines "The horizon is ledger state, not a setting"_
+
+A fresh install stores December of the current year, and nothing advances it.
+Read literally, every January `/months/<this month>` would redirect to last
+December. So what the app honours is `effectiveHorizon`: the stored horizon,
+floored at December of the current year. It is derived on read and never
+written back, so the stored value and the snapshot stay exactly what the user
+set. It also needs no new number of its own.
+
+Going past this December stays a deliberate user action. The design puts that
+action in Perfil as "Ano em foco" (`ui-kit/perfil.card.html`), and leaves the
+year out of the month selector on purpose (`readme.md`, AppHeader). Whether that
+screen counts as approved is card #146, so the control is not built until #146
+is settled.
+
 ### Nagi reads the month at the level of the card bill
 
 _2026-12-15_

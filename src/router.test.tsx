@@ -44,8 +44,22 @@ describe('a month in the URL', () => {
     },
   )
 
+  // A horizon from a past year is floored at this December rather than obeyed,
+  // so the current month is always reachable.
+  it('serves the current month even when the stored horizon is a past year', async () => {
+    useLedgerStore.setState({ horizon: '2020-12' as Month })
+    try {
+      const router = await land(`/months/${currentMonth()}`)
+
+      expect(router.state.location.pathname).toBe(`/months/${currentMonth()}`)
+    } finally {
+      useLedgerStore.setState({ horizon: lastMonthOfYear() })
+    }
+  })
+
   describe('against the horizon', () => {
-    const horizon = '2027-03' as Month
+    // Far enough ahead that the floor at this December never overtakes it.
+    const horizon = '2090-03' as Month
     beforeEach(() => useLedgerStore.setState({ horizon }))
     afterEach(() => useLedgerStore.setState({ horizon: lastMonthOfYear() }))
 
@@ -57,7 +71,7 @@ describe('a month in the URL', () => {
 
     // Nothing past the horizon has been derived, so a month there would render
     // every open rule as if it had ended.
-    it.each(['/months/2027-04', '/months/2031-01'])(
+    it.each(['/months/2090-04', '/months/2095-01'])(
       'refuses %s, landing on the horizon',
       async (path) => {
         const router = await land(path)

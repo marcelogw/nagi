@@ -7,7 +7,7 @@ import {
 } from '@tanstack/react-router'
 import { CardsScreen } from './components/cards/CardsScreen'
 import { CategoriesScreen } from './components/categories/CategoriesScreen'
-import { currentMonth, diffMonths, isMonth } from './domain/month'
+import { currentMonth, diffMonths, effectiveHorizon, isMonth } from './domain/month'
 import { RoutePlaceholder } from './routes/placeholder'
 import { ShellRoute } from './routes/shell'
 import { useLedgerStore } from './stores/ledger-store'
@@ -74,7 +74,7 @@ const monthRoute = createRoute({
         useLedgerStore.persist.onFinishHydration(() => resolve()),
       )
     }
-    const { horizon } = useLedgerStore.getState()
+    const horizon = effectiveHorizon(useLedgerStore.getState().horizon)
     if (diffMonths(horizon, params.month) > 0) {
       throw redirect({ to: '/months/$month', params: { month: horizon } })
     }

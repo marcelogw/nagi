@@ -7,6 +7,7 @@ import {
   diffMonths,
   InvalidMonthError,
   isMonth,
+  effectiveHorizon,
   lastMonthOfYear,
   type Month,
   monthToDate,
@@ -198,6 +199,21 @@ describe('lastMonthOfYear', () => {
   it('is December of the year the given date falls in', () => {
     expect(lastMonthOfYear(new Date(2026, 6, 15))).toBe('2026-12')
     expect(lastMonthOfYear(new Date(2026, 11, 31))).toBe('2026-12')
+  })
+})
+
+describe('effectiveHorizon', () => {
+  const july2026 = new Date(2026, 6, 15)
+
+  it('keeps a stored horizon that already reaches past this year', () => {
+    expect(effectiveHorizon(m('2027-03'), july2026)).toBe('2027-03')
+  })
+
+  // A horizon stored last year must not pin the app there: in January,
+  // `/months/<this month>` would otherwise redirect back to last December.
+  it('never falls short of December of the current year', () => {
+    expect(effectiveHorizon(m('2025-12'), new Date(2026, 0, 1))).toBe('2026-12')
+    expect(effectiveHorizon(m('2026-05'), july2026)).toBe('2026-12')
   })
 })
 

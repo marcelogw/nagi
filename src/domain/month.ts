@@ -80,6 +80,19 @@ export function lastMonthOfYear(now: Date = new Date()): Month {
 
 const DECEMBER = 12
 
+/**
+ * The horizon the app actually honours: the stored one, floored at December
+ * of the current year.
+ *
+ * Derived, not written back. A stored horizon never advances on its own, so a
+ * literal reading would, every January, send `/months/<this month>` back to
+ * last December. Moving past this December stays a deliberate user action.
+ */
+export function effectiveHorizon(stored: Month, now: Date = new Date()): Month {
+  const floor = lastMonthOfYear(now)
+  return diffMonths(floor, stored) > 0 ? stored : floor
+}
+
 /** The first instant of the month, in the running timezone. */
 export function monthToDate(month: Month): Date {
   const [year, m] = parse(month)
