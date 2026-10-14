@@ -526,8 +526,6 @@ keeps no label to separate them. `Hash` is the hashtag convention this
 feature's normalisation is already argued from, so it says the right thing
 rather than merely differing from its neighbour.
 
----
-
 ### A category belongs to one of income, expense or savings
 
 _2026-08-16_
@@ -680,6 +678,34 @@ One boundary this settles, because the domain has to enforce it without the UI:
 `splitAt` is the long-term mutation — close the rule at M−1, open a new one at
 M. No state is representable both ways, as long as an `exceptions` key outside
 `[startMonth, endMonth]` is rejected.
+
+### A category changes type only while nothing uses it
+
+_2026-10-14_
+
+`categorias.card.html` draws the type control (Balde) live in the edit dialog
+as well as the create one, but no artefact says what retyping a category in use
+does. Every entry, recurrence template and exception override pointing at it
+would be left on a category of the wrong type — invariant 3.
+
+So the control stays live, as drawn, and saving refuses with an inline error
+when the ledger still references the category. Unused, the type is a free
+choice. A system category never changes type, whatever its usage, or its type
+is left without one (invariant 4).
+
+Rejected: fixing the type at creation, which needs a disabled or hidden state
+the design does not draw; and retyping with the references moved to the old
+type's system category, which silently undoes the user's own filing.
+
+### `Category.customLabel` keeps its name
+
+_2026-10-14 · settles what "Every entry has a name" left open_
+
+That entry counts `customLabel` among the four names for a thing's label, but
+its remedy covers entries only. `customLabel` is not the same concept: it is an
+optional override of a translated label — absent means the label comes from
+the message catalogue — and a category is not an entry. Renaming it `name`
+would give `name` two meanings, required on every entry and optional here.
 
 ### Nagi reads the month at the level of the card bill
 
