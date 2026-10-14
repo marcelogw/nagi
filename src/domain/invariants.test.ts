@@ -178,6 +178,34 @@ describe('invariant 3 — an entry categoryId resolves to a category of its own 
 
     expect(validate(state).ok).toBe(false)
   })
+
+  // An override replaces the template for one month, so the category it names
+  // is the one that month expands into — it holds to the same rule.
+  it('rejects an exception override whose category does not resolve', () => {
+    const state = emptyState()
+    state.recurrences = [
+      makeRecurrence({
+        kind: 'expense',
+        exceptions: { [month('2026-09')]: { override: { categoryId: 'other' as CategoryId } } },
+      }),
+    ]
+
+    expect(validate(state).ok).toBe(false)
+  })
+
+  it('rejects an exception override filed under a category of the wrong kind', () => {
+    const state = emptyState()
+    state.recurrences = [
+      makeRecurrence({
+        kind: 'expense',
+        exceptions: {
+          [month('2026-09')]: { override: { categoryId: SYSTEM_CATEGORY_IDS.income } },
+        },
+      }),
+    ]
+
+    expect(validate(state).ok).toBe(false)
+  })
 })
 
 describe('invariant 4 — exactly one system category per type', () => {
@@ -292,6 +320,17 @@ describe('invariant 6 — a cardId resolves to an existing card', () => {
           categoryId: SYSTEM_CATEGORY_IDS.expense,
           cardId: 'ghost' as CardId,
         },
+      }),
+    ]
+
+    expect(validate(state).ok).toBe(false)
+  })
+
+  it('rejects an exception override charged to a card that does not exist', () => {
+    const state = emptyState()
+    state.recurrences = [
+      makeRecurrence({
+        exceptions: { [month('2026-09')]: { override: { cardId: 'ghost' as CardId } } },
       }),
     ]
 

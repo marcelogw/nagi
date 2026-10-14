@@ -190,6 +190,18 @@ export function validate(state: DomainState): ValidationResult {
     // template, with the rule's own kind as the expected type.
     checkCategory('Recurrence', recurrence.id, recurrence.template.categoryId, recurrence.kind)
     checkCard('Recurrence', recurrence.id, recurrence.template.cardId)
+    // An override is the template for its one month, so what it names holds to
+    // the same rules — unchecked, a dangling id here survives every load and
+    // surfaces only when that month expands.
+    for (const exception of Object.values(recurrence.exceptions)) {
+      if ('skip' in exception) continue
+      const { amount, categoryId, cardId } = exception.override
+      if (amount !== undefined) checkAmount('Recurrence', recurrence.id, amount)
+      if (categoryId !== undefined) {
+        checkCategory('Recurrence', recurrence.id, categoryId, recurrence.kind)
+      }
+      checkCard('Recurrence', recurrence.id, cardId)
+    }
     // Invariant 8 — a closed Recurrence has endMonth >= startMonth.
     if (recurrence.endMonth !== null) {
       checkMonthKey('Recurrence', recurrence.id, recurrence.endMonth)
