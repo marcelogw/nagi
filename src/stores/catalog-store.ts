@@ -3,6 +3,7 @@ import { persist } from 'zustand/middleware'
 import { immer } from 'zustand/middleware/immer'
 import {
   assertCanCreateCategory,
+  assertCanRetypeCategory,
   assertMutableCategory,
   DEFAULT_CATEGORIES,
   normalizeCategoryId,
@@ -50,7 +51,7 @@ export type CatalogState = CatalogData & {
   ) => Category
   updateCategory: (
     id: CategoryId,
-    changes: Partial<Pick<Category, 'customLabel' | 'color' | 'icon'>>,
+    changes: Partial<Pick<Category, 'type' | 'customLabel' | 'color' | 'icon'>>,
   ) => void
   deleteCategory: (id: CategoryId) => void
   reorderCategories: (orderedIds: CategoryId[]) => void
@@ -94,6 +95,9 @@ export const useCatalogStore = create<CatalogState>()(
       updateCategory: (id, changes) => {
         const category = requireCategory(get().categories, id)
         if (changes.customLabel !== undefined) assertMutableCategory(category)
+        if (changes.type !== undefined) {
+          assertCanRetypeCategory(category, changes.type, useLedgerStore.getState())
+        }
 
         set((state) => {
           const target = state.categories.find((c) => c.id === id)

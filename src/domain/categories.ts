@@ -38,6 +38,16 @@ export class ProtectedCategoryError extends Error {
   }
 }
 
+export class CategoryInUseError extends Error {
+  readonly id: CategoryId
+
+  constructor(id: CategoryId) {
+    super(`The category is in use, so its type cannot change: "${id}"`)
+    this.name = 'CategoryInUseError'
+    this.id = id
+  }
+}
+
 export class CategoryNotFoundError extends Error {
   readonly id: CategoryId
 
@@ -177,6 +187,46 @@ export function assertMutableCategory(category: Category): void {
   if (category.isSystem) {
     throw new ProtectedCategoryError(category.id)
   }
+}
+
+/** Everything in the ledger that can point at a category. */
+type CategoryReferences = {
+  incomes: Readonly<Record<Month, readonly { categoryId: CategoryId }[]>>
+  expenses: Readonly<Record<Month, readonly { categoryId: CategoryId }[]>>
+  savingsEntries: Readonly<Record<Month, readonly { categoryId: CategoryId }[]>>
+  recurrences: readonly Recurrence[]
+}
+
+function isCategoryInUse(id: CategoryId, ledger: CategoryReferences): boolean {
+  const entries = [ledger.incomes, ledger.expenses, ledger.savingsEntries].flatMap((byMonth) =>
+    Object.values(byMonth).flat(),
+  )
+  return (
+    entries.some((entry) => entry.categoryId === id) ||
+    ledger.recurrences.some(
+      (recurrence) =>
+        recurrence.template.categoryId === id ||
+        Object.values(recurrence.exceptions).some(
+          (exception) => !('skip' in exception) && exception.override.categoryId === id,
+        ),
+    )
+  )
+}
+
+/**
+ * Throws unless `category` can become `type`. A system category never can — its
+ * type would be left with none (invariant 4) — and a category anything still
+ * points at cannot either, because every one of those references would sit on
+ * a category of the wrong type (invariant 3). Unused, it is a free choice.
+ */
+export function assertCanRetypeCategory(
+  category: Category,
+  type: CategoryType,
+  ledger: CategoryReferences,
+): void {
+  if (category.type === type) return
+  assertMutableCategory(category)
+  if (isCategoryInUse(category.id, ledger)) throw new CategoryInUseError(category.id)
 }
 
 /** Reassigns order 0..n-1 to match `orderedIds`' sequence — Invariant 5. */

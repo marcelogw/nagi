@@ -2,7 +2,9 @@ import { icons } from 'lucide-react'
 import { describe, expect, it } from 'vitest'
 import {
   assertCanCreateCategory,
+  assertCanRetypeCategory,
   assertMutableCategory,
+  CategoryInUseError,
   CategoryNotFoundError,
   DEFAULT_CATEGORIES,
   DEFAULT_CATEGORY_IDS,
@@ -376,6 +378,47 @@ describe('assertMutableCategory', () => {
 
   it('does not throw for a non-system category', () => {
     expect(() => assertMutableCategory(makeCategory('groceries', 1))).not.toThrow()
+  })
+})
+
+describe('assertCanRetypeCategory', () => {
+  const groceries = makeCategory('groceries', 1)
+  const m = '2026-08' as Month
+  const empty = { incomes: {}, expenses: {}, savingsEntries: {}, recurrences: [] }
+
+  it('allows a type change on a category nothing references', () => {
+    expect(() => assertCanRetypeCategory(groceries, 'income', empty)).not.toThrow()
+  })
+
+  it('treats keeping the same type as no change at all', () => {
+    const inUse = { ...empty, expenses: { [m]: [makeExpense('e1', 'groceries', m)] } }
+    expect(() => assertCanRetypeCategory(groceries, 'expense', inUse)).not.toThrow()
+  })
+
+  // Every reference would be left on a category of the wrong type — invariant 3.
+  it.each([
+    ['an entry', { ...empty, expenses: { [m]: [makeExpense('e1', 'groceries', m)] } }],
+    ['a recurrence template', { ...empty, recurrences: [makeRecurrence('r1', 'groceries')] }],
+    [
+      'an exception override',
+      {
+        ...empty,
+        recurrences: [
+          makeRecurrence('r1', SYSTEM_CATEGORY_IDS.expense, {
+            [m]: { override: { categoryId: 'groceries' as CategoryId } },
+          }),
+        ],
+      },
+    ],
+  ])('refuses while %s still points at it', (_, ledger) => {
+    expect(() => assertCanRetypeCategory(groceries, 'income', ledger)).toThrow(CategoryInUseError)
+  })
+
+  // One system category per type (invariant 4) — retyping one leaves its type with none.
+  it('refuses on a system category', () => {
+    expect(() =>
+      assertCanRetypeCategory(makeCategory(SYSTEM_CATEGORY_IDS.expense, 0, true), 'income', empty),
+    ).toThrow(ProtectedCategoryError)
   })
 })
 

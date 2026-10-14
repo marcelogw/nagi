@@ -1,6 +1,7 @@
 import { del, get, keys, set } from 'idb-keyval'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import {
+  CategoryInUseError,
   CategoryNotFoundError,
   DuplicateCategoryIdError,
   InvalidCategoryIdError,
@@ -248,6 +249,31 @@ describe('useCatalogStore', () => {
         expect(() =>
           useCatalogStore.getState().updateCategory('ghost' as CategoryId, { icon: 'x' }),
         ).toThrow(CategoryNotFoundError)
+      })
+
+      it('changes the type of a category nothing references', () => {
+        useLedgerStore.setState({ expenses: {}, recurrences: [] })
+        useCatalogStore.getState().updateCategory('groceries' as CategoryId, { type: 'income' })
+
+        const updated = useCatalogStore.getState().categories.find((c) => c.id === 'groceries')
+        expect(updated?.type).toBe('income')
+      })
+
+      it('refuses to retype a category the ledger still uses, changing nothing', () => {
+        const m = '2026-08' as Month
+        useLedgerStore.setState({
+          expenses: { [m]: [makeExpense({ month: m, categoryId: 'groceries' as CategoryId })] },
+        })
+
+        const before = useCatalogStore.getState().categories
+
+        expect(() =>
+          useCatalogStore
+            .getState()
+            .updateCategory('groceries' as CategoryId, { type: 'income', icon: 'store' }),
+        ).toThrow(CategoryInUseError)
+        expect(useCatalogStore.getState().categories).toBe(before)
+        useLedgerStore.setState({ expenses: {} })
       })
     })
 
