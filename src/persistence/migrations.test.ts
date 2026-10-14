@@ -70,6 +70,15 @@ function ledgerV1() {
           kind: 'variable' as const,
           date: '2026-08-05' as IsoDate,
         },
+        {
+          id: 'exp-2' as Uuid,
+          month: '2026-08' as Month,
+          description: 'Gift',
+          amount: 4000 as Cents,
+          categoryId: 'other' as CategoryId,
+          kind: 'variable' as const,
+          date: '2026-08-06' as IsoDate,
+        },
       ],
     },
     savingsEntries: {
@@ -92,7 +101,9 @@ function ledgerV1() {
         startMonth: '2026-01' as Month,
         endMonth: null,
         template: { description: 'Salary', amount: 300000 as Cents },
-        exceptions: {},
+        exceptions: {
+          ['2026-12' as Month]: { override: { description: 'Salary + bonus' } },
+        },
       },
       {
         id: 'rec-expense' as Uuid,
@@ -105,6 +116,24 @@ function ledgerV1() {
           categoryId: 'groceries' as CategoryId,
         },
         exceptions: {},
+      },
+      {
+        id: 'rec-other' as Uuid,
+        kind: 'expense' as const,
+        startMonth: '2026-01' as Month,
+        endMonth: null,
+        template: {
+          description: 'Gym',
+          amount: 9000 as Cents,
+          categoryId: 'other' as CategoryId,
+        },
+        exceptions: {
+          ['2026-03' as Month]: { skip: true as const },
+          ['2026-04' as Month]: {
+            override: { description: 'Gym (annual fee)', categoryId: 'other' as CategoryId },
+          },
+          ['2026-05' as Month]: { override: { categoryId: 'groceries' as CategoryId } },
+        },
       },
     ],
   }
@@ -201,6 +230,38 @@ describe('ledger v1 -> v2', () => {
       name: 'Salary',
     })
     expect(recurrences[1]?.template.categoryId).toBe('groceries')
+  })
+
+  // The catalogue renames v1 `other`; every reference to it has to follow, or a
+  // v1 payload migrates into an id that no longer resolves.
+  it('follows the `other` rename into expenses, templates and exception overrides', () => {
+    const { expenses, recurrences } = migrateLedger(ledgerV1())
+    const rule = recurrences.find((r) => r.id === 'rec-other')
+
+    expect(expenses['2026-08' as Month]?.[1]?.categoryId).toBe(SYSTEM_CATEGORY_IDS.expense)
+    expect(rule?.template.categoryId).toBe(SYSTEM_CATEGORY_IDS.expense)
+    expect(rule?.exceptions['2026-04' as Month]).toEqual({
+      override: { name: 'Gym (annual fee)', categoryId: SYSTEM_CATEGORY_IDS.expense },
+    })
+  })
+
+  it('leaves a skip alone, and an override on a live category untouched', () => {
+    const rule = migrateLedger(ledgerV1()).recurrences.find((r) => r.id === 'rec-other')
+
+    expect(rule?.exceptions['2026-03' as Month]).toEqual({ skip: true })
+    expect(rule?.exceptions['2026-05' as Month]).toEqual({
+      override: { categoryId: 'groceries' },
+    })
+  })
+
+  // An override is a partial template, so it carried the same v1 field the
+  // template did — and gains no category it did not name.
+  it('renames description to name inside an override, adding nothing else', () => {
+    const rule = migrateLedger(ledgerV1()).recurrences.find((r) => r.id === 'rec-income')
+
+    expect(rule?.exceptions['2026-12' as Month]).toEqual({
+      override: { name: 'Salary + bonus' },
+    })
   })
 
   it('stamps the migration clock on rows that predate createdAt/updatedAt', () => {

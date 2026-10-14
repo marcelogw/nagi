@@ -4,6 +4,7 @@ import type {
   CardId,
   Category,
   CategoryId,
+  CategoryType,
   Expense,
   Income,
   Recurrence,
@@ -88,9 +89,16 @@ type SavingsEntryV1 = EntryV1 & {
   confirmed: boolean
 }
 
+type RecurrenceTemplateV1 = {
+  description: string
+  amount: Cents
+  categoryId?: CategoryId
+  cardId?: CardId
+}
+
 type RecurrenceV1 = Omit<Recurrence, 'template' | 'exceptions'> & {
-  template: { description: string; amount: Cents; categoryId?: CategoryId; cardId?: CardId }
-  exceptions: Record<Month, RecurrenceException>
+  template: RecurrenceTemplateV1
+  exceptions: Record<Month, { skip: true } | { override: Partial<RecurrenceTemplateV1> }>
 }
 
 type LedgerV1 = {
@@ -115,6 +123,33 @@ function mapMonths<From, To>(
       rows.map((row) => map(row, month as Month)),
     ]),
   ) as Record<Month, To[]>
+}
+
+/**
+ * The catalogue half renames v1 `other` to the expense system category, so every
+ * reference to it in the ledger follows — or a v1 payload migrates into an id
+ * that no longer resolves. It maps by the row's own type rather than straight
+ * to `other-expense`: `other` was the one fallback for everything, and it is
+ * the per-type fallback that inherits that role.
+ */
+function migrateCategoryId(id: CategoryId, type: CategoryType): CategoryId {
+  return id === V1_SYSTEM_CATEGORY_ID ? SYSTEM_CATEGORY_IDS[type] : id
+}
+
+/** An override is a partial template: the same renames, and no category it did not name. */
+function migrateException(
+  exception: RecurrenceV1['exceptions'][Month],
+  type: CategoryType,
+): RecurrenceException {
+  if ('skip' in exception) return exception
+  const { description, categoryId, ...override } = exception.override
+  return {
+    override: {
+      ...override,
+      ...(description !== undefined && { name: description }),
+      ...(categoryId !== undefined && { categoryId: migrateCategoryId(categoryId, type) }),
+    },
+  }
 }
 
 /**
@@ -146,6 +181,7 @@ export function makeLedgerV1ToV2(now: () => number) {
     const expenses = mapMonths(state.expenses, ({ description, ...expense }): Expense => ({
       ...expense,
       name: description,
+      categoryId: migrateCategoryId(expense.categoryId, 'expense'),
       ...stamps,
     }))
 
@@ -169,8 +205,17 @@ export function makeLedgerV1ToV2(now: () => number) {
           name: description,
           // "Expenses only" in v1, so every income rule is missing it outright
           // and an expense rule may be too.
-          categoryId: template.categoryId ?? SYSTEM_CATEGORY_IDS[recurrence.kind],
+          categoryId: migrateCategoryId(
+            template.categoryId ?? V1_SYSTEM_CATEGORY_ID,
+            recurrence.kind,
+          ),
         },
+        exceptions: Object.fromEntries(
+          Object.entries(recurrence.exceptions).map(([month, exception]) => [
+            month,
+            migrateException(exception, recurrence.kind),
+          ]),
+        ) as Record<Month, RecurrenceException>,
       }
     })
 
