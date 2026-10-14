@@ -1,0 +1,382 @@
+import fc from 'fast-check'
+import { describe, expect, it } from 'vitest'
+import type { Recurrence, RecurrenceTemplate } from './entities'
+import { SYSTEM_CATEGORY_IDS } from './entities'
+import type { Cents } from './money'
+import { offset, range, type Month } from './month'
+import type { Uuid } from './ids'
+import {
+  closeAt,
+  covers,
+  expand,
+  expandMonth,
+  MonthOutsideRecurrenceError,
+  occursIn,
+  setException,
+  splitAt,
+} from './recurrence'
+import { arbitraryLocalCents, arbitraryLocalMonth } from './testing/arbitraries'
+import { makeRecurrence } from './testing/fixtures'
+
+/** Test-only cast for a literal that is already known to be well-formed. */
+const m = (value: string): Month => value as Month
+
+const cents = (value: number): Cents => value as Cents
+
+const uuid = (value: string): Uuid => value as Uuid
+
+// Far enough ahead that a test about ranges is never quietly about the horizon
+// instead. Every test that is about the horizon names its own.
+const FAR_HORIZON = m('2099-12')
+
+describe('covers', () => {
+  const rule = makeRecurrence({ startMonth: m('2026-03'), endMonth: m('2026-06') })
+
+  it('accepts both ends of the range and rejects either side of it', () => {
+    expect(covers(rule, m('2026-02'))).toBe(false)
+    expect(covers(rule, m('2026-03'))).toBe(true)
+    expect(covers(rule, m('2026-06'))).toBe(true)
+    expect(covers(rule, m('2026-07'))).toBe(false)
+  })
+
+  it('has no upper bound for an open-ended rule', () => {
+    const open = makeRecurrence({ startMonth: m('2026-03'), endMonth: null })
+    expect(covers(open, m('2199-01'))).toBe(true)
+  })
+})
+
+describe('expand', () => {
+  it('yields the rule’s template for a month inside the range', () => {
+    const rule = makeRecurrence({ startMonth: m('2026-01') })
+
+    expect(expand(rule, m('2026-05'), FAR_HORIZON)).toEqual({
+      recurrence: rule,
+      month: m('2026-05'),
+      template: rule.template,
+    })
+  })
+
+  it('yields nothing before the rule starts or after it ends', () => {
+    const rule = makeRecurrence({ startMonth: m('2026-03'), endMonth: m('2026-05') })
+
+    expect(expand(rule, m('2026-02'), FAR_HORIZON)).toBeNull()
+    expect(expand(rule, m('2026-06'), FAR_HORIZON)).toBeNull()
+  })
+
+  it('never expands an open-ended rule past the horizon', () => {
+    const rule = makeRecurrence({ startMonth: m('2026-01'), endMonth: null })
+
+    expect(expand(rule, m('2026-12'), m('2026-12'))).not.toBeNull()
+    expect(expand(rule, m('2027-01'), m('2026-12'))).toBeNull()
+  })
+
+  it('stops a closed rule at the horizon too', () => {
+    // The horizon bounds derivation, not just open-endedness: a month past it
+    // is not navigable, so a row there could never be shown. An installment
+    // plan is the one thing summed beyond it, and it is not a recurrence.
+    const rule = makeRecurrence({ startMonth: m('2026-01'), endMonth: m('2027-06') })
+
+    expect(expand(rule, m('2027-01'), m('2026-12'))).toBeNull()
+  })
+
+  it('expands well beyond 24 months when the horizon allows it', () => {
+    const rule = makeRecurrence({ startMonth: m('2026-01'), endMonth: null })
+    const twoYearsOn = offset(m('2026-01'), 24)
+
+    expect(expand(rule, twoYearsOn, m('2026-12'))).toBeNull()
+    expect(expand(rule, twoYearsOn, m('2028-12'))?.month).toBe(twoYearsOn)
+    expect(expand(rule, offset(m('2026-01'), 120), m('2099-12'))?.month).toBe(
+      offset(m('2026-01'), 120),
+    )
+  })
+
+  it('yields nothing for a skipped month, and the rule’s template for the next', () => {
+    const rule = makeRecurrence({
+      startMonth: m('2026-01'),
+      exceptions: { [m('2026-04')]: { skip: true } },
+    })
+
+    expect(expand(rule, m('2026-04'), FAR_HORIZON)).toBeNull()
+    expect(expand(rule, m('2026-05'), FAR_HORIZON)?.template).toEqual(rule.template)
+  })
+
+  it('merges an override over the template without touching the stored rule', () => {
+    const rule = makeRecurrence({
+      startMonth: m('2026-01'),
+      exceptions: { [m('2026-04')]: { override: { amount: cents(150000) } } },
+    })
+
+    expect(expand(rule, m('2026-04'), FAR_HORIZON)?.template).toEqual({
+      ...rule.template,
+      amount: cents(150000),
+    })
+    expect(rule.template.amount).toBe(cents(100000))
+  })
+})
+
+describe('occursIn', () => {
+  it('is false for a skipped month that the range still covers', () => {
+    const rule = makeRecurrence({
+      startMonth: m('2026-01'),
+      exceptions: { [m('2026-04')]: { skip: true } },
+    })
+
+    expect(covers(rule, m('2026-04'))).toBe(true)
+    expect(occursIn(rule, m('2026-04'), FAR_HORIZON)).toBe(false)
+  })
+})
+
+describe('expandMonth', () => {
+  it('keeps the rules that produce a row, in the order given', () => {
+    const rent = makeRecurrence({ id: 'r1', startMonth: m('2026-01') } as Partial<Recurrence>)
+    const salary = makeRecurrence({
+      id: 'r2',
+      kind: 'income',
+      startMonth: m('2026-06'),
+    } as Partial<Recurrence>)
+
+    expect(expandMonth([rent, salary], m('2026-03'), FAR_HORIZON).map((o) => o.recurrence)).toEqual(
+      [rent],
+    )
+    expect(expandMonth([rent, salary], m('2026-07'), FAR_HORIZON).map((o) => o.recurrence)).toEqual(
+      [rent, salary],
+    )
+  })
+})
+
+describe('setException — the boundary between pointwise and long-term', () => {
+  const rule = makeRecurrence({ startMonth: m('2026-03'), endMonth: m('2026-06') })
+
+  it('stores an exception inside the range', () => {
+    const updated = setException(rule, m('2026-04'), { skip: true })
+
+    expect(updated.exceptions).toEqual({ [m('2026-04')]: { skip: true } })
+    expect(rule.exceptions).toEqual({})
+  })
+
+  it('rejects a month before startMonth', () => {
+    expect(() => setException(rule, m('2026-02'), { skip: true })).toThrow(
+      MonthOutsideRecurrenceError,
+    )
+  })
+
+  it('rejects a month after endMonth', () => {
+    // The state this refuses is the one that would be representable two ways:
+    // an exception in a month the rule does not cover says the same thing as
+    // endMonth, and a rule with two homes for one fact drifts.
+    expect(() => setException(rule, m('2026-07'), { skip: true })).toThrow(
+      MonthOutsideRecurrenceError,
+    )
+  })
+
+  it('accepts any month of an open-ended rule at or after its start', () => {
+    const open = makeRecurrence({ startMonth: m('2026-03'), endMonth: null })
+
+    expect(setException(open, m('2199-01'), { skip: true }).exceptions).toHaveProperty('2199-01')
+    expect(() => setException(open, m('2026-02'), { skip: true })).toThrow(
+      MonthOutsideRecurrenceError,
+    )
+  })
+})
+
+describe('closeAt', () => {
+  const rule = makeRecurrence({
+    startMonth: m('2026-03'),
+    endMonth: null,
+    exceptions: { [m('2026-04')]: { skip: true }, [m('2026-08')]: { skip: true } },
+  })
+
+  it('makes the given month the last one the rule covers', () => {
+    const closed = closeAt(rule, m('2026-06'))
+
+    expect(closed.endMonth).toBe('2026-06')
+    expect(covers(closed, m('2026-06'))).toBe(true)
+    expect(covers(closed, m('2026-07'))).toBe(false)
+    expect(rule.endMonth).toBeNull()
+  })
+
+  // An exception past the new end would sit outside the range — the state the
+  // boundary forbids. Its month no longer exists for this rule.
+  it('drops the exceptions past the new end and keeps the rest', () => {
+    expect(closeAt(rule, m('2026-06')).exceptions).toEqual({ [m('2026-04')]: { skip: true } })
+  })
+
+  it('may close in the start month, leaving a one-month rule', () => {
+    expect(closeAt(rule, m('2026-03')).endMonth).toBe('2026-03')
+  })
+
+  // Closing never extends: a month the rule does not cover is not one it can
+  // end at.
+  it('rejects a month outside the range', () => {
+    expect(() => closeAt(rule, m('2026-02'))).toThrow(MonthOutsideRecurrenceError)
+    const bounded = makeRecurrence({ startMonth: m('2026-03'), endMonth: m('2026-06') })
+    expect(() => closeAt(bounded, m('2026-07'))).toThrow(MonthOutsideRecurrenceError)
+  })
+})
+
+describe('splitAt', () => {
+  const rule = makeRecurrence({
+    startMonth: m('2026-03'),
+    endMonth: m('2026-12'),
+    exceptions: { [m('2026-04')]: { skip: true }, [m('2026-09')]: { skip: true } },
+  })
+  const nextId = uuid('r-next')
+
+  it('closes the rule at M−1 and opens a new one at M with the same end', () => {
+    const [before, after] = splitAt(rule, m('2026-07'), nextId)
+
+    expect(before).toMatchObject({ id: rule.id, startMonth: '2026-03', endMonth: '2026-06' })
+    expect(after).toMatchObject({ id: nextId, startMonth: '2026-07', endMonth: '2026-12' })
+    expect(after.kind).toBe(rule.kind)
+    expect(after.template).toEqual(rule.template)
+  })
+
+  // History is never rewritten: every month keeps the row it had, now owned by
+  // exactly one of the two rules.
+  it('hands each exception to the rule that now covers its month', () => {
+    const [before, after] = splitAt(rule, m('2026-07'), nextId)
+
+    expect(before.exceptions).toEqual({ [m('2026-04')]: { skip: true } })
+    expect(after.exceptions).toEqual({ [m('2026-09')]: { skip: true } })
+  })
+
+  it('keeps an open-ended rule open-ended on the new side', () => {
+    const open = makeRecurrence({ startMonth: m('2026-03'), endMonth: null })
+
+    expect(splitAt(open, m('2027-01'), nextId)[1].endMonth).toBeNull()
+  })
+
+  // Splitting at the start would close the old rule before it began. Changing
+  // a rule from its first month on is an edit, not a split.
+  it('rejects the start month and any month outside the range', () => {
+    expect(() => splitAt(rule, m('2026-03'), nextId)).toThrow(MonthOutsideRecurrenceError)
+    expect(() => splitAt(rule, m('2027-01'), nextId)).toThrow(MonthOutsideRecurrenceError)
+  })
+})
+
+/**
+ * The generated rules. Composed from the canonical primitive arbitraries — a
+ * month built by string formatting, never from a `Date` — so a failure here is
+ * this module's, not the generator re-deriving what `month.ts` forbids.
+ *
+ * `span` is bounded well past 24 months: expansion has no month-count rule in
+ * it at all, and a generator that never crossed two years would hide it if one
+ * appeared.
+ */
+const MAX_SPAN = 60
+
+function arbitraryRule(span: fc.Arbitrary<number | null>): fc.Arbitrary<Recurrence> {
+  return fc
+    .record({
+      startMonth: arbitraryLocalMonth(),
+      span,
+      amount: arbitraryLocalCents(),
+      kind: fc.constantFrom<Recurrence['kind']>('income', 'expense'),
+    })
+    .map(({ startMonth, span: length, amount, kind }) =>
+      makeRecurrence({
+        kind,
+        startMonth,
+        endMonth: length === null ? null : offset(startMonth, length),
+        template: { name: 'Rule', amount, categoryId: SYSTEM_CATEGORY_IDS[kind] },
+      }),
+    )
+}
+
+const arbitraryAnyRule = () =>
+  arbitraryRule(fc.option(fc.integer({ min: 0, max: MAX_SPAN }), { nil: null }))
+
+function monthSpan(rule: Recurrence): number {
+  return rule.endMonth === null ? MAX_SPAN : range(rule.startMonth, rule.endMonth).length - 1
+}
+
+describe('properties', () => {
+  it('never expands any rule past the horizon', () => {
+    fc.assert(
+      fc.property(
+        arbitraryAnyRule(),
+        arbitraryLocalMonth(),
+        fc.integer({ min: 1, max: 120 }),
+        (rule, horizon, ahead) => {
+          expect(expand(rule, offset(horizon, ahead), horizon)).toBeNull()
+        },
+      ),
+    )
+  })
+
+  // History is never rewritten: across the original range, each month gets the
+  // same row it had, from exactly one of the two rules.
+  it('splitAt leaves every month with the row it had, owned by one rule', () => {
+    fc.assert(
+      fc.property(
+        arbitraryRule(fc.integer({ min: 1, max: MAX_SPAN })),
+        fc.integer({ min: 1, max: MAX_SPAN }),
+        (rule, at) => {
+          const end = rule.endMonth ?? rule.startMonth
+          const split = offset(rule.startMonth, Math.min(at, monthSpan(rule)))
+          const [before, after] = splitAt(rule, split, uuid('r-next'))
+
+          for (const month of range(rule.startMonth, end)) {
+            const rows = [before, after].flatMap((r) => expand(r, month, end) ?? [])
+            expect(rows).toHaveLength(1)
+            expect(rows[0]?.template).toEqual(expand(rule, month, end)?.template)
+          }
+        },
+      ),
+    )
+  })
+
+  it('expands exactly the months of its range, horizon permitting', () => {
+    fc.assert(
+      fc.property(
+        arbitraryRule(fc.integer({ min: 0, max: MAX_SPAN })),
+        fc.integer({ min: 1, max: 6 }),
+        (rule, margin) => {
+          const end = rule.endMonth ?? rule.startMonth
+          const horizon = offset(end, margin)
+          const expanded = range(offset(rule.startMonth, -margin), horizon).filter(
+            (month) => expand(rule, month, horizon) !== null,
+          )
+
+          expect(expanded).toEqual(range(rule.startMonth, end))
+        },
+      ),
+    )
+  })
+
+  it('keeps an exception pointwise — it never reaches the next month', () => {
+    fc.assert(
+      fc.property(
+        arbitraryRule(fc.integer({ min: 1, max: MAX_SPAN })),
+        fc.integer({ min: 0, max: MAX_SPAN }),
+        arbitraryLocalCents(),
+        (rule, step, amount) => {
+          const at = offset(rule.startMonth, Math.min(step, monthSpan(rule) - 1))
+          const next = offset(at, 1)
+          const horizon = offset(rule.endMonth ?? rule.startMonth, 1)
+          const withException = setException(rule, at, { override: { amount } })
+
+          expect(expand(withException, at, horizon)?.template.amount).toBe(amount)
+          expect(expand(withException, next, horizon)?.template).toEqual(rule.template)
+        },
+      ),
+    )
+  })
+
+  it('treats income and expense identically — one implementation, not two', () => {
+    fc.assert(
+      fc.property(arbitraryAnyRule(), arbitraryLocalMonth(), (rule, month) => {
+        const horizon = offset(month, 1)
+        const swapped: Recurrence = {
+          ...rule,
+          kind: rule.kind === 'income' ? 'expense' : 'income',
+        }
+        const asIs = expand(rule, month, horizon)
+        const asSwapped = expand(swapped, month, horizon)
+
+        expect(asSwapped?.month).toBe(asIs?.month)
+        expect(asSwapped?.template).toEqual<RecurrenceTemplate | undefined>(asIs?.template)
+      }),
+    )
+  })
+})
