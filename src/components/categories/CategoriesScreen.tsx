@@ -2,7 +2,11 @@ import { Plus } from 'lucide-react'
 import { useRef, useState } from 'react'
 import { useTranslations } from 'use-intl'
 import { Button } from '@/components/ui/button'
-import { DuplicateCategoryIdError, InvalidCategoryIdError } from '@/domain/categories'
+import {
+  CategoryInUseError,
+  DuplicateCategoryIdError,
+  InvalidCategoryIdError,
+} from '@/domain/categories'
 import type { Category, CategoryId } from '@/domain/entities'
 import { useDragReorder } from '@/hooks/use-drag-reorder'
 import { useCatalogStore } from '@/stores/catalog-store'
@@ -17,6 +21,8 @@ import { DeleteCategoryDialog } from './DeleteCategoryDialog'
 
 const BLANK_CATEGORY: CategoryFormValues = {
   name: '',
+  // `categorias.card.html` opens a new category on Despesa.
+  type: 'expense',
   color: CATEGORY_COLOR_SWATCHES[0] as string,
   icon: null,
 }
@@ -44,6 +50,7 @@ export function CategoriesScreen() {
   const [formTarget, setFormTarget] = useState<Category | 'new' | null>(null)
   const [deleteTarget, setDeleteTarget] = useState<Category | null>(null)
   const [nameErrorKind, setNameErrorKind] = useState<CategoryNameErrorKind>()
+  const [typeInUse, setTypeInUse] = useState(false)
   const newCategoryButtonRef = useRef<HTMLButtonElement>(null)
 
   // Radix's own default close-focus restore turned out not to fire
@@ -77,28 +84,28 @@ export function CategoriesScreen() {
   function openCreate() {
     formTriggerRef.current = document.activeElement as HTMLElement
     setNameErrorKind(undefined)
+    setTypeInUse(false)
     setFormTarget('new')
   }
 
   function openEdit(category: Category) {
     formTriggerRef.current = document.activeElement as HTMLElement
     setNameErrorKind(undefined)
+    setTypeInUse(false)
     setFormTarget(category)
   }
 
   function handleSubmit(values: CategoryFormValues) {
     try {
       if (formTarget === 'new') {
-        // The form has no type control yet — `categorias.card.html` draws a
-        // three-segment one and defaults it to Despesa, and building it is a
-        // UI card, not this one. The same default is passed until it exists.
         createCategory(values.name, {
-          type: 'expense',
+          type: values.type,
           color: values.color,
           icon: values.icon,
         })
       } else if (formTarget) {
         updateCategory(formTarget.id, {
+          type: values.type,
           customLabel: values.name,
           color: values.color,
           icon: values.icon,
@@ -107,6 +114,7 @@ export function CategoriesScreen() {
       closeForm()
     } catch (error) {
       if (error instanceof DuplicateCategoryIdError) setNameErrorKind('taken')
+      else if (error instanceof CategoryInUseError) setTypeInUse(true)
       else if (error instanceof InvalidCategoryIdError) setNameErrorKind('invalid')
       else throw error
     }
@@ -180,12 +188,14 @@ export function CategoriesScreen() {
           formTarget && formTarget !== 'new'
             ? {
                 name: categoryLabel(formTarget, defaults),
+                type: formTarget.type,
                 color: formTarget.color,
                 icon: formTarget.icon,
               }
             : BLANK_CATEGORY
         }
         nameErrorKind={nameErrorKind}
+        typeInUse={typeInUse}
         onSubmit={handleSubmit}
       />
 

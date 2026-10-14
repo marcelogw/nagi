@@ -76,6 +76,49 @@ describe('CategoriesScreen', () => {
     expect(screen.getByTestId('category-row-groceries')).toHaveTextContent('Supermarket')
   })
 
+  // Without the type control every category a user made was silently an expense.
+  it('creates a category of the type picked, opening on Expense', async () => {
+    const { user } = render(<CategoriesScreen />)
+
+    await user.click(screen.getByTestId('category-new'))
+    expect(screen.getByRole('radio', { name: 'Expense' })).toBeChecked()
+    await user.type(screen.getByTestId('category-name'), 'Freelance')
+    await user.click(screen.getByRole('radio', { name: 'Income' }))
+    await user.click(screen.getByTestId('category-form-submit'))
+
+    const created = useCatalogStore.getState().categories.find((c) => c.id === 'freelance')
+    expect(created?.type).toBe('income')
+  })
+
+  it('opens an edit on the category its own type', async () => {
+    const { user } = render(<CategoriesScreen />)
+
+    await user.click(screen.getByTestId('category-edit-salary'))
+
+    expect(screen.getByRole('radio', { name: 'Income' })).toBeChecked()
+  })
+
+  it('refuses to retype a category in use, inline, keeping the dialog open', async () => {
+    useLedgerStore.setState({
+      expenses: {
+        ['2026-08' as never]: [{ id: 'e1', month: '2026-08', categoryId: 'groceries' } as never],
+      },
+    })
+    const { user } = render(<CategoriesScreen />)
+
+    await user.click(screen.getByTestId('category-edit-groceries'))
+    await user.click(screen.getByRole('radio', { name: 'Savings' }))
+    await user.click(screen.getByTestId('category-form-submit'))
+
+    expect(screen.getByRole('dialog')).toBeInTheDocument()
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      "This category is already in use, so its type can't change.",
+    )
+    expect(useCatalogStore.getState().categories.find((c) => c.id === 'groceries')?.type).toBe(
+      'expense',
+    )
+  })
+
   // Regression: CategoryFormDialog used to be keyed by the edit target's
   // id, which forced React to unmount and remount the whole Dialog the
   // instant it closed (the key falls back to 'new' as soon as formTarget

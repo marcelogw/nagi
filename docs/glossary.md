@@ -65,6 +65,7 @@ is not a translation table and does not grow when the app gains a language.
 | Saiu | expense |
 | Guardou | savings entry |
 | Entrada · Despesa · Guardou | the entry form's three segments — the same three concepts the card calls Entrou · Saiu · Guardou |
+| Balde · Entrada · Despesa · Guardar | the category form's type control — category type and its three values |
 | Sobrou | net balance |
 | Meta | goal |
 | Parcelamento | installment plan |

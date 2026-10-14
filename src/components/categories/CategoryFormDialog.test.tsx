@@ -3,7 +3,12 @@ import { render, screen } from '@/test/render'
 import type { HexColor } from '@/domain/entities'
 import { CategoryFormDialog } from './CategoryFormDialog'
 
-const BLANK = { name: '', color: 'oklch(0.64 0.10 168)' as HexColor, icon: null }
+const BLANK = {
+  name: '',
+  type: 'expense' as const,
+  color: 'oklch(0.64 0.10 168)' as HexColor,
+  icon: null,
+}
 
 describe('CategoryFormDialog', () => {
   it('renders as a dialog with a title matching the mode', () => {
@@ -28,6 +33,7 @@ describe('CategoryFormDialog', () => {
         mode="edit"
         initialValues={{
           name: 'Groceries',
+          type: 'expense',
           color: 'oklch(0.64 0.10 168)' as HexColor,
           icon: 'shopping-cart',
         }}
@@ -60,6 +66,7 @@ describe('CategoryFormDialog', () => {
 
     expect(onSubmit).toHaveBeenCalledWith({
       name: 'Pets & Vet',
+      type: 'expense',
       color: BLANK.color,
       icon: BLANK.icon,
     })
@@ -119,6 +126,7 @@ describe('CategoryFormDialog', () => {
 
     expect(onSubmit).toHaveBeenCalledWith({
       name: 'Groceries',
+      type: 'expense',
       color: 'oklch(0.62 0.10 250)',
       icon: 'coffee',
     })

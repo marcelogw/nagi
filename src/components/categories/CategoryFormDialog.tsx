@@ -8,13 +8,19 @@ import {
   DialogFooter,
   DialogTitle,
 } from '@/components/ui/dialog'
+import { SegmentedControl } from '@/components/forms/SegmentedControl'
 import { ColorPicker } from '@/components/pickers/ColorPicker'
 import { IconPicker } from '@/components/pickers/IconPicker'
-import type { HexColor } from '@/domain/entities'
+import type { CategoryType, HexColor } from '@/domain/entities'
 import { resolveIcon } from '@/lib/resolve-icon'
 import { CATEGORY_COLOR_SWATCHES, CATEGORY_ICON_CHOICES } from './categoryLabels'
 
-export type CategoryFormValues = { name: string; color: HexColor; icon: string | null }
+export type CategoryFormValues = {
+  name: string
+  type: CategoryType
+  color: HexColor
+  icon: string | null
+}
 
 /** Which of the two name-validation messages the catalogue defines, resolved by kind rather than a pre-formatted string, so this file stays the only caller of `useTranslations('categories.form')` a message-catalogue check can trace. */
 export type CategoryNameErrorKind = 'taken' | 'invalid'
@@ -25,6 +31,8 @@ type CategoryFormDialogProps = {
   mode: 'create' | 'edit'
   initialValues: CategoryFormValues
   nameErrorKind?: CategoryNameErrorKind
+  /** The category is referenced by the ledger, so the type it was given cannot change. */
+  typeInUse?: boolean
   onSubmit: (values: CategoryFormValues) => void
 }
 
@@ -32,10 +40,9 @@ const FORM_ID = 'category-form'
 
 /**
  * Create/edit category — one Dialog for both modes, following
- * `categorias.card.html`'s single form (name, icon, colour) trimmed to what
- * `Category` actually has: no bucket ("Balde") or expense-subtype field
- * exists on the entity, so neither appears here. See the PR description for
- * why that trim is a domain gap, not an oversight.
+ * `categorias.card.html`'s single form: name, type (Balde), icon, colour. The
+ * mockup's expense subtype is not here — it is `Expense.kind`, a property of
+ * the entry rather than of the category (`docs/decisions.md`).
  */
 export function CategoryFormDialog({
   open,
@@ -43,6 +50,7 @@ export function CategoryFormDialog({
   mode,
   initialValues,
   nameErrorKind,
+  typeInUse,
   onSubmit,
 }: CategoryFormDialogProps) {
   const t = useTranslations('categories.form')
@@ -52,7 +60,13 @@ export function CategoryFormDialog({
       : nameErrorKind === 'invalid'
         ? t('nameInvalid')
         : undefined
+  const typeOptions = [
+    { value: 'income', label: t('typeIncome') },
+    { value: 'expense', label: t('typeExpense') },
+    { value: 'savings', label: t('typeSavings') },
+  ] as const
   const [name, setName] = useState(initialValues.name)
+  const [type, setType] = useState(initialValues.type)
   const [color, setColor] = useState(initialValues.color)
   const [icon, setIcon] = useState(initialValues.icon)
 
@@ -62,6 +76,7 @@ export function CategoryFormDialog({
   useEffect(() => {
     if (!open) return
     setName(initialValues.name)
+    setType(initialValues.type)
     setColor(initialValues.color)
     setIcon(initialValues.icon)
     // initialValues is a fresh object every render; only `open` flipping true
@@ -75,7 +90,7 @@ export function CategoryFormDialog({
   function handleSubmit(event: FormEvent) {
     event.preventDefault()
     if (trimmedName === '') return
-    onSubmit({ name: trimmedName, color, icon })
+    onSubmit({ name: trimmedName, type, color, icon })
   }
 
   return (
@@ -117,6 +132,24 @@ export function CategoryFormDialog({
             {nameError ? (
               <p className="text-body text-danger" id="category-name-error" role="alert">
                 {nameError}
+              </p>
+            ) : null}
+          </div>
+
+          <div className="flex flex-col gap-2">
+            <span className="text-caption font-semibold text-foreground-muted">
+              {t('typeLabel')}
+            </span>
+            <SegmentedControl
+              options={typeOptions}
+              value={type}
+              onChange={setType}
+              label={t('typeLabel')}
+              data-testid="category-type"
+            />
+            {typeInUse ? (
+              <p className="text-body text-danger" role="alert">
+                {t('typeInUse')}
               </p>
             ) : null}
           </div>
