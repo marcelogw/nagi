@@ -14,6 +14,7 @@ import type {
 import { MAX_TOTAL_INSTALLMENTS, MIN_TOTAL_INSTALLMENTS, SYSTEM_CATEGORY_IDS } from './entities'
 import { isCents } from './money'
 import { diffMonths, isMonth, type Month } from './month'
+import { covers } from './recurrence'
 
 /**
  * The three Phase 1 stores' state, combined into the one shape the JSON
@@ -201,6 +202,20 @@ export function validate(state: DomainState): ValidationResult {
         checkCategory('Recurrence', recurrence.id, categoryId, recurrence.kind)
       }
       checkCard('Recurrence', recurrence.id, cardId)
+    }
+    // Invariant 12 — every exception key sits inside the rule's range.
+    // Outside it, an exception says what startMonth/endMonth already say, and
+    // one fact gets two homes (`domain/recurrence.ts`, `covers`). Judged only
+    // over well-formed months: `covers` throws on a malformed one, and
+    // invariant 1 already reports it.
+    const rangeIsWellFormed =
+      isMonth(recurrence.startMonth) &&
+      (recurrence.endMonth === null || isMonth(recurrence.endMonth))
+    for (const key of Object.keys(recurrence.exceptions)) {
+      checkMonthKey('Recurrence', recurrence.id, key)
+      if (rangeIsWellFormed && isMonth(key) && !covers(recurrence, key)) {
+        report('Recurrence', recurrence.id, `exception outside its range: ${key}`)
+      }
     }
     // Invariant 8 — a closed Recurrence has endMonth >= startMonth.
     if (recurrence.endMonth !== null) {

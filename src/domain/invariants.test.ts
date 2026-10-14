@@ -417,6 +417,56 @@ describe('invariant 8 — a closed Recurrence has endMonth >= startMonth', () =>
   })
 })
 
+describe('invariant 12 — every exception key sits inside its rule’s range', () => {
+  // `setException` refuses such a key, but an import or a hand-edited record
+  // does not go through it.
+  it('rejects an exception in a month the rule does not cover', () => {
+    const state = emptyState()
+    state.recurrences = [
+      makeRecurrence({
+        id: uuid('r1'),
+        kind: 'income',
+        startMonth: month('2026-03'),
+        endMonth: month('2026-06'),
+        exceptions: { [month('2026-07')]: { skip: true } },
+      }),
+    ]
+
+    expect(validate(state).ok).toBe(false)
+  })
+
+  // `covers` throws on a malformed month; validate must report, not throw.
+  it('reports a malformed exception key rather than throwing', () => {
+    const state = emptyState()
+    state.recurrences = [
+      makeRecurrence({
+        id: uuid('r1'),
+        kind: 'income',
+        startMonth: month('2026-03'),
+        endMonth: null,
+        exceptions: { [month('2026-13')]: { skip: true } },
+      }),
+    ]
+
+    expect(validate(state).ok).toBe(false)
+  })
+
+  it('accepts an exception inside the range', () => {
+    const state = emptyState()
+    state.recurrences = [
+      makeRecurrence({
+        id: uuid('r1'),
+        kind: 'income',
+        startMonth: month('2026-03'),
+        endMonth: month('2026-06'),
+        exceptions: { [month('2026-06')]: { skip: true } },
+      }),
+    ]
+
+    expect(validate(state)).toEqual({ ok: true })
+  })
+})
+
 describe('invariant 9 — SavingsEntry.goalId, when present, resolves to an existing goal', () => {
   it('rejects a savings entry pointing at an unknown goal', () => {
     const state = emptyState()
