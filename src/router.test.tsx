@@ -1,6 +1,7 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { renderRoute } from '@/test/render'
-import { currentMonth } from '@/domain/month'
+import { currentMonth, lastMonthOfYear, type Month } from '@/domain/month'
+import { useLedgerStore } from '@/stores/ledger-store'
 import { validateDashboardSearch } from './router'
 
 // Routing is navigation state, so these assert the URL the app settles on
@@ -42,6 +43,29 @@ describe('a month in the URL', () => {
       expect(router.state.location.pathname).toBe(`/months/${currentMonth()}`)
     },
   )
+
+  describe('against the horizon', () => {
+    const horizon = '2027-03' as Month
+    beforeEach(() => useLedgerStore.setState({ horizon }))
+    afterEach(() => useLedgerStore.setState({ horizon: lastMonthOfYear() }))
+
+    it('serves the horizon month itself', async () => {
+      const router = await land(`/months/${horizon}`)
+
+      expect(router.state.location.pathname).toBe(`/months/${horizon}`)
+    })
+
+    // Nothing past the horizon has been derived, so a month there would render
+    // every open rule as if it had ended.
+    it.each(['/months/2027-04', '/months/2031-01'])(
+      'refuses %s, landing on the horizon',
+      async (path) => {
+        const router = await land(path)
+
+        expect(router.state.location.pathname).toBe(`/months/${horizon}`)
+      },
+    )
+  })
 })
 
 describe('a path that matches nothing', () => {

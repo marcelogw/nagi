@@ -7,9 +7,10 @@ import {
 } from '@tanstack/react-router'
 import { CardsScreen } from './components/cards/CardsScreen'
 import { CategoriesScreen } from './components/categories/CategoriesScreen'
-import { currentMonth, isMonth } from './domain/month'
+import { currentMonth, diffMonths, isMonth } from './domain/month'
 import { RoutePlaceholder } from './routes/placeholder'
 import { ShellRoute } from './routes/shell'
+import { useLedgerStore } from './stores/ledger-store'
 
 // The route tree of ADR-002. Every screen is a real URL, and the selected month
 // and year are navigation state carried by the URL — never store state. That is
@@ -60,9 +61,22 @@ const monthRoute = createRoute({
   path: '/months/$month',
   // The point of a typed param: `/months/2026-13` and `/months/banana` are
   // decided here, at the boundary, and never reach a selector.
-  beforeLoad: ({ params }) => {
+  beforeLoad: async ({ params }) => {
     if (!isMonth(params.month)) {
       throw redirect({ to: '/months/$month', params: { month: currentMonth() } })
+    }
+    // Nothing past the horizon is derived, so a month there would show every
+    // open rule as ended. The ledger hydrates from IndexedDB asynchronously,
+    // and a deep link on first load would otherwise be judged against the
+    // fresh-install default rather than the stored horizon.
+    if (!useLedgerStore.persist.hasHydrated()) {
+      await new Promise<void>((resolve) =>
+        useLedgerStore.persist.onFinishHydration(() => resolve()),
+      )
+    }
+    const { horizon } = useLedgerStore.getState()
+    if (diffMonths(horizon, params.month) > 0) {
+      throw redirect({ to: '/months/$month', params: { month: horizon } })
     }
   },
   component: () => <RoutePlaceholder route="month" />,
