@@ -6,6 +6,13 @@ Nagi is an open-source personal and household finance app. Track income,
 expenses, savings, and goals with a calm, uncluttered month-by-month view —
 no daily transaction logging, no anxiety-inducing spreadsheets.
 
+## Who it is for
+
+Households that pay their credit cards as one bill a month. Nagi shows how much
+of the income those bills and the other outflows take, and what is left to put
+toward goals — not what each purchase was; the bank's statement already says
+that. Entry is a few lines a month, not one per purchase.
+
 ## Model
 
 `Income − Expenses − Savings = Net balance`. Saving/investing isn't spending
