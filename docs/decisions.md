@@ -681,6 +681,25 @@ One boundary this settles, because the domain has to enforce it without the UI:
 M. No state is representable both ways, as long as an `exceptions` key outside
 `[startMonth, endMonth]` is rejected.
 
+### Nagi reads the month at the level of the card bill
+
+_2026-12-15_
+
+Nagi is for households that pay their credit cards as one bill a month. The
+question it answers is how much of the income those bills and the other
+outflows take, and what is left to put toward goals — not what each purchase on
+a bill was. The bank's statement already answers that, and a second copy of it
+would cost the household the entry work this product exists to remove.
+
+The test for any feature is whether it still works when the user enters a few
+lines a month. One that needs an entry per purchase to be useful is out of
+scope.
+
+Itemising stays possible and is never required. A household that wants to see
+where the money goes enters purchases by category, or tracks the ones paid by
+debit; a household that does not enters one line per card. Both read the month
+correctly.
+
 ---
 
 ## Open
