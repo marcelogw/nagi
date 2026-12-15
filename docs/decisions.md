@@ -718,6 +718,28 @@ avoids both.
 If the instalments due exceed the typed total, the screen says the total looks
 too low instead of showing a negative remainder.
 
+### Health is read through indicators; a score comes later
+
+_2026-12-15_
+
+The month view and the dashboard show a few indicators, each a plain question
+with a plain answer: how much of the income was saved; whether the month closed
+positive; how much of the income fixed costs and instalments already commit,
+coming months included; how much of it the card bills take; how this month
+compares with recent ones; and how far the household is toward its goals.
+
+Goals are on the list because they are the only indicator of intent. They show
+that a household is planning past the month, and how much of that plan it is
+meeting.
+
+A month in which a card has no bill total reads as incomplete, not as a good
+one: the missing figure is the one that would change the reading. Entering zero
+says the card had no bill.
+
+A single score and written suggestions are a later layer. They need real months
+to show where "tight" begins, and they would be plain rules computed on the
+device — no model, and no recommendation of a financial product.
+
 ---
 
 ## Open
