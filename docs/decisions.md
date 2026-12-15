@@ -700,6 +700,24 @@ where the money goes enters purchases by category, or tracks the ones paid by
 debit; a household that does not enters one line per card. Both read the month
 correctly.
 
+### A card's bill is entered as one total
+
+_2026-12-15 · refines "A card expense needs no installment plan" (2026-08-16)_
+
+For each card and month the user enters the bill's total. The instalments due
+that month are shown as part of it, and what remains is derived: it is not an
+amount the user computes, and it is not stored. `Expense.cardId` stays, for a
+purchase entered on its own; what changes is the "Fatura — outros" row, which
+becomes that derived remainder instead of an entered expense.
+
+Entering the total and also projecting the instalments would count the same
+money twice, and asking the user to type only the remainder means subtracting
+by hand and going stale when a plan is edited. One figure seen at two levels
+avoids both.
+
+If the instalments due exceed the typed total, the screen says the total looks
+too low instead of showing a negative remainder.
+
 ---
 
 ## Open
