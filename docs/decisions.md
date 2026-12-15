@@ -784,3 +784,20 @@ as merely on track.
 Either rename it `reached`, which is what it detects, or implement it as a real
 comparison against the deadline. The name and the behaviour have to agree
 before either reaches a screen.
+
+### Whether a card purchase entered one by one adds to the bill
+
+_Raised 2026-12-15 · decide before the entry form is built_
+
+A household may enter a card's bill total and also itemise some of its
+purchases, to see them by category. The same money would then be counted twice.
+
+Either an entry that carries a card is, by that fact, part of that card's bill:
+the total stays the figure, the entries are its breakdown, and the remainder
+shrinks by what was itemised. Or every entry gets an explicit switch for
+whether it counts toward the month.
+
+The first needs no new field and cannot be answered wrongly; the second asks a
+question per entry whose wrong answer silently doubles a total. Leaning to the
+first. An entry with no card — debit, cash, a transfer — is an outflow of its
+own and always counts.
