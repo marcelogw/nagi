@@ -740,6 +740,34 @@ A single score and written suggestions are a later layer. They need real months
 to show where "tight" begins, and they would be plain rules computed on the
 device — no model, and no recommendation of a financial product.
 
+### An entry that carries a card is part of that card's bill
+
+_2026-12-15 · settles the open question on itemised card purchases_
+
+An entry with a card is part of that card's bill for the month. It breaks the
+typed total down and is never added to it: the month counts the bill once, and
+the remainder is the total minus the instalments due and the entries on the
+card.
+
+An entry with no card — debit, cash, a transfer — is an outflow of its own and
+always counts. There is no per-entry switch to forget. A household that wants to
+show why a bill was high enters the purchase on the card, and the bill is where
+it appears.
+
+An entry belongs to the month of the bill it is on, not the month of the
+purchase.
+
+One rule covers the shapes a card takes. A card of instalments only is offered
+its total pre-filled with what is already known, and confirming it is the whole
+entry. A card of occasional costs only has a total and a remainder that is all
+of it. A mixed one carries the large purchase on the card: a bill of 10,000
+with a 6,000 course and 1,200 of instalments reads 1,200 · 6,000 · 2,800 other,
+and counts 10,000.
+
+Instalments and entries together above the total raise the same "total looks
+too low" warning. With no total typed, the bill is what is known and the month
+reads as incomplete.
+
 ---
 
 ## Open
@@ -784,20 +812,3 @@ as merely on track.
 Either rename it `reached`, which is what it detects, or implement it as a real
 comparison against the deadline. The name and the behaviour have to agree
 before either reaches a screen.
-
-### Whether a card purchase entered one by one adds to the bill
-
-_Raised 2026-12-15 · decide before the entry form is built_
-
-A household may enter a card's bill total and also itemise some of its
-purchases, to see them by category. The same money would then be counted twice.
-
-Either an entry that carries a card is, by that fact, part of that card's bill:
-the total stays the figure, the entries are its breakdown, and the remainder
-shrinks by what was itemised. Or every entry gets an explicit switch for
-whether it counts toward the month.
-
-The first needs no new field and cannot be answered wrongly; the second asks a
-question per entry whose wrong answer silently doubles a total. Leaning to the
-first. An entry with no card — debit, cash, a transfer — is an outflow of its
-own and always counts.
