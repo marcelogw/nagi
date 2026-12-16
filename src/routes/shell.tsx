@@ -28,33 +28,27 @@ export function ShellRoute() {
       <NavRail activeId={activeId} resolvedTheme={resolvedTheme} />
 
       <div className="flex min-w-0 flex-1 flex-col">
+        {/* The page's h1, for screen readers only at every width: on a phone
+            the tab bar already says which screen you are on, and above the
+            breakpoint the screen's visible title does. Outside the header,
+            which is display:none above the breakpoint and would take the h1
+            out of the accessibility tree with it. A page with no h1 is a page
+            a screen reader cannot summarise. */}
+        <h1 className="sr-only" data-testid="app-header-title">
+          {activeId ? labels[activeId] : null}
+        </h1>
+
+        {/* Below the breakpoint only. Above it the screen's own head — title,
+            subtitle, primary action, as every approved screen draws it — is the
+            app bar, and a shell bar over it said the screen's name twice. */}
         <header
-          className="flex items-center gap-4 border-b border-border bg-surface px-6 py-4"
+          className="flex items-center gap-4 border-b border-border bg-surface px-6 py-4 wide:hidden"
           data-testid="app-header"
         >
-          {/* Below the breakpoint the brand moves here, because the rail it
-              normally sits in is gone. Both are always in the DOM; the
-              breakpoint decides which is shown — a width read in JavaScript can
-              show the wrong one for a frame, a media query cannot. */}
-          <span className="inline-flex wide:hidden">
+          {/* The brand sits here because the rail it normally sits in is gone. */}
+          <span className="inline-flex">
             <NagiWordmark className="text-subhead" />
           </span>
-
-          {/* The phone header carries the brand, not the screen name — the tab
-              bar already says which screen you are on. Hidden rather than
-              dropped: a page with no h1 is a page a screen reader cannot
-              summarise.
-
-              font-bold, not font-extrabold: 800 belongs to the hero balance and
-              the wordmark, nowhere else. Spelled out rather than left off — the
-              reset hands h1 an inherited weight, so dropping the class lands on
-              the body's 400, which is a third value nobody chose. */}
-          <h1
-            className="sr-only font-heading text-title font-bold tracking-tight wide:not-sr-only"
-            data-testid="app-header-title"
-          >
-            {activeId ? labels[activeId] : null}
-          </h1>
 
           {/* min-h-11 is the design's phone floor for anything tappable. The
               rail's 28px controls are a pointer target; this is a thumb target.
@@ -62,7 +56,7 @@ export function ShellRoute() {
               would be one more node saying what one property already says. */}
           <Link
             to={PROFILE_DESTINATION.to}
-            className="ml-auto inline-flex min-h-11 items-center justify-center rounded-sm px-3 py-1 text-body font-medium text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring wide:hidden"
+            className="ml-auto inline-flex min-h-11 items-center justify-center rounded-sm px-3 py-1 text-body font-medium text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
             data-testid="header-profile"
           >
             {labels.profile}
@@ -70,7 +64,7 @@ export function ShellRoute() {
 
           <ThemeToggle
             resolved={resolvedTheme}
-            className="inline-flex size-11 wide:hidden"
+            className="inline-flex size-11"
             testId="theme-toggle-compact"
           />
         </header>

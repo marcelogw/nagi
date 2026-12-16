@@ -47,9 +47,16 @@ for (const viewport of VIEWPORTS) {
       await expect(page.getByTestId('app-shell')).toBeVisible()
       await waitForFontsReady(page)
 
-      await expect(page.getByTestId('app-header')).toHaveScreenshot(
-        `shell-header-${colorScheme}-${viewport.name}.png`,
-      )
+      // The shell header exists below the breakpoint only — above it the
+      // screen's own head is the app bar — so it has a picture on mobile and
+      // nothing to photograph on desktop.
+      if (viewport.name === 'mobile') {
+        await expect(page.getByTestId('app-header')).toHaveScreenshot(
+          `shell-header-${colorScheme}-${viewport.name}.png`,
+        )
+      } else {
+        await expect(page.getByTestId('app-header')).toBeHidden()
+      }
       await expect(page.getByTestId(viewport.chrome)).toHaveScreenshot(
         `shell-${viewport.chrome}-${colorScheme}-${viewport.name}.png`,
       )

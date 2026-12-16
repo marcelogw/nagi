@@ -102,3 +102,30 @@ test('the theme stays reachable when the rail goes', async ({ page }) => {
   await toggle.click()
   await expect(page.locator('html')).toHaveClass(/dark/)
 })
+
+// The screen names itself once. Above the breakpoint a shell bar over the
+// screen's own head used to print the title twice; below it the tab bar names
+// the screen and the header carries the brand. jsdom applies no media queries,
+// so this can only be checked in a real browser.
+for (const viewport of [
+  { name: 'desktop', width: 1280, height: 800 },
+  { name: 'mobile', width: 390, height: 844 },
+] as const) {
+  test(`the screen title is shown once — ${viewport.name}`, async ({ page }) => {
+    await page.setViewportSize(viewport)
+    await page.goto('/cards')
+
+    const title = page.getByTestId('cards-screen').getByRole('heading', { level: 2 })
+    await expect(title).toBeVisible()
+    const name = (await title.textContent())?.trim() ?? ''
+    expect(name).not.toBe('')
+
+    const header = page.getByTestId('app-header')
+    if (viewport.name === 'desktop') {
+      await expect(header).toBeHidden()
+    } else {
+      await expect(header).toBeVisible()
+      await expect(header).not.toContainText(name)
+    }
+  })
+}
