@@ -154,7 +154,7 @@ Nothing ships on the strength of "it compiles". Before a change is called done:
    screenshot is the eyes.
 4. Both themes, and both breakpoints (the <960px rail → TabBar switch).
 5. The pitfalls linked from the feature's spec are verified as *not reproduced*.
-6. A second instance reviews the diff before merge.
+6. A second instance reviews the diff before it reaches `master`.
 
 ## Delegation model (agy) — optional, personal tooling
 
@@ -192,8 +192,10 @@ changes nothing about how a plain implementation works here.
 
 - A feature/task is done when it's complete — partial work (missing tests,
   missing i18n keys, TODO-flagged edge cases) does not merge as "done".
-- **Every change lands via pull request** — no direct pushes to `master` beyond trivial repo
-  hygiene. CI must be green to merge, and the diff is reviewed by a second instance.
+- **The maintainer, and agents working for them, push straight to `master`** — no pull
+  request. Outside contributors still open one. What does not change: quality, unit and e2e
+  checks pass before the push, the diff is reviewed by a second instance, and CI on `master`
+  is confirmed green afterwards.
 - If something is genuinely blocked, finish everything that is not, then say plainly what is
   outstanding and why. Scaling the scope down is the maintainer's call, not the agent's.
 - **A critical technology choice gets decided before anything is built on it.** Styling

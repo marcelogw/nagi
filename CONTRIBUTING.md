@@ -284,8 +284,9 @@ deliberately. Scaling the work down is the maintainer's call, not yours.
 
 ## Pull requests
 
-- **Every change lands via PR** — no direct pushes to `master` beyond trivial
-  repo hygiene (typo fixes, config with no behaviour change).
+- **Contributions land via PR.** The maintainer, and agents working for them,
+  push straight to `master`, with the same checks and second-instance review
+  run before the push.
 - `master` is protected: CI must be green before merge.
 - A PR is one complete, reviewable unit of work.
 - A PR is about **the change and its evidence**, not about where the change sits
