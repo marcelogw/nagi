@@ -64,14 +64,34 @@ function loadCatalogues(pattern) {
   })
 }
 
-const PLURAL_ONE = /,\s*plural\s*,[^]*\bone\s*\{/
+const PLURAL = /,\s*plural\s*,/g
+const ONE = /(^|[\s}])one\s*\{/
 const EXACT_ZERO = /=0\s*\{/
+
+/**
+ * Each plural in a message, from its `plural,` up to the next one. Checked one
+ * by one, so an `=0` in a first plural does not cover a second that lacks it.
+ */
+function pluralSegments(text) {
+  const starts = [...text.matchAll(PLURAL)].map((match) => match.index)
+  return starts.map((start, i) => text.slice(start, starts[i + 1]))
+}
+
+function zeroSelectsOne(locale) {
+  try {
+    return new Intl.PluralRules(locale).select(0) === 'one'
+  } catch {
+    return false // Not a language tag; the key checks report the file anyway.
+  }
+}
 
 /** Plural messages that would file 0 under `one` in this locale. */
 function zeroAsOne({ locale, path, entries }) {
-  if (new Intl.PluralRules(locale).select(0) !== 'one') return []
+  if (!zeroSelectsOne(locale)) return []
   return entries
-    .filter(([, text]) => PLURAL_ONE.test(text) && !EXACT_ZERO.test(text))
+    .filter(([, text]) =>
+      pluralSegments(text).some((segment) => ONE.test(segment) && !EXACT_ZERO.test(segment)),
+    )
     .map(
       ([key]) =>
         `${path}: "${key}" has a \`one\` branch but no \`=0\`. In ${locale}, 0 selects ` +

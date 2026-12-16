@@ -392,6 +392,19 @@ describe('message catalogues (P-08)', () => {
       expect(problems.join('\n')).toContain('"app.title" has a `one` branch but no `=0`')
     })
 
+    it('checks each plural of a message on its own', () => {
+      const problems = catalogue(
+        'two-plurals',
+        count(
+          '{count, plural, =0 {# cartões} one {# cartão} other {# cartões}} ' +
+            '{count, plural, one {# ativo} other {# ativos}}',
+        ),
+        used,
+      )
+
+      expect(problems.join('\n')).toContain('"app.title" has a `one` branch but no `=0`')
+    })
+
     it('accepts it once `=0` is there, and leaves English alone', () => {
       const problems = catalogue(
         'zero-exact',
