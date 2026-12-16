@@ -40,15 +40,20 @@ create, edit, contribution, reached state); the <960px layout, where the nav
 rail becomes a tab bar and columns stack; the data-status states — local,
 synced, syncing, offline-queued, conflict; the brand assets.
 
-**The entry overlay is designed; its recurrence controls are not.** "Novo
-lançamento" is drawn complete in `components/overlays/overlays.card.html` —
-Modal above 960px, Sheet below, a three-segment type control (Entrada · Despesa
-· Guardou), Valor, Categoria, Data, Descrição, and a "Adicionar detalhes"
-disclosure for card, instalments and note. What it does *not* draw: a repeat
-control, the scope choice on editing a recurring entry ("this month" / "this and
-future"), single ↔ recurring conversion, and any way to make a single-month
-exception. The ↻ on a row is the indicator for a rule that already exists. Those
-four are undefined — the rule below applies to them.
+**The entry overlay is designed, recurrence controls included.** "Novo
+lançamento" is drawn in `components/overlays/overlays.card.html` — Modal above
+960px, Sheet below, a three-segment type control (Entrada · Despesa · Guardou),
+Valor, Categoria, Data, Descrição, and a "Adicionar detalhes" disclosure for
+card, instalments and note. Its recurrence controls were approved on 2026-12-16
+(#147) and are specified in `docs/decisions.md`, "A recurring entry is made and
+changed from the entry form" and the conversion entry after it; the visual
+reference is <https://claude.ai/artifact/YJaKf4wk6YF6r8WcxSztPt>. In short: a
+"Repete" field after Descrição (Uma vez · Todo mês, hidden for Guardou) with
+"Termina" and a day hint; a scope `ConfirmDialog` ("Só <mês>" · "<mês> em
+diante") on editing or deleting a month of a rule; a skip `Toast` with undo; and
+"Meses diferentes" with "Restaurar" in the rule's info panel. The ↻ on a row is
+the indicator for a rule that already exists. Anything past that entry is still
+undefined — the rule below applies to it.
 
 **Components specified.** Button and IconButton · Input, Select, DatePicker,
 CategorySelect, TagInput, SegmentedControl · Card, Badge, ProgressBar,
@@ -65,8 +70,10 @@ the same nav items. Catalogue (Categories · Cards · Tags) is the one group
 today. There is no hub screen and none is designed: a screen listing
 sub-destinations would be an invented screen.
 
-**Not designed — stop and ask.** Landing, login, onboarding, the profile and
-settings screen, and any reports or trends view beyond the dashboard. A
+**Settings** is `ui-kit/perfil.card.html`, approved without its account and sync
+parts (#146, `docs/decisions.md`).
+
+**Not designed — stop and ask.** Landing, login, onboarding, and any reports or trends view beyond the dashboard. A
 component variant not listed above is also undefined, however reasonable it
 sounds.
 
