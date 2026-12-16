@@ -48,9 +48,10 @@ export function DialogContent({
         {...props}
       >
         {children}
+        {/* 44px below the breakpoint, 40px above: the touch-target floor. */}
         <DialogPrimitive.Close
           data-slot="dialog-close"
-          className="absolute top-4 right-4 rounded-xs text-foreground-muted opacity-70 transition-opacity duration-fast hover:opacity-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+          className="absolute top-2 right-2 flex size-11 items-center justify-center rounded-sm text-foreground-muted transition-colors duration-fast ease-settle hover:bg-surface-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring motion-reduce:transition-none wide:size-10"
         >
           <XIcon aria-hidden className="size-icon-sm" />
           <span className="sr-only">{t('close')}</span>

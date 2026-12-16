@@ -486,6 +486,7 @@
   }
   @media (forced-colors: active) {
     background-color: Canvas;
+    border-color: CanvasText;
     -webkit-backdrop-filter: none;
     backdrop-filter: none;
   }
@@ -510,6 +511,7 @@
   }
   @media (forced-colors: active) {
     background-color: Canvas;
+    border-color: CanvasText;
     -webkit-backdrop-filter: none;
     backdrop-filter: none;
   }
