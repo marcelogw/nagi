@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { renderRoute, screen } from '@/test/render'
+import { lastMonthOfYear, type Month } from '@/domain/month'
 import { useCatalogStore } from '@/stores/catalog-store'
 import { useLedgerStore } from '@/stores/ledger-store'
 import { usePlanningStore } from '@/stores/planning-store'
@@ -34,5 +35,29 @@ describe('a cold load', () => {
     await landing
 
     expect(await screen.findByRole('button', { name: 'New category' })).toBeDefined()
+  })
+
+  it('judges a month against the stored horizon, not the fresh-install one', async () => {
+    let finish: (() => void) | undefined
+    vi.spyOn(useLedgerStore.persist, 'hasHydrated').mockReturnValue(false)
+    vi.spyOn(useLedgerStore.persist, 'onFinishHydration').mockImplementation(
+      (listener: unknown) => {
+        finish = () => (listener as () => void)()
+        return () => {}
+      },
+    )
+
+    try {
+      const landing = renderRoute('/months/2090-03')
+      await vi.waitFor(() => expect(finish).toBeDefined())
+
+      useLedgerStore.setState({ horizon: '2090-03' as Month })
+      finish!()
+      const { router } = await landing
+
+      expect(router.state.location.pathname).toBe('/months/2090-03')
+    } finally {
+      useLedgerStore.setState({ horizon: lastMonthOfYear() })
+    }
   })
 })
