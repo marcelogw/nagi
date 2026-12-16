@@ -1,6 +1,7 @@
-import { Plus } from 'lucide-react'
+import { CreditCard as CreditCardIcon, Plus } from 'lucide-react'
 import { useRef, useState } from 'react'
 import { useTranslations } from 'use-intl'
+import { EmptyState } from '@/components/states/EmptyState'
 import { Button } from '@/components/ui/button'
 import type { CardId, CreditCard } from '@/domain/entities'
 import { currentMonth } from '@/domain/month'
@@ -125,6 +126,22 @@ export function CardsScreen() {
           {t('new')}
         </Button>
       </div>
+
+      {cards.length === 0 ? (
+        <EmptyState
+          accent="coral"
+          icon={<CreditCardIcon aria-hidden className="size-icon-xl" />}
+          title={t('empty.title')}
+          message={t('empty.message')}
+          testId="cards-empty"
+          action={
+            <Button type="button" data-testid="card-new-empty" onClick={openCreate}>
+              <Plus aria-hidden className="size-icon-sm" />
+              {t('new')}
+            </Button>
+          }
+        />
+      ) : null}
 
       <div className="grid grid-cols-1 gap-4 wide:grid-cols-2">
         {cards.map((card) => (

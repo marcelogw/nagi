@@ -76,3 +76,15 @@ test('opens the card detail overlay', async ({ page }) => {
   await expect(page.getByTestId('card-detail-dialog')).toBeVisible()
   await expect(page.getByTestId('card-detail-dialog')).toContainText('Nubank')
 })
+
+test('a fresh install shows the empty state, which opens the new-card form', async ({ page }) => {
+  await page.goto('/cards')
+
+  await expect(page.getByTestId('cards-empty')).toBeVisible()
+  await page.getByTestId('card-new-empty').click()
+  await page.getByTestId('card-name').fill('Inter')
+  await page.getByTestId('card-form-submit').click()
+
+  await expect(page.locator('[data-testid^="card-tile-"]', { hasText: 'Inter' })).toBeVisible()
+  await expect(page.getByTestId('cards-empty')).toBeHidden()
+})

@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { render, screen, waitFor } from '@/test/render'
+import { messagesFor } from '@/i18n/locales'
 import type { CardId, CreditCard, Installment } from '@/domain/entities'
 import type { Uuid } from '@/domain/ids'
 import type { Cents } from '@/domain/money'
@@ -35,6 +36,37 @@ describe('CardsScreen', () => {
 
     expect(screen.getByTestId('card-tile-nubank')).toBeInTheDocument()
     expect(screen.getByTestId('card-tile-itau')).toBeInTheDocument()
+  })
+
+  it('shows no empty state while there are cards', () => {
+    render(<CardsScreen />)
+
+    expect(screen.queryByTestId('cards-empty')).not.toBeInTheDocument()
+  })
+
+  describe('with no cards', () => {
+    beforeEach(() => useCatalogStore.setState({ creditCards: [] }))
+
+    it.each(['en', 'pt-BR'] as const)('shows the empty state in %s', (locale) => {
+      render(<CardsScreen />, { locale })
+      const copy = messagesFor(locale).cards.screen
+
+      const empty = screen.getByTestId('cards-empty')
+      expect(empty).toHaveTextContent(copy.empty.title)
+      expect(empty).toHaveTextContent(copy.empty.message)
+      expect(screen.queryByTestId(/^card-tile-/)).not.toBeInTheDocument()
+    })
+
+    it('opens the new-card form from the empty state, and leaves it once a card exists', async () => {
+      const { user } = render(<CardsScreen />)
+
+      await user.click(screen.getByTestId('card-new-empty'))
+      await user.type(screen.getByTestId('card-name'), 'Inter')
+      await user.click(screen.getByTestId('card-form-submit'))
+
+      expect(useCatalogStore.getState().creditCards).toHaveLength(1)
+      expect(screen.queryByTestId('cards-empty')).not.toBeInTheDocument()
+    })
   })
 
   it('creates a card that then appears in the grid', async () => {

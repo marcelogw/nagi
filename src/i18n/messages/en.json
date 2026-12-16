@@ -4,7 +4,11 @@
       "title": "Cards",
       "subtitle": "{count, plural, one {# card} other {# cards}}",
       "activeInstallments": "{count, plural, one {# active installment} other {# active installments}}",
-      "new": "New card"
+      "new": "New card",
+      "empty": {
+        "title": "No cards yet",
+        "message": "Add a card to keep track of what is in installments on it."
+      }
     },
     "row": {
       "edit": "Edit {name}",

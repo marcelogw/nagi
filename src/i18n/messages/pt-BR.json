@@ -4,7 +4,11 @@
       "title": "Cartões",
       "subtitle": "{count, plural, one {# cartão} other {# cartões}}",
       "activeInstallments": "{count, plural, one {# parcelamento ativo} other {# parcelamentos ativos}}",
-      "new": "Novo cartão"
+      "new": "Novo cartão",
+      "empty": {
+        "title": "Nenhum cartão ainda",
+        "message": "Adicione um cartão para acompanhar o que está parcelado nele."
+      }
     },
     "row": {
       "edit": "Editar {name}",
