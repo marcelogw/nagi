@@ -839,8 +839,8 @@ covers, in a `ConfirmDialog` whose ✕ cancels and whose two buttons are:
   "Excluir todos".
 
 No question is asked when only the end month changes — that is a property of
-the rule, not of a month — or when an edit is made at M == `startMonth`, where
-both answers would mean the same thing.
+the rule, not of a month — and an edit made at M == `startMonth` changes the
+whole rule without asking.
 
 **Exceptions.** A skipped month disappears from that month's list, and the skip
 shows a `Toast` with Desfazer. The rule's info panel lists the months that
@@ -853,7 +853,8 @@ that month's exception.
 
 _2026-12-16 · part of #147_
 
-Single → recurring: a rule starts in the entry's month, with no end, and the
+Single → recurring: a rule starts in the entry's month, with the end the
+form's "Termina" gives it — none by default — and the
 entry is replaced by that month's occurrence. Nothing is counted twice, because
 the single entry no longer exists.
 
@@ -906,8 +907,8 @@ _2026-12-16 · settles the open question raised 2026-07-30_
 A plan can be edited, and an edit applies to the whole plan: total, number of
 instalments and start month recompute every month it touches. When that
 includes months already past, the form says so before saving — those months
-change too. Name, category and card are labels, not amounts, and change with no
-warning.
+change too. Name, card and category change with no warning (a plan carries no
+category today; if it gains one, the same applies).
 
 Supporting no edit would leave deleting and recreating a twelve-month plan as
 the way to fix a typo. Splitting a plan into "before" and "after", as a rule is
