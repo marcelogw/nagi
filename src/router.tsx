@@ -8,11 +8,12 @@ import {
 import { CardsScreen } from './components/cards/CardsScreen'
 import { CategoriesScreen } from './components/categories/CategoriesScreen'
 import { currentMonth, diffMonths, effectiveHorizon, isMonth } from './domain/month'
+import { RootErrorRoute } from './routes/root-error'
 import { RoutePlaceholder } from './routes/placeholder'
 import { ShellRoute } from './routes/shell'
-import { useCatalogStore } from './stores/catalog-store'
+import { waitForHydration } from './stores/hydration'
+import { HYDRATED_STORES } from './stores/hydrated-stores'
 import { useLedgerStore } from './stores/ledger-store'
-import { usePlanningStore } from './stores/planning-store'
 
 // The route tree of ADR-002. Every screen is a real URL, and the selected month
 // and year are navigation state carried by the URL — never store state. That is
@@ -20,31 +21,21 @@ import { usePlanningStore } from './stores/planning-store'
 // made the predecessor materialise twelve empty months just from browsing a
 // year (P-06).
 
-type Hydratable = {
-  hasHydrated: () => boolean
-  onFinishHydration: (done: () => void) => () => void
-}
-
-function hydration(persist: Hydratable): Promise<void> {
-  if (persist.hasHydrated()) return Promise.resolve()
-  return new Promise((resolve) => {
-    const unsubscribe = persist.onFinishHydration(() => {
-      unsubscribe()
-      resolve()
-    })
-  })
-}
-
 const rootRoute = createRootRoute({
   // These stores read IndexedDB asynchronously, and a screen that renders first
   // judges a mutation against empty data: a retype passes for a category in
   // use, a delete reassigns nothing, and the write replaces what was stored.
+  //
+  // A store that cannot load rejects instead of hanging, and the error screen
+  // takes the shell's place — so no screen ever mutates the defaults a failed
+  // load left behind and writes them over what is stored.
   beforeLoad: async () => {
     await Promise.all(
-      [useLedgerStore.persist, useCatalogStore.persist, usePlanningStore.persist].map(hydration),
+      Object.entries(HYDRATED_STORES).map(([store, persist]) => waitForHydration(store, persist)),
     )
   },
   component: ShellRoute,
+  errorComponent: RootErrorRoute,
 })
 
 /**

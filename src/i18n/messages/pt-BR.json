@@ -119,5 +119,11 @@
   },
   "theme": {
     "toggle": "Alternar tema"
+  },
+  "hydrationError": {
+    "title": "Não foi possível carregar seus dados",
+    "message": "Eles ficam guardados neste dispositivo, e nada foi alterado. Tente novamente — se continuar acontecendo, recarregue a página.",
+    "retry": "Tentar novamente",
+    "details": "Detalhes técnicos"
   }
 }

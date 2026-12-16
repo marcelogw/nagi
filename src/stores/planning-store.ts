@@ -7,6 +7,7 @@ import { indexedDbAdapter } from '@/persistence/db'
 import { migrate } from '@/persistence/migrate'
 import { PLANNING_MIGRATIONS } from '@/persistence/migrations'
 import { createAdapterStorage } from '@/persistence/storage-adapter'
+import { trackHydration } from './hydration'
 
 export const PLANNING_STORAGE_KEY = 'nagi-planning'
 
@@ -36,6 +37,7 @@ export const usePlanningStore = create<PlanningState>()(
     {
       name: PLANNING_STORAGE_KEY,
       storage: createAdapterStorage(indexedDbAdapter),
+      onRehydrateStorage: trackHydration(PLANNING_STORAGE_KEY),
       version: 1,
       migrate: (persistedState, version) =>
         migrate({

@@ -30,6 +30,7 @@ import { indexedDbAdapter } from '@/persistence/db'
 import { migrate } from '@/persistence/migrate'
 import { CATALOG_MIGRATIONS } from '@/persistence/migrations'
 import { createAdapterStorage } from '@/persistence/storage-adapter'
+import { trackHydration } from './hydration'
 import { useLedgerStore } from './ledger-store'
 import { usePlanningStore } from './planning-store'
 
@@ -190,6 +191,7 @@ export const useCatalogStore = create<CatalogState>()(
     {
       name: CATALOG_STORAGE_KEY,
       storage: createAdapterStorage(indexedDbAdapter),
+      onRehydrateStorage: trackHydration(CATALOG_STORAGE_KEY),
       version: CATALOG_STORE_VERSION,
       migrate: (persistedState, version) =>
         migrate({

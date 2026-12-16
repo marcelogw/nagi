@@ -16,6 +16,7 @@ import { indexedDbAdapter } from '@/persistence/db'
 import { migrate } from '@/persistence/migrate'
 import { LEDGER_MIGRATIONS } from '@/persistence/migrations'
 import { createAdapterStorage } from '@/persistence/storage-adapter'
+import { trackHydration } from './hydration'
 
 export const LEDGER_STORAGE_KEY = 'nagi-ledger'
 
@@ -84,6 +85,7 @@ export const useLedgerStore = create<LedgerState>()(
     {
       name: LEDGER_STORAGE_KEY,
       storage: createAdapterStorage(indexedDbAdapter),
+      onRehydrateStorage: trackHydration(LEDGER_STORAGE_KEY),
       version: LEDGER_STORE_VERSION,
       migrate: (persistedState, version) =>
         migrate({
