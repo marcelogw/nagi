@@ -14,6 +14,7 @@ import {
   occursIn,
   setException,
   splitAt,
+  UndefinedOverrideKeyError,
 } from './recurrence'
 import { arbitraryLocalCents, arbitraryLocalMonth } from './testing/arbitraries'
 import { makeRecurrence } from './testing/fixtures'
@@ -112,6 +113,20 @@ describe('expand', () => {
     })
     expect(rule.template.amount).toBe(cents(100000))
   })
+
+  it('never lets an override key holding undefined erase the template’s field', () => {
+    // `setException` and invariant 13 refuse this shape; expansion still holds
+    // if one reaches it in memory.
+    const rule = makeRecurrence({
+      startMonth: m('2026-01'),
+      exceptions: { [m('2026-04')]: { override: { amount: undefined, name: 'Rent (April)' } } },
+    })
+
+    expect(expand(rule, m('2026-04'), FAR_HORIZON)?.template).toEqual({
+      ...rule.template,
+      name: 'Rent (April)',
+    })
+  })
 })
 
 describe('occursIn', () => {
@@ -167,6 +182,28 @@ describe('setException — the boundary between pointwise and long-term', () => 
     expect(() => setException(rule, m('2026-07'), { skip: true })).toThrow(
       MonthOutsideRecurrenceError,
     )
+  })
+
+  it('rejects an override that sets a template key to undefined', () => {
+    // Spread over the template, it would erase a required field — and it would
+    // not survive a JSON round trip, so the month would change on reload.
+    expect(() => setException(rule, m('2026-04'), { override: { amount: undefined } })).toThrow(
+      UndefinedOverrideKeyError,
+    )
+    expect(() => setException(rule, m('2026-04'), { override: { categoryId: undefined } })).toThrow(
+      UndefinedOverrideKeyError,
+    )
+  })
+
+  it('stores no empty override — it clears the month instead', () => {
+    // `{}` says what no exception says; storing it gives one state two shapes.
+    expect(setException(rule, m('2026-04'), { override: {} }).exceptions).toEqual({})
+
+    const skipped = setException(rule, m('2026-04'), { skip: true })
+    const kept = setException(skipped, m('2026-05'), { skip: true })
+    expect(setException(kept, m('2026-04'), { override: {} }).exceptions).toEqual({
+      [m('2026-05')]: { skip: true },
+    })
   })
 
   it('accepts any month of an open-ended rule at or after its start', () => {

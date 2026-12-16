@@ -29,6 +29,31 @@ export class MonthOutsideRecurrenceError extends Error {
 }
 
 /**
+ * Thrown when an override names a template key with the value `undefined`.
+ *
+ * Spread over the template, such a key erases the field — a required `amount`
+ * or `categoryId` included — and `undefined` does not survive a JSON round
+ * trip, so the month would expand one way in memory and another after a
+ * reload. Leaving the key out is how an override says "as the template".
+ */
+export class UndefinedOverrideKeyError extends Error {
+  readonly key: string
+
+  constructor(key: string) {
+    super(`Override sets a template key to undefined: ${key}`)
+    this.name = 'UndefinedOverrideKeyError'
+    this.key = key
+  }
+}
+
+/** The keys of `override` whose value is `undefined` — none, in a valid one. */
+export function undefinedOverrideKeys(override: Partial<RecurrenceTemplate>): string[] {
+  return Object.entries(override)
+    .filter(([, value]) => value === undefined)
+    .map(([key]) => key)
+}
+
+/**
  * One month's row derived from a rule — the same shape `InstallmentOccurrence`
  * has for a plan, and derived for the same reason.
  *
@@ -68,7 +93,12 @@ function isSkipped(rule: Recurrence, month: Month): boolean {
 function effectiveTemplate(rule: Recurrence, month: Month): RecurrenceTemplate {
   const exception = rule.exceptions[month]
   if (exception === undefined || 'skip' in exception) return rule.template
-  return { ...rule.template, ...exception.override }
+  // Defined keys only: `setException` and invariant 13 refuse an undefined
+  // one, and expansion still never lets it erase a field of the template.
+  const defined = Object.fromEntries(
+    Object.entries(exception.override).filter(([, value]) => value !== undefined),
+  ) as Partial<RecurrenceTemplate>
+  return { ...rule.template, ...defined }
 }
 
 /**
@@ -110,6 +140,10 @@ export function expandMonth(
  * exception in a month the rule does not cover would say what `startMonth` and
  * `endMonth` already say, and one state with two representations is exactly
  * what this boundary exists to prevent.
+ *
+ * For the same reason an empty override is not stored: it says what having no
+ * exception says, so it clears the month instead. An override key set to
+ * `undefined` is rejected (`UndefinedOverrideKeyError`).
  */
 export function setException(
   rule: Recurrence,
@@ -117,6 +151,13 @@ export function setException(
   exception: RecurrenceException,
 ): Recurrence {
   if (!covers(rule, month)) throw new MonthOutsideRecurrenceError(month)
+  if ('override' in exception) {
+    const [undefinedKey] = undefinedOverrideKeys(exception.override)
+    if (undefinedKey !== undefined) throw new UndefinedOverrideKeyError(undefinedKey)
+    if (Object.keys(exception.override).length === 0) {
+      return { ...rule, exceptions: pickExceptions(rule, (key) => key !== month) }
+    }
+  }
   return { ...rule, exceptions: { ...rule.exceptions, [month]: exception } }
 }
 
