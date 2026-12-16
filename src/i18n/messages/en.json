@@ -129,5 +129,8 @@
     "message": "It is stored on this device, and nothing was changed. Try again — if it keeps happening, reload the page.",
     "retry": "Try again",
     "details": "Technical details"
+  },
+  "dialog": {
+    "close": "Close"
   }
 }

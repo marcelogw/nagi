@@ -1,6 +1,6 @@
 import { useMemo } from 'react'
 import { useTranslations } from 'use-intl'
-import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog'
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/overlays/Dialog'
 import { cardMonthlyCommitment } from '@/domain/creditCards'
 import type { CreditCard, Installment } from '@/domain/entities'
 import { useFormatters } from '@/i18n/formatters'

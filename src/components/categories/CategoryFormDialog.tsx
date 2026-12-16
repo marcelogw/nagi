@@ -7,7 +7,7 @@ import {
   DialogDescription,
   DialogFooter,
   DialogTitle,
-} from '@/components/ui/dialog'
+} from '@/components/overlays/Dialog'
 import { SegmentedControl } from '@/components/forms/SegmentedControl'
 import { ColorPicker } from '@/components/pickers/ColorPicker'
 import { IconPicker } from '@/components/pickers/IconPicker'

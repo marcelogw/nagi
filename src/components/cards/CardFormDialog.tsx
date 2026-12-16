@@ -7,7 +7,7 @@ import {
   DialogDescription,
   DialogFooter,
   DialogTitle,
-} from '@/components/ui/dialog'
+} from '@/components/overlays/Dialog'
 import { ColorPicker } from '@/components/pickers/ColorPicker'
 import type { HexColor } from '@/domain/entities'
 import { parseAmount, type Cents } from '@/domain/money'

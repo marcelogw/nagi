@@ -212,6 +212,9 @@
   --color-accent-coral-text: var(--accent-coral-text);
   --color-accent-coral-tint: var(--accent-coral-tint);
 
+  /* The dim behind a modal. Flat, never blurred — see the GLASS block. */
+  --color-scrim: var(--scrim);
+
   --color-income: var(--income);
   --color-expense: var(--expense);
   --color-expense-strong: var(--expense-strong);

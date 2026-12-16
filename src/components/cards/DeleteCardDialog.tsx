@@ -8,7 +8,7 @@ import {
   AlertDialogDescription,
   AlertDialogFooter,
   AlertDialogTitle,
-} from '@/components/ui/alert-dialog'
+} from '@/components/overlays/AlertDialog'
 import {
   Select,
   SelectContent,

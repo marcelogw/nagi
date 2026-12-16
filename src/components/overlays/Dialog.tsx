@@ -1,0 +1,61 @@
+import type { ComponentProps } from 'react'
+import { XIcon } from 'lucide-react'
+import { Dialog as DialogPrimitive } from 'radix-ui'
+import { useTranslations } from 'use-intl'
+import { cn } from '@/lib/utils'
+
+/**
+ * The modal dialog, in glass.
+ *
+ * Composes Radix directly instead of restyling src/components/ui/dialog.tsx:
+ * that file is shadcn CLI output and is not edited by hand (guard-write.mjs).
+ * Only the two layers that look different live here — the scrim and the
+ * panel. Header, footer, title and description carry no surface, so they are
+ * the vendored ones, re-exported so a screen imports one module.
+ *
+ * The scrim is the flat --scrim token, never blurred; the panel is the one
+ * glass-panel surface. See "Glass is for floating layers only" in the design
+ * skill before adding glass anywhere else.
+ */
+export {
+  Dialog,
+  DialogClose,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from '@/components/ui/dialog'
+
+export function DialogContent({
+  className,
+  children,
+  ...props
+}: ComponentProps<typeof DialogPrimitive.Content>) {
+  const t = useTranslations('dialog')
+
+  return (
+    <DialogPrimitive.Portal>
+      <DialogPrimitive.Overlay data-slot="dialog-overlay" className="fixed inset-0 z-50 bg-scrim" />
+      {/* inset-x-4 + mx-auto + max-w-lg: the full width less a 16px gutter on a
+          phone, capped on anything wider — centred without a translate on X. */}
+      <DialogPrimitive.Content
+        data-slot="dialog-content"
+        className={cn(
+          'fixed inset-x-4 top-1/2 z-50 mx-auto grid max-w-lg -translate-y-1/2 gap-4 rounded-lg border p-6 glass-panel outline-none',
+          className,
+        )}
+        {...props}
+      >
+        {children}
+        <DialogPrimitive.Close
+          data-slot="dialog-close"
+          className="absolute top-4 right-4 rounded-xs text-foreground-muted opacity-70 transition-opacity duration-fast hover:opacity-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+        >
+          <XIcon aria-hidden className="size-icon-sm" />
+          <span className="sr-only">{t('close')}</span>
+        </DialogPrimitive.Close>
+      </DialogPrimitive.Content>
+    </DialogPrimitive.Portal>
+  )
+}
