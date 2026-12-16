@@ -11,6 +11,14 @@
  *
  *   1. every locale defines exactly the keys `en` defines — no more, no fewer
  *   2. every key `en` defines is referenced somewhere in the source
+ *   3. in a locale whose plural rules file 0 under `one`, every plural that
+ *      has a `one` branch also has an exact `=0` branch
+ *
+ * The third is the same kind of silent failure. CLDR puts 0 in `one` for
+ * Portuguese (`i = 0,1`), so `{count, plural, one {# cartão} other {# cartões}}`
+ * renders "0 cartão" — correct in English, wrong here, and invisible to anyone
+ * reading the source catalogue. The rule is asked of `Intl.PluralRules`, not
+ * hardcoded to pt-BR, so a language added later is held to it if it needs it.
  *
  * `en` is the source locale and the naming authority. The registry is a list,
  * not a pair: adding a language means dropping in a file, and this check then
@@ -36,12 +44,39 @@ function leafKeys(value, prefix = '') {
   return entries.flatMap(([key, nested]) => leafKeys(nested, prefix ? `${prefix}.${key}` : key))
 }
 
+function leafEntries(value, prefix = '') {
+  if (typeof value === 'string') return [[prefix, value]]
+  if (typeof value !== 'object' || value === null) return []
+  return Object.entries(value).flatMap(([key, nested]) =>
+    leafEntries(nested, prefix ? `${prefix}.${key}` : key),
+  )
+}
+
 function loadCatalogues(pattern) {
-  return globSync(pattern).map((path) => ({
-    locale: basename(path, '.json'),
-    path,
-    keys: new Set(leafKeys(JSON.parse(readFileSync(path, 'utf8')))),
-  }))
+  return globSync(pattern).map((path) => {
+    const content = JSON.parse(readFileSync(path, 'utf8'))
+    return {
+      locale: basename(path, '.json'),
+      path,
+      keys: new Set(leafKeys(content)),
+      entries: leafEntries(content),
+    }
+  })
+}
+
+const PLURAL_ONE = /,\s*plural\s*,[^]*\bone\s*\{/
+const EXACT_ZERO = /=0\s*\{/
+
+/** Plural messages that would file 0 under `one` in this locale. */
+function zeroAsOne({ locale, path, entries }) {
+  if (new Intl.PluralRules(locale).select(0) !== 'one') return []
+  return entries
+    .filter(([, text]) => PLURAL_ONE.test(text) && !EXACT_ZERO.test(text))
+    .map(
+      ([key]) =>
+        `${path}: "${key}" has a \`one\` branch but no \`=0\`. In ${locale}, 0 selects ` +
+        `\`one\`, so a count of 0 renders the singular. Add an \`=0\` branch.`,
+    )
 }
 
 /**
@@ -119,6 +154,8 @@ export function check({ messages = MESSAGES, sources = SOURCES } = {}) {
       }
     }
   }
+
+  for (const catalogue of catalogues) problems.push(...zeroAsOne(catalogue))
 
   const { referenced, dynamic } = referencedKeys(sources)
 

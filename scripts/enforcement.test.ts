@@ -376,6 +376,33 @@ describe('message catalogues (P-08)', () => {
     expect(problems.join('\n')).toContain('"app.extra" is not in en.json')
   })
 
+  describe('a plural where 0 selects `one`', () => {
+    const count = (pt: string) => ({
+      en: { app: { title: '{count, plural, one {# card} other {# cards}}' } },
+      'pt-BR': { app: { title: pt } },
+    })
+
+    it('rejects a pt-BR plural with `one` and no `=0`', () => {
+      const problems = catalogue(
+        'zero-as-one',
+        count('{count, plural, one {# cartão} other {# cartões}}'),
+        used,
+      )
+
+      expect(problems.join('\n')).toContain('"app.title" has a `one` branch but no `=0`')
+    })
+
+    it('accepts it once `=0` is there, and leaves English alone', () => {
+      const problems = catalogue(
+        'zero-exact',
+        count('{count, plural, =0 {# cartões} one {# cartão} other {# cartões}}'),
+        used,
+      )
+
+      expect(problems).toEqual([])
+    })
+  })
+
   it.each(['t.rich', 't.raw', 't.markup'])('counts %s as a reference', (method) => {
     const problems = catalogue(
       `method-${method.length}-${method.slice(-3)}`,

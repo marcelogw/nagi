@@ -2,8 +2,8 @@
   "cards": {
     "screen": {
       "title": "Cartões",
-      "subtitle": "{count, plural, one {# cartão} other {# cartões}}",
-      "activeInstallments": "{count, plural, one {# parcelamento ativo} other {# parcelamentos ativos}}",
+      "subtitle": "{count, plural, =0 {# cartões} one {# cartão} other {# cartões}}",
+      "activeInstallments": "{count, plural, =0 {# parcelamentos ativos} one {# parcelamento ativo} other {# parcelamentos ativos}}",
       "new": "Novo cartão",
       "empty": {
         "title": "Nenhum cartão ainda",
@@ -75,7 +75,7 @@
     "other-savings": "Outros guardados",
     "screen": {
       "title": "Categorias",
-      "subtitle": "{count, plural, one {# categoria} other {# categorias}}",
+      "subtitle": "{count, plural, =0 {# categorias} one {# categoria} other {# categorias}}",
       "new": "Nova categoria"
     },
     "row": {
