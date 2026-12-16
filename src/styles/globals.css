@@ -442,6 +442,101 @@
   padding-bottom: env(safe-area-inset-bottom, 0);
 }
 
+/* ============================================================================
+   GLASS — frosted surfaces for layers that float over scrolling content.
+
+   Three utilities and nowhere else: the TabBar (glass-bar), Dialog and
+   AlertDialog (glass-panel), and the future Toast (glass-toast). Cards, lists
+   and anything holding a money value stay solid — the rule and its reasoning
+   are in .claude/skills/nagi-design/SKILL.md. A component never writes its own
+   backdrop-filter; it takes one of these.
+
+   The opacity floors are the contrast budget, not a look: text on glass sits
+   on a surface at least 72% opaque, which keeps every pairing that passes AA on
+   the solid surface passing AA on the frosted one, whatever scrolls behind.
+
+   The scrim is never blurred. A full-screen backdrop-filter is the expensive
+   kind, repainted on every frame of the modal's fade, and the dim already does
+   the job of pushing the page back.
+
+   Each one drops to its opaque surface when it should not be translucent at
+   all: the user asked for less transparency, the browser cannot blur (a
+   translucent surface with no frost behind it is just low contrast), or forced
+   colours are on — where the system colour keeps the author's alpha, and a
+   see-through Canvas is a readability bug.
+   ============================================================================ */
+@utility glass-bar {
+  background-color: color-mix(in oklab, var(--background) 72%, transparent);
+  border-color: color-mix(in oklab, var(--border) 70%, transparent);
+  -webkit-backdrop-filter: var(--glass-bar-filter);
+  backdrop-filter: var(--glass-bar-filter);
+
+  @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+    background-color: var(--background);
+    border-color: var(--border);
+  }
+  @media (prefers-reduced-transparency: reduce) {
+    background-color: var(--background);
+    border-color: var(--border);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+  @media (forced-colors: active) {
+    background-color: Canvas;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+
+@utility glass-panel {
+  background-color: color-mix(in oklab, var(--surface) 84%, transparent);
+  border-color: color-mix(in oklab, var(--border) 60%, transparent);
+  box-shadow: var(--glass-panel-highlight), var(--shadow-xl);
+  -webkit-backdrop-filter: var(--glass-panel-filter);
+  backdrop-filter: var(--glass-panel-filter);
+
+  @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+    background-color: var(--surface);
+    border-color: var(--border);
+  }
+  @media (prefers-reduced-transparency: reduce) {
+    background-color: var(--surface);
+    border-color: var(--border);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+  @media (forced-colors: active) {
+    background-color: Canvas;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+
+/* Inverted on purpose: a toast is the one dark-on-light (light-on-dark) layer,
+   so it reads as transient against either theme. No Toast exists yet — this is
+   defined now so the first one cannot reach for an ad-hoc backdrop-filter. */
+@utility glass-toast {
+  background-color: color-mix(in oklab, var(--foreground) 82%, transparent);
+  color: var(--background);
+  -webkit-backdrop-filter: var(--glass-toast-filter);
+  backdrop-filter: var(--glass-toast-filter);
+
+  @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+    background-color: var(--foreground);
+  }
+  @media (prefers-reduced-transparency: reduce) {
+    background-color: var(--foreground);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+  @media (forced-colors: active) {
+    background-color: Canvas;
+    color: CanvasText;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+
 body {
   margin: 0;
   font-family: var(--font-sans);
