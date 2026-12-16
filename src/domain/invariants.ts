@@ -14,7 +14,7 @@ import type {
 import { MAX_TOTAL_INSTALLMENTS, MIN_TOTAL_INSTALLMENTS, SYSTEM_CATEGORY_IDS } from './entities'
 import { isCents } from './money'
 import { diffMonths, isMonth, type Month } from './month'
-import { covers } from './recurrence'
+import { covers, undefinedOverrideKeys } from './recurrence'
 
 /**
  * The three Phase 1 stores' state, combined into the one shape the JSON
@@ -195,7 +195,17 @@ export function validate(state: DomainState): ValidationResult {
     // the same rules — unchecked, a dangling id here survives every load and
     // surfaces only when that month expands.
     for (const exception of Object.values(recurrence.exceptions)) {
+      // Invariant 13 — an exception is a skip or an override, never both, and
+      // an override names no key as undefined. Both at once leaves expansion
+      // to pick one silently; an undefined key erases the template's field
+      // (`domain/recurrence.ts`, `UndefinedOverrideKeyError`).
+      if ('skip' in exception && 'override' in exception) {
+        report('Recurrence', recurrence.id, 'exception is both a skip and an override')
+      }
       if ('skip' in exception) continue
+      for (const key of undefinedOverrideKeys(exception.override)) {
+        report('Recurrence', recurrence.id, `override sets ${key} to undefined`)
+      }
       const { amount, categoryId, cardId } = exception.override
       if (amount !== undefined) checkAmount('Recurrence', recurrence.id, amount)
       if (categoryId !== undefined) {

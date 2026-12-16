@@ -8,6 +8,7 @@ import type {
   Goal,
   Installment,
   Recurrence,
+  RecurrenceException,
   SavingsEntry,
 } from './entities'
 import { SYSTEM_CATEGORY_IDS } from './entities'
@@ -460,6 +461,61 @@ describe('invariant 12 — every exception key sits inside its rule’s range', 
         startMonth: month('2026-03'),
         endMonth: month('2026-06'),
         exceptions: { [month('2026-06')]: { skip: true } },
+      }),
+    ]
+
+    expect(validate(state)).toEqual({ ok: true })
+  })
+})
+
+describe('invariant 13 — an exception is a skip or an override, and names no undefined key', () => {
+  it('rejects an exception that is both a skip and an override', () => {
+    const state = emptyState()
+    state.recurrences = [
+      makeRecurrence({
+        id: uuid('r1'),
+        kind: 'income',
+        startMonth: month('2026-03'),
+        endMonth: null,
+        exceptions: {
+          [month('2026-04')]: {
+            skip: true,
+            override: { name: 'Bonus' },
+          } as unknown as RecurrenceException,
+        },
+      }),
+    ]
+
+    expect(validate(state).ok).toBe(false)
+  })
+
+  it('rejects an override that sets a key to undefined', () => {
+    const state = emptyState()
+    state.recurrences = [
+      makeRecurrence({
+        id: uuid('r1'),
+        kind: 'income',
+        startMonth: month('2026-03'),
+        endMonth: null,
+        exceptions: { [month('2026-04')]: { override: { amount: undefined } } },
+      }),
+    ]
+
+    expect(validate(state).ok).toBe(false)
+  })
+
+  it('accepts a plain skip and a plain override', () => {
+    const state = emptyState()
+    state.recurrences = [
+      makeRecurrence({
+        id: uuid('r1'),
+        kind: 'income',
+        startMonth: month('2026-03'),
+        endMonth: null,
+        exceptions: {
+          [month('2026-04')]: { skip: true },
+          [month('2026-05')]: { override: { name: 'Bonus' } },
+        },
       }),
     ]
 
