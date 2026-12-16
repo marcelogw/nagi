@@ -811,6 +811,162 @@ Instalments and entries together above the total raise the same "total looks
 too low" warning. With no total typed, the bill is what is known and the month
 reads as incomplete.
 
+### A recurring entry is made and changed from the entry form
+
+_2026-12-16 · settles the four controls "Phase 3 ships recurrence as domain
+only" left undesigned (#147)_
+
+The controls are drawn in the design review for #147
+(<https://claude.ai/artifact/YJaKf4wk6YF6r8WcxSztPt>) and approved as follows.
+
+**Repeat.** The entry form gains a "Repete" field in its body, right after
+Descrição: a `SegmentedControl` of two segments, Uma vez · Todo mês, defaulting
+to Uma vez. With Todo mês selected, a "Termina" `Select` appears below it —
+"Não termina" by default, or a month — and a hint line reads "Todo dia N, a
+partir de <mês>", from the entry's date. The field is hidden in the Guardou
+segment. While the entry repeats, instalments leave "Adicionar detalhes": a
+rule and an installment plan are two different schedules, and one entry
+carrying both would be neither.
+
+**Scope.** Editing or deleting month M of a rule asks which months the change
+covers, in a `ConfirmDialog` whose ✕ cancels and whose two buttons are:
+
+- "Só <mês>" — a pointwise exception for M: an `override` on edit, a `skip` on
+  delete.
+- "<mês> em diante" — `splitAt(M)` on edit, `closeAt(M−1)` on delete. When M is
+  the rule's `startMonth` there is nothing before it to keep, so this is the
+  whole rule: edit changes it, and delete removes it under a button that reads
+  "Excluir todos".
+
+No question is asked when only the end month changes — that is a property of
+the rule, not of a month — or when an edit is made at M == `startMonth`, where
+both answers would mean the same thing.
+
+**Exceptions.** A skipped month disappears from that month's list, and the skip
+shows a `Toast` with Desfazer. The rule's info panel lists the months that
+differ from it under "Meses diferentes", each with "Restaurar", which removes
+that month's exception.
+
+**Conversion** follows the next entry.
+
+### A single entry and a rule convert into each other at the month being edited
+
+_2026-12-16 · part of #147_
+
+Single → recurring: a rule starts in the entry's month, with no end, and the
+entry is replaced by that month's occurrence. Nothing is counted twice, because
+the single entry no longer exists.
+
+Recurring → single, at month M: the rule is closed at M−1 (`closeAt`), and M
+becomes a single entry holding the template in effect in M — the rule's
+template with M's override applied, if it has one. When M is the rule's
+`startMonth` there is no earlier month to keep, and the rule is deleted.
+
+### A recurrence template carries its day of the month
+
+_2026-12-16 · settles the open question on the day an occurrence gets_
+
+`RecurrenceTemplate` gains `day`, an integer from 1 to 31. An occurrence's
+`date` is that day in its month, clamped to the month's last day — a rule on
+the 31st lands on 30 April and 28 or 29 February — and the clamp is applied on
+derivation, never stored. Without it, the day an occurrence gets would be a
+guess, while `Entry.date` is required.
+
+Schema: `day` is a new required field, so the ledger store needs a migration.
+No shipped screen creates a rule, so a stored rule without a day can only have
+come from an import; the migration gives it day 1.
+
+### Recurring savings are out of v1
+
+_2026-12-16_
+
+The repeat field is hidden in the Guardou segment, and no rule produces a
+`SavingsEntry`. `Recurrence.kind` stays `'income' | 'expense'`. A regular
+contribution belongs with goals, where the forecast it would produce is
+designed; it is not added under a control drawn for income and expenses.
+
+### An expense is fixed when a rule produced it
+
+_2026-12-16 · supersedes the stored `Expense.kind`_
+
+Whether an expense is fixed or variable is derived: it is fixed when it is an
+occurrence of a rule — it carries a `recurrenceId` — and variable otherwise.
+The form never asks. A stored field the user sets separately from the repeat
+control can disagree with it, and an expense that repeats every month while
+marked variable is a contradiction the screen would have to choose between.
+
+Schema: `Expense.kind` is removed from the entity, and a ledger-store migration
+drops it from stored expenses. Nothing that reads it is lost — the fixed share
+of the month is computed from `recurrenceId`.
+
+### An installment plan is edited as a whole
+
+_2026-12-16 · settles the open question raised 2026-07-30_
+
+A plan can be edited, and an edit applies to the whole plan: total, number of
+instalments and start month recompute every month it touches. When that
+includes months already past, the form says so before saving — those months
+change too. Name, category and card are labels, not amounts, and change with no
+warning.
+
+Supporting no edit would leave deleting and recreating a twelve-month plan as
+the way to fix a typo. Splitting a plan into "before" and "after", as a rule is
+split, would make one purchase two plans.
+
+### The goal status that detects a reached target is `reached`
+
+_2026-12-16 · settles the open question raised 2026-07-30_
+
+The status formerly named `ahead` is `reached`: the target amount is already
+saved while the goal is still active. That is what it detects, and the name now
+says so. A comparison against the deadline — being ahead of schedule — is not a
+status in v1.
+
+### Charts are drawn by hand in SVG
+
+_2026-12-16 · settles the open question raised 2026-07-30_
+
+The four charts are hand-drawn SVG, with no charting library. The design
+already fixes their shapes, track, gaps and series order, so a library's
+defaults would all be overridden, and it would cost a dependency against the
+bundle budget and the accessibility rules that come with the design.
+Aggregation stays a pure function in `src/domain/`.
+
+### The settings screen is `perfil.card.html`, without account or sync
+
+_2026-12-16 · settles #146_
+
+`ui-kit/perfil.card.html` is the approved settings screen, minus the parts
+about an account and sync: v1 is local-only and has neither. Everything else
+it draws — "Ano em foco" included — is built as drawn.
+
+### The horizon also moves forward from settings
+
+_2026-12-16 · refines "The horizon in effect is never earlier than this
+December"_
+
+Besides the turn of the year, the user moves the horizon forward with an action
+in settings, the "Ano em foco" control of `perfil.card.html`. Its control is now
+unblocked, since #146 is settled.
+
+### Tags wait until after 1.0
+
+_2026-12-16 · scopes "Tags are a second taxonomy" (2026-08-16); that decision
+stands_
+
+Tags are not in v1. The model and [`specs/tags.md`](./specs/tags.md) stand and
+are built after 1.0; no tag control reaches a v1 screen.
+
+### PWA and export come right after the ledger
+
+_2026-12-16_
+
+The order agreed is ledger, then installable PWA and the export button, then
+installments with the card-bill total, goals, the monthly view with
+indicators, the dashboard and the rest of settings. A local-only app is only as
+safe as its backup, so the way out of the device ships as soon as there is
+something in it worth keeping.
+
 ---
 
 ## Open
@@ -818,40 +974,4 @@ reads as incomplete.
 Each of these has to be settled before the feature it belongs to is built —
 not during, and not in code.
 
-### How charts are drawn
-
-_Raised 2026-07-30 · decide before the dashboard is built_
-
-Either the charts are hand-drawn in SVG and CSS, as the design defines them, or
-they use a charting library.
-
-The design already specifies the shapes, the track, the gaps between segments
-and the fixed order of the series, so most of what a library provides is
-already decided and would have to be overridden. Leaning to SVG and CSS: it
-drops a heavy dependency and keeps the a11y rules that come with the design.
-
-Aggregation is a pure function either way, so nothing is blocked meanwhile.
-
-### Whether an installment plan can be edited
-
-_Raised 2026-07-30 · decide before installments are built_
-
-A plan has a card, a total number of installments, an amount and a start month.
-Editing one changes every month it touches, including months already reviewed.
-
-Either editing is supported and the recalculation is specified, or it is not
-supported and the UI says so plainly. Silently offering no edit is how a user
-ends up deleting and rebuilding a twelve-month plan to fix a typo.
-
-### What the goal status `ahead` means
-
-_Raised 2026-07-30 · decide before goals are built_
-
-The name says a goal is ahead of schedule. Its intended meaning is that the
-target amount is already reached while the goal is still marked active — which
-is not the same thing, and leaves a genuinely ahead-of-schedule goal reported
-as merely on track.
-
-Either rename it `reached`, which is what it detects, or implement it as a real
-comparison against the deadline. The name and the behaviour have to agree
-before either reaches a screen.
+Nothing is open.
