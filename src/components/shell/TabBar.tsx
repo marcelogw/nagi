@@ -17,7 +17,7 @@ export function TabBar({ activeId }: { activeId: string | undefined }) {
 
   return (
     <nav
-      className="fixed inset-x-0 bottom-0 z-20 flex border-t border-border bg-surface pb-safe wide:hidden"
+      className="fixed inset-x-0 bottom-0 z-20 flex border-t glass-bar pb-safe wide:hidden"
       data-testid="tab-bar"
       aria-label={labels.navigation}
     >
