@@ -10,7 +10,9 @@ import { CategoriesScreen } from './components/categories/CategoriesScreen'
 import { currentMonth, diffMonths, effectiveHorizon, isMonth } from './domain/month'
 import { RoutePlaceholder } from './routes/placeholder'
 import { ShellRoute } from './routes/shell'
+import { useCatalogStore } from './stores/catalog-store'
 import { useLedgerStore } from './stores/ledger-store'
+import { usePlanningStore } from './stores/planning-store'
 
 // The route tree of ADR-002. Every screen is a real URL, and the selected month
 // and year are navigation state carried by the URL — never store state. That is
@@ -18,7 +20,30 @@ import { useLedgerStore } from './stores/ledger-store'
 // made the predecessor materialise twelve empty months just from browsing a
 // year (P-06).
 
+type Hydratable = {
+  hasHydrated: () => boolean
+  onFinishHydration: (done: () => void) => () => void
+}
+
+function hydration(persist: Hydratable): Promise<void> {
+  if (persist.hasHydrated()) return Promise.resolve()
+  return new Promise((resolve) => {
+    const unsubscribe = persist.onFinishHydration(() => {
+      unsubscribe()
+      resolve()
+    })
+  })
+}
+
 const rootRoute = createRootRoute({
+  // These stores read IndexedDB asynchronously, and a screen that renders first
+  // judges a mutation against empty data: a retype passes for a category in
+  // use, a delete reassigns nothing, and the write replaces what was stored.
+  beforeLoad: async () => {
+    await Promise.all(
+      [useLedgerStore.persist, useCatalogStore.persist, usePlanningStore.persist].map(hydration),
+    )
+  },
   component: ShellRoute,
 })
 
@@ -61,19 +86,12 @@ const monthRoute = createRoute({
   path: '/months/$month',
   // The point of a typed param: `/months/2026-13` and `/months/banana` are
   // decided here, at the boundary, and never reach a selector.
-  beforeLoad: async ({ params }) => {
+  beforeLoad: ({ params }) => {
     if (!isMonth(params.month)) {
       throw redirect({ to: '/months/$month', params: { month: currentMonth() } })
     }
     // Nothing past the horizon is derived, so a month there would show every
-    // open rule as ended. The ledger hydrates from IndexedDB asynchronously,
-    // and a deep link on first load would otherwise be judged against the
-    // fresh-install default rather than the stored horizon.
-    if (!useLedgerStore.persist.hasHydrated()) {
-      await new Promise<void>((resolve) =>
-        useLedgerStore.persist.onFinishHydration(() => resolve()),
-      )
-    }
+    // open rule as ended.
     const horizon = effectiveHorizon(useLedgerStore.getState().horizon)
     if (diffMonths(horizon, params.month) > 0) {
       throw redirect({ to: '/months/$month', params: { month: horizon } })
