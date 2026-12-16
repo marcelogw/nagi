@@ -250,6 +250,25 @@ illustrative SVG anywhere in the interface.
   the English source, and a fixed width is how a button clips in the second
   locale.
 
+### Glass is for floating layers only
+
+Glass — a translucent surface with a backdrop blur — goes **only on layers that
+float over scrolling content**: sticky bars, the TabBar, Dialog and Sheet, Toast.
+
+- Never on cards, lists, rows, the NavRail or anything holding a money value.
+  Those stay solid: a figure has to read the same whatever scrolls past it.
+- Never blur the scrim. The dim is `--scrim`, flat.
+- Always one of the `glass-bar` / `glass-panel` / `glass-toast` utilities in
+  `src/styles/globals.css`, never an ad-hoc `backdrop-filter`. They hold the
+  contrast floor (text sits on a surface at least 72% opaque) and drop to the
+  opaque surface under `prefers-reduced-transparency`, forced colours, and
+  browsers that cannot blur.
+- No gradient backgrounds to make the glass show off. It is restraint, not a
+  theme.
+
+Inspiration: rust-glass, applied with restraint. Study at
+https://claude.ai/artifact/Wf6186yidaKKgSvEAvo7CQ.
+
 ## 8. Motion
 
 Motion clarifies; it never entertains. Everything comes from `--duration-*` and

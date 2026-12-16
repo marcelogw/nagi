@@ -968,6 +968,24 @@ indicators, the dashboard and the rest of settings. A local-only app is only as
 safe as its backup, so the way out of the device ships as soon as there is
 something in it worth keeping.
 
+### Glass only on layers that float
+
+_2026-12-16_
+
+A frosted, translucent surface is used only where a layer floats over content
+that scrolls beneath it: the TabBar, Dialog and AlertDialog, sticky bars, Sheet
+and Toast. The TabBar is the first to use it. Cards, lists and money values stay solid, the scrim is
+never blurred, and every glass surface comes from the three `glass-*` utilities
+in `src/styles/globals.css`.
+
+**Why:** the frost is only legible where something moves behind it, and only
+honest where nothing behind it carries meaning. Text sits on a surface at least
+72% opaque so contrast that passes AA solid still passes frosted. A full-screen
+blur behind a modal is the expensive kind and adds nothing the dim does not.
+The utilities fall back to opaque for reduced transparency, forced colours and
+browsers without `backdrop-filter`, so the rule cannot be half-applied by a
+component writing its own.
+
 ---
 
 ## Open
