@@ -28,7 +28,12 @@ import {
   makeSavingsEntry,
   systemCategories,
 } from '@/domain/testing/fixtures'
-import { LEDGER_STORAGE_KEY, LEDGER_STORE_VERSION, useLedgerStore } from './ledger-store'
+import {
+  LEDGER_STORAGE_KEY,
+  LEDGER_STORE_VERSION,
+  useLedgerStore,
+  type EntryKind,
+} from './ledger-store'
 
 describe('useLedgerStore', () => {
   beforeEach(async () => {
@@ -293,6 +298,14 @@ describe('useLedgerStore', () => {
         store().updateEntry('income', income.month, income.id, { cardId: card }),
       ).toThrow(IncomeCardError)
       expect(store().incomes).toBe(before)
+
+      // A kind not narrowed to a literal gets the strictest draft, not the
+      // union of both — so a card cannot slip through as "maybe income".
+      const kind = 'income' as EntryKind
+      expect(() =>
+        // @ts-expect-error — the kind might be income, so no card.
+        store().createEntry(kind, { ...expenseDraft(), cardId: card }),
+      ).toThrow(IncomeCardError)
     })
 
     it('refuses an income rule that names a card, in its template or an override', () => {

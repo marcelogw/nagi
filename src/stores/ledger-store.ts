@@ -80,14 +80,18 @@ export type EntryOf<K extends EntryKind> = K extends 'income' ? Income : Expense
 type NoCard = { cardId?: never }
 
 /** What creating an entry of `kind` takes. */
-export type DraftOf<K extends EntryKind> = K extends 'income'
-  ? EntryDraft<Income> & NoCard
-  : EntryDraft<Expense>
+//
+// Not distributive (`[K]`): a caller holding a kind typed as the whole
+// `EntryKind` union gets the strictest shape — no card — instead of the union
+// of both, which would let an expense draft with a card through as income.
+export type DraftOf<K extends EntryKind> = [K] extends ['expense']
+  ? EntryDraft<Expense>
+  : EntryDraft<Income> & NoCard
 
 /** What editing an entry of `kind` may change. */
-export type ChangesOf<K extends EntryKind> = K extends 'income'
-  ? EntryChanges<Income> & NoCard
-  : EntryChanges<Expense>
+export type ChangesOf<K extends EntryKind> = [K] extends ['expense']
+  ? EntryChanges<Expense>
+  : EntryChanges<Income> & NoCard
 
 /** The `LedgerData` collection holding each kind's entries. */
 export const ENTRY_COLLECTION = {
