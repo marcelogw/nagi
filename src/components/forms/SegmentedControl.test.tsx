@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
+import { Repeat } from 'lucide-react'
 import { render, screen } from '@/test/render'
 import { SegmentedControl } from './SegmentedControl'
 
@@ -25,5 +26,25 @@ describe('SegmentedControl', () => {
     await user.click(screen.getByText('Alpha'))
 
     expect(onChange).toHaveBeenCalledWith('a')
+  })
+
+  it('draws an option icon beside its label, out of the accessible name', () => {
+    render(
+      <SegmentedControl
+        options={[
+          { value: 'once', label: 'Once' },
+          { value: 'monthly', label: 'Monthly', icon: Repeat, tone: 'primary' },
+        ]}
+        value="once"
+        onChange={() => {}}
+        label="Repeat"
+      />,
+    )
+
+    const monthly = screen.getByRole('radio', { name: 'Monthly' })
+    const icon = monthly.closest('label')?.querySelector('svg')
+    expect(icon).toHaveAttribute('aria-hidden', 'true')
+    // Not chosen, a tinted segment keeps its meaning in the icon.
+    expect(icon).toHaveClass('text-primary')
   })
 })
