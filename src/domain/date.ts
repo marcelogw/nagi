@@ -72,11 +72,6 @@ export function isIsoDate(value: unknown): value is IsoDate {
   }
 }
 
-/**
- * Returns the current instant as an ISO 8601 Timestamp.
- *
- * `clock` is an injectable parameter so tests can pin time without global mocks.
- */
 /** The day of the month of a valid date, 1–31. */
 export function dayOfMonth(date: IsoDate): number {
   return parse(date)[2]
@@ -92,6 +87,11 @@ export function dateInMonth(month: Month, day: number): IsoDate {
   return `${month}-${String(clamped).padStart(2, '0')}` as IsoDate
 }
 
+/**
+ * Returns the current instant as an ISO 8601 Timestamp.
+ *
+ * `clock` is an injectable parameter so tests can pin time without global mocks.
+ */
 export function now(clock: () => Date = () => new Date()): Timestamp {
   return clock().toISOString() as Timestamp
 }

@@ -1,6 +1,6 @@
 import fc from 'fast-check'
 import { describe, expect, it } from 'vitest'
-import type { Recurrence, RecurrenceTemplate } from './entities'
+import type { Recurrence, RecurrenceException, RecurrenceTemplate } from './entities'
 import { MAX_DAY_OF_MONTH, MIN_DAY_OF_MONTH, SYSTEM_CATEGORY_IDS } from './entities'
 import type { Cents } from './money'
 import { diffMonths, offset, range, type Month } from './month'
@@ -625,12 +625,73 @@ describe('EPIC-005 exit criteria', () => {
 })
 
 describe('conversion properties', () => {
-  const ruleAndMonth = arbitraryAnyRule().chain((rule) =>
-    fc.record({
-      rule: fc.constant(rule),
-      month: fc.integer({ min: 0, max: monthSpan(rule) }).map((n) => offset(rule.startMonth, n)),
-    }),
+  // Rules carrying skips and overrides — a day, an amount or both — so the
+  // properties see `effectiveTemplate` and `closeAt` dropping exceptions.
+  const arbitraryException: fc.Arbitrary<RecurrenceException> = fc.oneof(
+    fc.constant({ skip: true as const }),
+    fc
+      .record(
+        {
+          day: fc.integer({ min: MIN_DAY_OF_MONTH, max: MAX_DAY_OF_MONTH }),
+          amount: arbitraryLocalCents(),
+        },
+        { requiredKeys: [] },
+      )
+      .filter((override) => Object.keys(override).length > 0)
+      .map((override) => ({ override })),
   )
+
+  const arbitraryRuleWithExceptions = arbitraryAnyRule().chain((rule) =>
+    fc
+      .array(fc.tuple(fc.integer({ min: 0, max: monthSpan(rule) }), arbitraryException), {
+        maxLength: 8,
+      })
+      .map((exceptions) =>
+        exceptions.reduce(
+          (acc, [n, exception]) => setException(acc, offset(rule.startMonth, n), exception),
+          rule,
+        ),
+      ),
+  )
+
+  // Drawn from the months that show a row, so no generation loops on a rule
+  // whose every month in reach is skipped.
+  const ruleAndMonth = arbitraryRuleWithExceptions
+    .map((rule) => ({
+      rule,
+      rows: range(rule.startMonth, offset(rule.startMonth, monthSpan(rule))).filter(
+        (month) => !('skip' in (rule.exceptions[month] ?? {})),
+      ),
+    }))
+    .filter(({ rows }) => rows.length > 0)
+    .chain(({ rule, rows }) =>
+      fc.record({ rule: fc.constant(rule), month: fc.constantFrom(...rows) }),
+    )
+
+  it('toSingle refuses a skipped month', () => {
+    fc.assert(
+      fc.property(arbitraryRuleWithExceptions, (rule) => {
+        for (const [month, exception] of Object.entries(rule.exceptions)) {
+          if ('skip' in exception) {
+            expect(() => toSingle(rule, month as Month, ENTRY_ID, STAMP)).toThrow(
+              MonthOutsideRecurrenceError,
+            )
+          }
+        }
+      }),
+    )
+  })
+
+  it('toSingle carries M’s effective template, override included', () => {
+    fc.assert(
+      fc.property(ruleAndMonth, ({ rule, month }) => {
+        const { entry } = toSingle(rule, month, ENTRY_ID, STAMP)
+        const occurrence = expand(rule, month, LAST_MONTH)
+        expect(entry.entry.amount).toBe(occurrence?.template.amount)
+        expect(entry.entry.date).toBe(occurrence?.date)
+      }),
+    )
+  })
 
   it('toSingle keeps every month before M exactly as it was', () => {
     fc.assert(

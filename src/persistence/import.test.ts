@@ -77,6 +77,7 @@ describe('persistence/import', () => {
     const stale = parseSnapshot(JSON.stringify({ ...validBase, version: 1 }))
     expect(stale.ok).toBe(false)
     if (!stale.ok) expect(stale.errors[0]).toContain('version 1 is not supported')
+    if (!stale.ok) expect(stale.errors[0]).toContain('reads versions 2 and 3')
     expect(parseSnapshot(JSON.stringify({ ...validBase, version: 99 })).ok).toBe(false)
     expect(parseSnapshot(JSON.stringify({ ...validBase, horizon: 12 })).ok).toBe(false)
     expect(parseSnapshot(JSON.stringify({ ...validBase, exportedAt: 123 })).ok).toBe(false)
@@ -322,6 +323,14 @@ describe('a v2 snapshot', () => {
     expect(result.snapshot.version).toBe(SNAPSHOT_VERSION)
     expect(result.snapshot.recurrences[0]?.template.day).toBe(1)
     expect(result.snapshot.expenses['2026-08' as Month]?.[0]).not.toHaveProperty('kind')
+  })
+
+  it('reports a malformed row as an error instead of throwing', () => {
+    const broken = { ...v2(), expenses: { ['2026-08' as Month]: [null] } }
+
+    const result = parseSnapshot(JSON.stringify(broken))
+
+    expect(result.ok).toBe(false)
   })
 
   it('passes the invariants once upgraded', () => {

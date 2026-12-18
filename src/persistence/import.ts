@@ -50,7 +50,7 @@ export function parseSnapshot(
     // Named as a version mismatch rather than left to fail as a dozen invariant
     // violations further down, which is one root cause reported a dozen times.
     errors.push(
-      `Snapshot version ${parsed['version']} is not supported — this app reads version ${SNAPSHOT_VERSION}`,
+      `Snapshot version ${parsed['version']} is not supported — this app reads versions ${UPGRADABLE_SNAPSHOT_VERSION} and ${SNAPSHOT_VERSION}`,
     )
   }
   if (typeof parsed['exportedAt'] !== 'string') {
@@ -98,9 +98,13 @@ export function parseSnapshot(
   }
 
   const snapshot = parsed as Snapshot
-  return {
-    ok: true,
-    snapshot: snapshot.version === UPGRADABLE_SNAPSHOT_VERSION ? upgradeV2(snapshot) : snapshot,
+  if (snapshot.version !== UPGRADABLE_SNAPSHOT_VERSION) return { ok: true, snapshot }
+  // The upgrade runs over rows nothing has checked yet; a malformed one (a
+  // `null` expense) is reported as an error, never thrown out of the import.
+  try {
+    return { ok: true, snapshot: upgradeV2(snapshot) }
+  } catch {
+    return { ok: false, errors: ['Snapshot version 2 could not be upgraded: a row is malformed'] }
   }
 }
 
