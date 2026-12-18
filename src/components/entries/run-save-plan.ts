@@ -52,9 +52,9 @@ export function runSavePlan(plan: SavePlan, scope?: EditScope): void {
 
 function editRule(plan: Extract<SavePlan, { action: 'editRule' }>, scope: EditScope | undefined) {
   const ledger = useLedgerStore.getState()
-  const { ruleId, month, template, endMonth } = plan
+  const { ruleId, month, template, onwards, endMonth } = plan
 
-  if (template === null || plan.scope === 'none') {
+  if (template === null || onwards === null || plan.scope === 'none') {
     if (endMonth !== undefined) ledger.setRuleEnd(ruleId, endMonth)
     return
   }
@@ -72,7 +72,7 @@ function editRule(plan: Extract<SavePlan, { action: 'editRule' }>, scope: EditSc
 
   // "<mês> em diante", or the whole rule at its first month: the rule that
   // covers the month after the edit is the last of the replacement.
-  const replacement = ledger.editRuleFrom(ruleId, month, template)
+  const replacement = ledger.editRuleFrom(ruleId, month, onwards)
   const covering = replacement.at(-1)
   if (endMonth !== undefined && covering !== undefined) ledger.setRuleEnd(covering.id, endMonth)
 }

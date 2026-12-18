@@ -4,7 +4,7 @@ import { SYSTEM_CATEGORY_IDS, type CategoryId, type Recurrence } from './entitie
 import {
   conversionOf,
   defaultEntryDate,
-  editedTemplate,
+  templateEdits,
   endMonthOptions,
   formValuesOf,
   monthsCovered,
@@ -385,6 +385,7 @@ describe('planSave', () => {
         ruleId: 'r1',
         month: '2026-12',
         template: null,
+        onwards: null,
         endMonth: '2027-06',
         scope: 'none',
       })
@@ -403,6 +404,7 @@ describe('planSave', () => {
         ruleId: 'r1',
         month: '2026-12',
         template: { ...rule.template, amount: 255000 },
+        onwards: { ...rule.template, amount: 255000 },
         endMonth: undefined,
         scope: 'ask',
       })
@@ -447,27 +449,62 @@ describe('planSave', () => {
   })
 })
 
-describe('editedTemplate', () => {
-  it('carries what the form does not show', () => {
-    const rule = makeRecurrence({
-      template: {
-        name: 'Rent',
-        day: 1,
-        amount: cents(1),
-        categoryId: expenseCategory,
-        description: 'landlord',
-        cardId: 'card-1' as never,
-      },
+describe('templateEdits', () => {
+  const rule = makeRecurrence({
+    id: 'r31' as Uuid,
+    startMonth: m('2026-01'),
+    template: { name: 'Rent', day: 31, amount: cents(100), categoryId: expenseCategory },
+  })
+  const february = occurrenceTarget(rule, m('2026-02'))
+  if (february.kind === 'savings' || february.row.source !== 'rule') throw new Error('fixture')
+  const occurrence = february.row.occurrence
+  const asShown = {
+    date: d('2026-02-28'),
+    name: 'Rent',
+    amount: { status: 'valid' as const, cents: cents(100) },
+    repeat: 'monthly' as const,
+  }
+
+  it("does not read a clamped day back as the rule's day", () => {
+    expect(templateEdits(occurrence, valid({ ...asShown, name: 'Home' }, m('2026-02')))).toEqual({
+      name: 'Home',
     })
-    const target = occurrenceTarget(rule, m('2026-03'))
-    if (target.kind === 'savings' || target.row.source !== 'rule') throw new Error('fixture')
-    expect(editedTemplate(target.row.occurrence, valid({ date: d('2026-03-09') }))).toEqual({
-      name: 'Groceries',
-      day: 9,
-      amount: 51230,
-      categoryId: expenseCategory,
-      description: 'landlord',
-      cardId: 'card-1',
+  })
+
+  it('takes the day only when the date moved', () => {
+    expect(
+      templateEdits(occurrence, valid({ ...asShown, date: d('2026-02-20') }, m('2026-02'))),
+    ).toEqual({ day: 20 })
+  })
+
+  it('moves only the end of a clamped month without asking', () => {
+    expect(
+      planSave(february, valid({ ...asShown, endMonth: m('2026-06') }, m('2026-02'))),
+    ).toMatchObject({ template: null, onwards: null, endMonth: '2026-06', scope: 'none' })
+  })
+
+  it('does not copy a one-month override into the months after it', () => {
+    const overridden: Recurrence = {
+      ...rule,
+      exceptions: { [m('2026-03')]: { override: { amount: cents(150) } } },
+    }
+    const march = occurrenceTarget(overridden, m('2026-03'))
+    const plan = planSave(
+      march,
+      valid(
+        {
+          ...asShown,
+          date: d('2026-03-31'),
+          name: 'Home',
+          amount: { status: 'valid', cents: cents(150) },
+        },
+        m('2026-03'),
+      ),
+    )
+    expect(plan).toMatchObject({
+      template: { name: 'Home', day: 31, amount: 150 },
+      onwards: { name: 'Home', day: 31, amount: 100 },
+      scope: 'ask',
     })
   })
 })

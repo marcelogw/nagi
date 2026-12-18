@@ -186,32 +186,28 @@ function changedFields(current: FormFields, entry: ValidEntry): Partial<FormFiel
   return changes
 }
 
+/** The template fields the form edits. */
+type TemplateEdits = Partial<Pick<RecurrenceTemplate, 'name' | 'day' | 'amount' | 'categoryId'>>
+
 /**
- * The template an occurrence's edit writes: the month's template in effect,
- * with the form's fields over it. What the form does not show — description,
- * card, tags — is carried as it was.
+ * What an occurrence's edit changes in the template, and only that. The day is
+ * a change only when the date moved: a day-31 rule's February row shows the
+ * 28th, and that clamp is applied on derivation, never stored — reading it
+ * back as the rule's day would move every later month.
  */
-export function editedTemplate(
-  occurrence: RecurrenceOccurrence,
-  entry: ValidEntry,
-): RecurrenceTemplate {
-  return {
-    ...occurrence.template,
-    name: entry.name,
-    day: dayOfMonth(entry.date),
-    amount: entry.amount,
-    categoryId: entry.categoryId,
-  }
+export function templateEdits(occurrence: RecurrenceOccurrence, entry: ValidEntry): TemplateEdits {
+  const { template } = occurrence
+  const edits: TemplateEdits = {}
+  if (entry.name !== template.name) edits.name = entry.name
+  if (entry.date !== occurrence.date) edits.day = dayOfMonth(entry.date)
+  if (entry.amount !== template.amount) edits.amount = entry.amount
+  if (entry.categoryId !== template.categoryId) edits.categoryId = entry.categoryId
+  return edits
 }
 
 /** Whether a template key holds the same value in both. Tags compare by their ids, in order. */
 function sameValue(a: RecurrenceTemplate, b: RecurrenceTemplate, key: keyof RecurrenceTemplate) {
   return JSON.stringify(a[key]) === JSON.stringify(b[key])
-}
-
-function sameTemplate(a: RecurrenceTemplate, b: RecurrenceTemplate): boolean {
-  const keys = new Set([...Object.keys(a), ...Object.keys(b)]) as Set<keyof RecurrenceTemplate>
-  return [...keys].every((key) => sameValue(a, b, key))
 }
 
 /**
@@ -269,8 +265,16 @@ export type SavePlan =
       action: 'editRule'
       ruleId: Uuid
       month: Month
-      /** The template from M on, or for M alone; `null` when only the end moved. */
+      /**
+       * Month M as it reads after the edit — its override included — for "Só
+       * <mês>"; `null` when only the end moved.
+       */
       template: RecurrenceTemplate | null
+      /**
+       * The rule's own template with only the edited fields over it, for "<mês>
+       * em diante": a one-month override is not copied into every later month.
+       */
+      onwards: RecurrenceTemplate | null
       /** The new end; `undefined` when it did not move. */
       endMonth: Month | null | undefined
       /**
@@ -329,12 +333,22 @@ function planRuleMonth(
       changes: changedFields(occurrenceFields(occurrence), entry),
     }
   }
-  const next = editedTemplate(occurrence, entry)
-  const template = sameTemplate(next, occurrence.template) ? null : next
+  const edits = templateEdits(occurrence, entry)
+  const edited = Object.keys(edits).length > 0
+  const template = edited ? { ...occurrence.template, ...edits } : null
+  const onwards = edited ? { ...rule.template, ...edits } : null
   const endMonth = entry.endMonth === rule.endMonth ? undefined : entry.endMonth
   if (template === null && endMonth === undefined) return null
   const scope = template === null ? 'none' : occurrence.month === rule.startMonth ? 'whole' : 'ask'
-  return { action: 'editRule', ruleId: rule.id, month: occurrence.month, template, endMonth, scope }
+  return {
+    action: 'editRule',
+    ruleId: rule.id,
+    month: occurrence.month,
+    template,
+    onwards,
+    endMonth,
+    scope,
+  }
 }
 
 /**
