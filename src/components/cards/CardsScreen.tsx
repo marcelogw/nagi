@@ -59,9 +59,20 @@ export function CardsScreen() {
     setTimeout(() => trigger?.focus(), 0)
   }
 
+  // A closing dialog stays mounted for its exit animation, so each one reads
+  // its last target rather than the null that closing it set — otherwise the
+  // panel empties, or flips from edit to create, while it fades out.
   const lastDeleteTargetRef = useRef<CreditCard | null>(null)
   if (deleteTarget) lastDeleteTargetRef.current = deleteTarget
   const deleteTargetForDisplay = deleteTarget ?? lastDeleteTargetRef.current
+
+  const lastFormTargetRef = useRef<CreditCard | 'new' | null>(null)
+  if (formTarget) lastFormTargetRef.current = formTarget
+  const formTargetForDisplay = formTarget ?? lastFormTargetRef.current
+
+  const lastDetailTargetRef = useRef<CreditCard | null>(null)
+  if (detailTarget) lastDetailTargetRef.current = detailTarget
+  const detailTargetForDisplay = detailTarget ?? lastDetailTargetRef.current
 
   const ids = cards.map((card) => card.id)
   const drag = useDragReorder<CardId>(ids, reorderCards)
@@ -168,10 +179,14 @@ export function CardsScreen() {
         onOpenChange={(open) => {
           if (!open) closeForm()
         }}
-        mode={formTarget === 'new' || formTarget === null ? 'create' : 'edit'}
+        mode={formTargetForDisplay && formTargetForDisplay !== 'new' ? 'edit' : 'create'}
         initialValues={
-          formTarget && formTarget !== 'new'
-            ? { name: formTarget.name, color: formTarget.color, limit: formTarget.limit }
+          formTargetForDisplay && formTargetForDisplay !== 'new'
+            ? {
+                name: formTargetForDisplay.name,
+                color: formTargetForDisplay.color,
+                limit: formTargetForDisplay.limit,
+              }
             : BLANK_CARD
         }
         onSubmit={handleSubmit}
@@ -189,11 +204,11 @@ export function CardsScreen() {
       />
 
       <CardDetailDialog
-        card={detailTarget}
+        card={detailTargetForDisplay}
         month={month}
         installments={
-          detailTarget
-            ? installments.filter((installment) => installment.cardId === detailTarget.id)
+          detailTargetForDisplay
+            ? installments.filter((installment) => installment.cardId === detailTargetForDisplay.id)
             : []
         }
         open={detailTarget !== null}

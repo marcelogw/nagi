@@ -29,7 +29,7 @@ export function AlertDialogContent({
     <AlertDialogPrimitive.Portal>
       <AlertDialogPrimitive.Overlay
         data-slot="alert-dialog-overlay"
-        className="fixed inset-0 z-50 bg-scrim state-open:animate-fade-in state-closed:animate-fade-out"
+        className="fixed inset-0 z-50 bg-scrim state-open:animate-fade-in state-closed:animate-fade-out motion-reduce:state-open:animate-fade-in-fast motion-reduce:state-closed:animate-fade-out-fast"
       />
       {/* group/alert-dialog-content and data-size are what the vendored header,
           footer and title read to lay themselves out — keep both. */}
@@ -37,7 +37,7 @@ export function AlertDialogContent({
         data-slot="alert-dialog-content"
         data-size={size}
         className={cn(
-          'group/alert-dialog-content fixed inset-x-4 top-1/2 z-50 mx-auto grid -translate-y-1/2 gap-4 rounded-lg border p-6 glass-panel state-open:animate-modal-in state-closed:animate-modal-out motion-reduce:state-open:animate-fade-in motion-reduce:state-closed:animate-fade-out',
+          'group/alert-dialog-content fixed inset-x-4 top-1/2 z-50 mx-auto grid -translate-y-1/2 gap-4 rounded-lg border p-6 glass-panel state-open:animate-modal-in state-closed:animate-modal-out motion-reduce:state-open:animate-fade-in-fast motion-reduce:state-closed:animate-fade-out-fast',
           size === 'sm' ? 'max-w-xs' : 'max-w-lg',
           className,
         )}

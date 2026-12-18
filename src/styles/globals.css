@@ -342,6 +342,9 @@
      needs naming here rather than an arbitrary `scale-[1.12]`. */
   --scale-112: 1.12;
 
+  /* The modal's entry scale, design skill §8 ("scales 0.98→1"). */
+  --scale-98: 0.98;
+
   /* The design system's one breakpoint: below it the rail becomes a tab bar and
      the columns stack. Named rather than borrowed from Tailwind's own scale,
      because 960 is not on it — `lg` is 1024 — and rounding a design to the
@@ -358,10 +361,13 @@
   /* Modal motion, design skill §8: the scrim fades, the panel rises and
      settles in at --duration-slow, and both leave at --duration-base. `both`
      holds the exit's last frame until Radix unmounts on animationend, so the
-     panel never flashes back for a frame. fade-in/fade-out are the panel's
-     reduced-motion form: opacity only, no travel. */
+     panel never flashes back for a frame. The -fast pair is the reduced-motion
+     form of both layers: opacity only, no travel, and near-instant (§8: "drops
+     to ~0 and keeps opacity only"). */
   --animate-fade-in: fade-in var(--duration-slow) var(--ease-settle) both;
   --animate-fade-out: fade-out var(--duration-base) var(--ease-settle) both;
+  --animate-fade-in-fast: fade-in var(--duration-fast) var(--ease-settle) both;
+  --animate-fade-out-fast: fade-out var(--duration-fast) var(--ease-settle) both;
   --animate-modal-in: modal-in var(--duration-slow) var(--ease-settle) both;
   --animate-modal-out: modal-out var(--duration-base) var(--ease-settle) both;
 }
@@ -394,14 +400,14 @@
 @keyframes modal-in {
   from {
     opacity: 0;
-    transform: translateY(var(--space-2)) scale(0.98);
+    transform: translateY(var(--space-2)) scale(var(--scale-98));
   }
 }
 
 @keyframes modal-out {
   to {
     opacity: 0;
-    transform: translateY(var(--space-2)) scale(0.98);
+    transform: translateY(var(--space-2)) scale(var(--scale-98));
   }
 }
 

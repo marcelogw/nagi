@@ -76,6 +76,12 @@ export function CategoriesScreen() {
   if (deleteTarget) lastDeleteTargetRef.current = deleteTarget
   const deleteTargetForDisplay = deleteTarget ?? lastDeleteTargetRef.current
 
+  // Same for the form: closing sets formTarget to null at once, and without
+  // this the closing panel would flip from edit to create while it fades out.
+  const lastFormTargetRef = useRef<Category | 'new' | null>(null)
+  if (formTarget) lastFormTargetRef.current = formTarget
+  const formTargetForDisplay = formTarget ?? lastFormTargetRef.current
+
   // Already in visual order (`order` field), never re-sorted here — P-09:
   // sorting a value read straight from a store selector sorts the store.
   const ids = categories.map((category) => category.id)
@@ -183,14 +189,14 @@ export function CategoriesScreen() {
         onOpenChange={(open) => {
           if (!open) closeForm()
         }}
-        mode={formTarget === 'new' || formTarget === null ? 'create' : 'edit'}
+        mode={formTargetForDisplay && formTargetForDisplay !== 'new' ? 'edit' : 'create'}
         initialValues={
-          formTarget && formTarget !== 'new'
+          formTargetForDisplay && formTargetForDisplay !== 'new'
             ? {
-                name: categoryLabel(formTarget, defaults),
-                type: formTarget.type,
-                color: formTarget.color,
-                icon: formTarget.icon,
+                name: categoryLabel(formTargetForDisplay, defaults),
+                type: formTargetForDisplay.type,
+                color: formTargetForDisplay.color,
+                icon: formTargetForDisplay.icon,
               }
             : BLANK_CATEGORY
         }
