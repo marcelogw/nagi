@@ -37,6 +37,23 @@ describe('CategorySelect', () => {
     expect(trigger()).toHaveTextContent('Choose a category')
   })
 
+  it('marks itself invalid and announces an error', () => {
+    render(
+      <CategorySelect
+        label="Category"
+        categories={DEFAULT_CATEGORIES}
+        value={null}
+        onChange={() => {}}
+        error="Choose a category."
+      />,
+    )
+
+    const trigger = screen.getByRole('combobox', { name: 'Category' })
+    expect(trigger).toHaveAttribute('aria-invalid', 'true')
+    expect(trigger).toHaveAccessibleDescription('Choose a category.')
+    expect(screen.getByRole('alert')).toHaveTextContent('Choose a category.')
+  })
+
   it('shows the chosen category by its translated label', () => {
     render(<Harness initial={'groceries' as CategoryId} />, { locale: 'pt-BR' })
 

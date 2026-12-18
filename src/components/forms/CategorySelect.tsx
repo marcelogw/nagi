@@ -24,6 +24,8 @@ type CategorySelectProps = {
   /** Shown while nothing is chosen. Defaults to the catalogue's "Choose a category". */
   placeholder?: string
   id?: string
+  /** Error message. Present means invalid: the border goes `--danger` and the message is announced. */
+  error?: string
 }
 
 type CategoryTileProps = {
@@ -73,11 +75,13 @@ export function CategorySelect({
   type,
   placeholder,
   id,
+  error,
 }: CategorySelectProps) {
   const t = useTranslations('categorySelect')
   const defaults = useDefaultCategoryLabels()
   const generatedId = useId()
   const triggerId = id ?? generatedId
+  const errorId = `${triggerId}-error`
 
   const groupLabels: Record<CategoryType, string> = {
     income: t('groups.income'),
@@ -103,7 +107,12 @@ export function CategorySelect({
       >
         <SelectPrimitive.Trigger
           id={triggerId}
-          className="flex items-center gap-2 rounded-md border border-input bg-surface px-3 py-1.5 text-left transition-colors duration-fast ease-settle hover:border-border-strong focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring motion-reduce:transition-none"
+          aria-invalid={error !== undefined || undefined}
+          aria-describedby={error !== undefined ? errorId : undefined}
+          className={cn(
+            'flex items-center gap-2 rounded-md border bg-surface px-3 py-1.5 text-left transition-colors duration-fast ease-settle focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring motion-reduce:transition-none',
+            error !== undefined ? 'border-danger' : 'border-input hover:border-border-strong',
+          )}
         >
           {selected ? <CategoryTile category={selected} /> : null}
           <span
@@ -154,6 +163,12 @@ export function CategorySelect({
           </SelectPrimitive.Content>
         </SelectPrimitive.Portal>
       </SelectPrimitive.Root>
+
+      {error !== undefined ? (
+        <span id={errorId} role="alert" className="text-body text-danger">
+          {error}
+        </span>
+      ) : null}
     </div>
   )
 }

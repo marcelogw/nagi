@@ -34,6 +34,15 @@ describe('DatePicker', () => {
     expect(screen.getByRole('button', { name: 'Date' })).toHaveTextContent('Pick a date')
   })
 
+  it('marks itself invalid and announces an error', () => {
+    render(<DatePicker label="Date" value={null} onChange={() => {}} error="Pick a date." />)
+
+    const trigger = screen.getByRole('button', { name: 'Date' })
+    expect(trigger).toHaveAttribute('aria-invalid', 'true')
+    expect(trigger).toHaveAccessibleDescription('Pick a date.')
+    expect(screen.getByRole('alert')).toHaveTextContent('Pick a date.')
+  })
+
   it('shows the chosen date in the reader locale', () => {
     render(<Harness initial={'2026-07-16' as IsoDate} />, { locale: 'pt-BR' })
 

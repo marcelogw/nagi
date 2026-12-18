@@ -26,6 +26,8 @@ type DatePickerProps = {
   /** Shown while there is no date. Defaults to the catalogue's "Pick a date". */
   placeholder?: string
   id?: string
+  /** Error message. Present means invalid: the border goes `--danger` and the message is announced. */
+  error?: string
 }
 
 /** The same day in `month`, clamped to its length — how paging a month keeps the day. */
@@ -69,12 +71,13 @@ function weekdayIndex(date: IsoDate): number {
  * trigger. One day is in the tab order at a time (roving tabindex), so Tab
  * leaves the grid instead of walking forty-two buttons.
  */
-export function DatePicker({ label, value, onChange, placeholder, id }: DatePickerProps) {
+export function DatePicker({ label, value, onChange, placeholder, id, error }: DatePickerProps) {
   const t = useTranslations('datePicker')
   const format = useFormatters()
   const generatedId = useId()
   const triggerId = id ?? generatedId
   const monthLabelId = `${triggerId}-month`
+  const errorId = `${triggerId}-error`
 
   const [open, setOpen] = useState(false)
   // The day that holds the roving focus. The visible month always follows it.
@@ -126,7 +129,12 @@ export function DatePicker({ label, value, onChange, placeholder, id }: DatePick
       <PopoverPrimitive.Root open={open} onOpenChange={handleOpenChange}>
         <PopoverPrimitive.Trigger
           id={triggerId}
-          className="flex items-center gap-2 rounded-md border border-input bg-surface px-3 py-2 text-left transition-colors duration-fast ease-settle hover:border-border-strong focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring motion-reduce:transition-none"
+          aria-invalid={error !== undefined || undefined}
+          aria-describedby={error !== undefined ? errorId : undefined}
+          className={cn(
+            'flex items-center gap-2 rounded-md border bg-surface px-3 py-2 text-left transition-colors duration-fast ease-settle focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring motion-reduce:transition-none',
+            error !== undefined ? 'border-danger' : 'border-input hover:border-border-strong',
+          )}
         >
           <Calendar aria-hidden className="size-icon-sm shrink-0 text-foreground-muted" />
           <span
@@ -238,6 +246,12 @@ export function DatePicker({ label, value, onChange, placeholder, id }: DatePick
           </PopoverPrimitive.Content>
         </PopoverPrimitive.Portal>
       </PopoverPrimitive.Root>
+
+      {error !== undefined ? (
+        <span id={errorId} role="alert" className="text-body text-danger">
+          {error}
+        </span>
+      ) : null}
     </div>
   )
 }
