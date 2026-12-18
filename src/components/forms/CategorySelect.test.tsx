@@ -52,6 +52,19 @@ describe('CategorySelect', () => {
     expect(trigger()).toHaveTextContent('Feira')
   })
 
+  it('draws a category without an icon as its tint alone, still named', async () => {
+    const bare = DEFAULT_CATEGORIES.map((category) =>
+      category.id === 'groceries' ? { ...category, icon: null } : category,
+    )
+    const { user } = render(<Harness initial={'groceries' as CategoryId} categories={bare} />)
+
+    expect(trigger()).toHaveTextContent('Groceries')
+    expect(trigger().querySelector('svg:not(.lucide-chevron-down)')).toBeNull()
+
+    await user.click(trigger())
+    expect(screen.getByRole('option', { name: 'Groceries' })).toBeInTheDocument()
+  })
+
   it('groups the menu by category type, income → expense → savings', async () => {
     const { user } = render(<Harness />)
 
