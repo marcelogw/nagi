@@ -62,7 +62,11 @@ type BadgeProps = {
  *
  * The remove button's hit area reaches the system's 44px touch floor through
  * an absolutely positioned overlay rather than by sizing the chip: a row of
- * six 44px tags would shout, and the chip has to stay quiet.
+ * six 44px tags would shout, and the chip has to stay quiet. The overlay is
+ * anchored to the chip's own right edge and never wider than the chip, so it
+ * grows back over this chip's label, never sideways into the next chip — a
+ * tap meant for a neighbour must not remove this one. Vertically it reaches
+ * the floor; a layout that wraps chips keeps its rows `gap-3` apart.
  */
 export function Badge({
   variant = 'neutral',
@@ -76,7 +80,7 @@ export function Badge({
   return (
     <span
       className={cn(
-        'inline-flex items-center gap-1 rounded-full px-2 py-1 text-body leading-tight font-semibold',
+        'relative inline-flex items-center gap-1 rounded-full px-2 py-1 text-body leading-tight font-semibold',
         (tint ? TINTED : SOLID)[variant],
       )}
     >
@@ -92,12 +96,15 @@ export function Badge({
         <button
           type="button"
           aria-label={t('remove', { label: children })}
-          className="relative inline-flex size-icon-xs shrink-0 cursor-pointer items-center justify-center opacity-70 transition-opacity duration-fast ease-settle hover:opacity-100 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring motion-reduce:transition-none"
+          className="inline-flex size-icon-xs shrink-0 cursor-pointer items-center justify-center opacity-70 transition-opacity duration-fast ease-settle hover:opacity-100 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring motion-reduce:transition-none"
           onClick={onRemove}
         >
           <X aria-hidden className="size-icon-xs" />
           {/* The touch floor, drawn over the chip instead of inside it. */}
-          <span className="absolute top-1/2 left-1/2 size-11 -translate-x-1/2 -translate-y-1/2" />
+          <span
+            data-testid="badge-remove-target"
+            className="absolute top-1/2 right-0 h-11 w-11 max-w-full -translate-y-1/2"
+          />
         </button>
       ) : null}
     </span>

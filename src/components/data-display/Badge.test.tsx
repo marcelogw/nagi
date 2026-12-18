@@ -33,6 +33,17 @@ describe('Badge', () => {
     expect(onRemove).toHaveBeenCalledOnce()
   })
 
+  it('keeps the remove hit area inside its own chip, never over a neighbour', () => {
+    render(<Badge onRemove={vi.fn()}>Japan</Badge>)
+
+    const target = screen.getByTestId('badge-remove-target')
+    expect(screen.getByRole('button', { name: 'Remove Japan' })).toContainElement(target)
+    // Anchored to the chip's right edge and capped at the chip's width, so it
+    // can only grow back over this chip's label.
+    expect(target).toHaveClass('right-0', 'max-w-full')
+    expect(target).not.toHaveClass('left-1/2')
+  })
+
   it('translates the remove control', () => {
     render(<Badge onRemove={vi.fn()}>Japão</Badge>, { locale: 'pt-BR' })
 
