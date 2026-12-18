@@ -136,6 +136,16 @@ describe('format.monthShort / monthName', () => {
     expect(formatted()).toHaveTextContent('dez 2026 | dezembro')
   })
 
+  it('capitalises the month name where a label opens with it', () => {
+    function Start() {
+      const format = useFormatters()
+      return <output>{format.monthName('2026-12' as Month, { sentenceStart: true })}</output>
+    }
+    render(<Start />, { locale: 'pt-BR' })
+
+    expect(formatted()).toHaveTextContent('Dezembro')
+  })
+
   it('names the month the string denotes, in English', () => {
     render(<Short month={'2026-07' as Month} />)
 

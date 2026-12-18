@@ -123,8 +123,15 @@ export function useFormatters() {
         .map((part) => part.value.replace('.', ''))
         .join(' '),
 
-    /** A month's name alone, lower-case as it reads mid-sentence — `December`, `dezembro`. */
-    monthName: (month: Month) => format.dateTime(monthToDate(month), { month: 'long' }),
+    /**
+     * A month's name alone — `December`, `dezembro`. As the locale writes it
+     * mid-sentence; `sentenceStart` capitalises it for a label that opens with
+     * it ("Dezembro em diante").
+     */
+    monthName: (month: Month, { sentenceStart = false }: { sentenceStart?: boolean } = {}) => {
+      const name = format.dateTime(monthToDate(month), { month: 'long' })
+      return sentenceStart ? name.charAt(0).toLocaleUpperCase(locale) + name.slice(1) : name
+    },
 
     /**
      * A calendar day as a field shows it — `05 Jul 2026`, in the locale's own
