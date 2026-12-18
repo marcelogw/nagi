@@ -44,6 +44,7 @@ function makeRecurrence(
     endMonth: null,
     template: {
       name: 'x',
+      day: 1,
       amount: 100 as Cents,
       categoryId: templateCategoryId as CategoryId,
     },
@@ -58,7 +59,6 @@ function makeExpense(id: string, categoryId: string, month: Month): Expense {
     name: 'x',
     amount: 100 as Cents,
     categoryId: categoryId as CategoryId,
-    kind: 'variable',
     date: '2026-08-01' as never,
     createdAt: '2026-08-01T00:00:00.000Z' as never,
     updatedAt: '2026-08-01T00:00:00.000Z' as never,

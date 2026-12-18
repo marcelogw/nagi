@@ -60,7 +60,6 @@ export function makeExpense(overrides: Partial<Expense> = {}): Expense {
     name: 'Lunch',
     amount: 2500 as Cents,
     categoryId: SYSTEM_CATEGORY_IDS.expense,
-    kind: 'variable',
     createdAt: NOW,
     updatedAt: NOW,
     ...overrides,
@@ -91,6 +90,7 @@ export function makeRecurrence(overrides: Partial<Recurrence> = {}): Recurrence 
     endMonth: null,
     template: {
       name: 'Rent',
+      day: 1,
       amount: 100000 as Cents,
       categoryId: kind === 'income' ? SYSTEM_CATEGORY_IDS.income : SYSTEM_CATEGORY_IDS.expense,
     },

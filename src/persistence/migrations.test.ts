@@ -10,6 +10,7 @@ import {
   LEDGER_MIGRATIONS,
   makeLedgerV1ToV2,
   migrateCatalogV1ToV2,
+  migrateLedgerV2ToV3,
 } from './migrations'
 
 // The two halves are one migration: the catalogue alone leaves every stored
@@ -20,6 +21,9 @@ import {
 
 const MIGRATED_AT = new Date(2026, 7, 16, 10, 0, 0).getTime()
 const migrateLedger = makeLedgerV1ToV2(() => MIGRATED_AT)
+/** v1 all the way to the current shape, as a v1 store's next load runs it. */
+const migrateLedgerToCurrent = (state: Parameters<typeof migrateLedger>[0]) =>
+  migrateLedgerV2ToV3(migrateLedger(state))
 
 /** A v1 catalogue: one system category with the old global id, every other one an expense. */
 function catalogV1() {
@@ -281,13 +285,13 @@ describe('both halves together', () => {
 
   it('produces a state that passes every invariant', () => {
     const catalog = migrateCatalogV1ToV2(catalogV1())
-    const ledger = migrateLedger(ledgerV1())
+    const ledger = migrateLedgerToCurrent(ledgerV1())
 
     expect(validate({ ...catalog, ...ledger, ...planning })).toEqual({ ok: true })
   })
 
   it('fails on the pre-v2 catalogue when only the ledger half runs', () => {
-    const ledger = migrateLedger(ledgerV1())
+    const ledger = migrateLedgerToCurrent(ledgerV1())
     const stale = catalogV1() as unknown as Pick<DomainState, 'categories' | 'creditCards'>
 
     expect(validate({ ...stale, ...ledger, ...planning }).ok).toBe(false)
@@ -306,12 +310,48 @@ describe('both halves together', () => {
   })
 })
 
+describe('ledger v2 -> v3', () => {
+  const v2 = () => migrateLedger(ledgerV1())
+
+  it('gives every rule a day, the first of the month', () => {
+    const { recurrences } = migrateLedgerV2ToV3(v2())
+
+    expect(recurrences.length).toBeGreaterThan(0)
+    for (const rule of recurrences) expect(rule.template.day).toBe(1)
+  })
+
+  it('drops Expense.kind from every stored expense', () => {
+    const before = v2()
+    expect(Object.values(before.expenses).flat().length).toBeGreaterThan(0)
+
+    for (const expense of Object.values(migrateLedgerV2ToV3(before).expenses).flat()) {
+      expect(expense).not.toHaveProperty('kind')
+    }
+  })
+
+  it('leaves every other field as it was', () => {
+    const before = v2()
+    const after = migrateLedgerV2ToV3(before)
+
+    expect(after.incomes).toEqual(before.incomes)
+    expect(after.savingsEntries).toEqual(before.savingsEntries)
+    expect(after.horizon).toBe(before.horizon)
+    expect(after.recurrences.map((r) => r.exceptions)).toEqual(
+      before.recurrences.map((r) => r.exceptions),
+    )
+  })
+})
+
 // The registries are what the stores actually reach for; a migration exported
 // but never registered is the same as no migration at all.
 describe('registry wiring', () => {
   it('registers a v1 migration for both stores that reached v2', () => {
     expect(typeof CATALOG_MIGRATIONS[1]).toBe('function')
     expect(typeof LEDGER_MIGRATIONS[1]).toBe('function')
+  })
+
+  it('registers the ledger v2 migration', () => {
+    expect(LEDGER_MIGRATIONS[2]).toBe(migrateLedgerV2ToV3)
   })
 
   it('runs the registered ledger migration against the live clock', () => {

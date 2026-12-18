@@ -9,6 +9,7 @@ import type {
   Income,
   Recurrence,
   RecurrenceException,
+  RecurrenceTemplate,
   SavingsEntry,
 } from '@/domain/entities'
 import { SYSTEM_CATEGORY_IDS } from '@/domain/entities'
@@ -108,6 +109,25 @@ type LedgerV1 = {
   recurrences: RecurrenceV1[]
 }
 
+// The v2 shapes, frozen here: v2 -> v3 reads them, and v1 -> v2 must keep
+// producing them after the live entities move on.
+
+type ExpenseV2 = Expense & { kind: 'fixed' | 'variable' }
+
+type RecurrenceTemplateV2 = Omit<RecurrenceTemplate, 'day'>
+
+type RecurrenceExceptionV2 = { skip: true } | { override: Partial<RecurrenceTemplateV2> }
+
+type RecurrenceV2 = Omit<Recurrence, 'template' | 'exceptions'> & {
+  template: RecurrenceTemplateV2
+  exceptions: Record<Month, RecurrenceExceptionV2>
+}
+
+type LedgerV2 = Omit<LedgerData, 'expenses' | 'recurrences'> & {
+  expenses: Record<Month, ExpenseV2[]>
+  recurrences: RecurrenceV2[]
+}
+
 /** The first day of the month an entry was already filed under. */
 function dayOf(month: Month): IsoDate {
   return `${month}-01` as IsoDate
@@ -140,7 +160,7 @@ function migrateCategoryId(id: CategoryId, type: CategoryType): CategoryId {
 function migrateException(
   exception: RecurrenceV1['exceptions'][Month],
   type: CategoryType,
-): RecurrenceException {
+): RecurrenceExceptionV2 {
   if ('skip' in exception) return exception
   const { description, categoryId, ...override } = exception.override
   return {
@@ -161,7 +181,7 @@ function migrateException(
  * still loads instead of failing the shape.
  */
 export function makeLedgerV1ToV2(now: () => number) {
-  return function migrateLedgerV1ToV2(state: LedgerV1): LedgerData {
+  return function migrateLedgerV1ToV2(state: LedgerV1): LedgerV2 {
     const stamp = new Date(now()).toISOString() as Timestamp
     const stamps = { createdAt: stamp, updatedAt: stamp }
 
@@ -178,7 +198,7 @@ export function makeLedgerV1ToV2(now: () => number) {
       ...stamps,
     }))
 
-    const expenses = mapMonths(state.expenses, ({ description, ...expense }): Expense => ({
+    const expenses = mapMonths(state.expenses, ({ description, ...expense }): ExpenseV2 => ({
       ...expense,
       name: description,
       categoryId: migrateCategoryId(expense.categoryId, 'expense'),
@@ -196,7 +216,7 @@ export function makeLedgerV1ToV2(now: () => number) {
       }),
     )
 
-    const recurrences = state.recurrences.map((recurrence): Recurrence => {
+    const recurrences = state.recurrences.map((recurrence): RecurrenceV2 => {
       const { description, ...template } = recurrence.template
       return {
         ...recurrence,
@@ -215,7 +235,7 @@ export function makeLedgerV1ToV2(now: () => number) {
             month,
             migrateException(exception, recurrence.kind),
           ]),
-        ) as Record<Month, RecurrenceException>,
+        ) as Record<Month, RecurrenceExceptionV2>,
       }
     })
 
@@ -231,6 +251,32 @@ export function makeLedgerV1ToV2(now: () => number) {
   }
 }
 
+/**
+ * The day a v2 rule gets. No shipped screen ever created a rule, so a v2 rule
+ * without a day can only come from an import or a hand-made payload; the first
+ * of the month is the decision recorded for it (`docs/decisions.md`, "A
+ * recurrence template carries its day of the month").
+ */
+const V2_RULE_DAY = 1
+
+/**
+ * v3 gives every recurrence template its day of the month, and drops
+ * `Expense.kind`, which is now derived from `recurrenceId` (`docs/decisions.md`,
+ * 2026-12-16). An override is left as it is: it names no day, so its month
+ * follows the template's.
+ */
+export function migrateLedgerV2ToV3(state: LedgerV2): LedgerData {
+  return {
+    ...state,
+    expenses: mapMonths(state.expenses, ({ kind: _kind, ...expense }): Expense => expense),
+    recurrences: state.recurrences.map((recurrence): Recurrence => ({
+      ...recurrence,
+      template: { ...recurrence.template, day: V2_RULE_DAY },
+      exceptions: recurrence.exceptions as Record<Month, RecurrenceException>,
+    })),
+  }
+}
+
 // ---------------------------------------------------------------- registries
 
 export const CATALOG_MIGRATIONS: MigrationRegistry = {
@@ -239,6 +285,7 @@ export const CATALOG_MIGRATIONS: MigrationRegistry = {
 
 export const LEDGER_MIGRATIONS: MigrationRegistry = {
   1: makeLedgerV1ToV2(Date.now) as MigrationRegistry[number],
+  2: migrateLedgerV2ToV3 as MigrationRegistry[number],
 }
 
 export const PLANNING_MIGRATIONS: MigrationRegistry = {}

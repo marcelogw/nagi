@@ -1,3 +1,4 @@
+import { dateInMonth, type IsoDate } from './date'
 import type { Recurrence, RecurrenceException, RecurrenceTemplate } from './entities'
 import type { Uuid } from './ids'
 import { diffMonths, previousMonth, type Month } from './month'
@@ -12,9 +13,9 @@ import { diffMonths, previousMonth, type Month } from './month'
  * it or splitting it differs between the two.
  *
  * Every function is pure. Occurrences are derived on read and never written
- * ahead (`P-04`), so nothing here produces an entity with an id, a day or a
- * timestamp in it — those belong to the store, and inventing them is how a
- * derived row starts looking stored.
+ * ahead (`P-04`), so expansion produces no entity with an id or a timestamp in
+ * it — those belong to the store, and inventing them is how a derived row
+ * starts looking stored. Ids a conversion needs come in as parameters.
  */
 
 /** Thrown when a month lies outside the rule, or is one it produces no row in. */
@@ -58,13 +59,15 @@ export function undefinedOverrideKeys(override: Partial<RecurrenceTemplate>): st
  * has for a plan, and derived for the same reason.
  *
  * It carries the rule and a template rather than an `Income` or an `Expense`,
- * because a `RecurrenceTemplate` has no day of the month, no id and no
- * timestamps: there is no honest entry to hand back. The caller renders the
- * template and links the row to `recurrence.id`.
+ * because an occurrence has no id and no timestamps of its own: there is no
+ * honest entry to hand back. The caller renders the template and links the row
+ * to `recurrence.id`.
  */
 export type RecurrenceOccurrence = {
   recurrence: Recurrence
   month: Month
+  /** The template's day in this month, clamped to its last day. */
+  date: IsoDate
   /** The rule's template with this month's override applied, when it has one. */
   template: RecurrenceTemplate
 }
@@ -121,7 +124,8 @@ export function expand(
   horizon: Month,
 ): RecurrenceOccurrence | null {
   if (!occursIn(rule, month, horizon)) return null
-  return { recurrence: rule, month, template: effectiveTemplate(rule, month) }
+  const template = effectiveTemplate(rule, month)
+  return { recurrence: rule, month, date: dateInMonth(month, template.day), template }
 }
 
 /** Every rule's occurrence in `month`, in the order the rules were given. */

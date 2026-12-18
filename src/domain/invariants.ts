@@ -11,7 +11,13 @@ import type {
   Recurrence,
   SavingsEntry,
 } from './entities'
-import { MAX_TOTAL_INSTALLMENTS, MIN_TOTAL_INSTALLMENTS, SYSTEM_CATEGORY_IDS } from './entities'
+import {
+  MAX_DAY_OF_MONTH,
+  MAX_TOTAL_INSTALLMENTS,
+  MIN_DAY_OF_MONTH,
+  MIN_TOTAL_INSTALLMENTS,
+  SYSTEM_CATEGORY_IDS,
+} from './entities'
 import { isCents } from './money'
 import { diffMonths, isMonth, type Month } from './month'
 import { covers, undefinedOverrideKeys } from './recurrence'
@@ -183,9 +189,28 @@ export function validate(state: DomainState): ValidationResult {
     checkMonthKey('Installment', installment.id, installment.startMonth)
   }
 
+  // Invariant 14 — a template's day, and an override's when it names one, is
+  // an integer from 1 to 31. Anything else has no date to clamp to: the month
+  // would expand into a row with no day, or one that does not exist.
+  const checkDay = (id: string, day: unknown) => {
+    if (
+      typeof day !== 'number' ||
+      !Number.isInteger(day) ||
+      day < MIN_DAY_OF_MONTH ||
+      day > MAX_DAY_OF_MONTH
+    ) {
+      report(
+        'Recurrence',
+        id,
+        `day is not an integer in [${MIN_DAY_OF_MONTH}, ${MAX_DAY_OF_MONTH}]: ${String(day)}`,
+      )
+    }
+  }
+
   for (const recurrence of state.recurrences) {
     checkMonthKey('Recurrence', recurrence.id, recurrence.startMonth)
     checkAmount('Recurrence', recurrence.id, recurrence.template.amount)
+    checkDay(recurrence.id, recurrence.template.day)
     // A rule's template outlives every row it has already expanded into, so a
     // category it points at has to hold on its own — invariant 3 over the
     // template, with the rule's own kind as the expected type.
@@ -206,8 +231,9 @@ export function validate(state: DomainState): ValidationResult {
       for (const key of undefinedOverrideKeys(exception.override)) {
         report('Recurrence', recurrence.id, `override sets ${key} to undefined`)
       }
-      const { amount, categoryId, cardId } = exception.override
+      const { amount, categoryId, cardId, day } = exception.override
       if (amount !== undefined) checkAmount('Recurrence', recurrence.id, amount)
+      if (day !== undefined) checkDay(recurrence.id, day)
       if (categoryId !== undefined) {
         checkCategory('Recurrence', recurrence.id, categoryId, recurrence.kind)
       }

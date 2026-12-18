@@ -1,7 +1,17 @@
 import fc from 'fast-check'
 import { describe, expect, it } from 'vitest'
-import { arbitraryLocalIsoDate } from './testing/arbitraries'
-import { InvalidIsoDateError, isIsoDate, isTimestamp, now, parseIsoDate } from './date'
+import { arbitraryLocalIsoDate, arbitraryLocalMonth } from './testing/arbitraries'
+import {
+  dateInMonth,
+  dayOfMonth,
+  InvalidIsoDateError,
+  isIsoDate,
+  isTimestamp,
+  now,
+  parseIsoDate,
+} from './date'
+import { MAX_DAY_OF_MONTH, MIN_DAY_OF_MONTH } from './entities'
+import { daysInMonth, type Month } from './month'
 
 describe('parseIsoDate', () => {
   it.each(['2026-08-05', '2026-02-28', '2024-02-29', '0999-12-31'])(
@@ -37,6 +47,38 @@ describe('parseIsoDate', () => {
     expect(error.name).toBe('InvalidIsoDateError')
     expect(error.value).toBe('invalid-date')
     expect(error.message).toBe('Invalid ISO date: invalid-date')
+  })
+})
+
+describe('dateInMonth', () => {
+  const m = (value: string): Month => value as Month
+
+  it('places the day in the month when the month has it', () => {
+    expect(dateInMonth(m('2026-03'), 5)).toBe('2026-03-05')
+    expect(dateInMonth(m('2026-03'), 31)).toBe('2026-03-31')
+  })
+
+  it('clamps to the last day of a shorter month', () => {
+    expect(dateInMonth(m('2026-04'), 31)).toBe('2026-04-30')
+    expect(dateInMonth(m('2026-02'), 30)).toBe('2026-02-28')
+    expect(dateInMonth(m('2024-02'), 31)).toBe('2024-02-29')
+    expect(dateInMonth(m('1900-02'), 29)).toBe('1900-02-28')
+    expect(dateInMonth(m('2000-02'), 29)).toBe('2000-02-29')
+  })
+
+  it('always yields a valid date in that month, on the day or the last day', () => {
+    fc.assert(
+      fc.property(
+        arbitraryLocalMonth(),
+        fc.integer({ min: MIN_DAY_OF_MONTH, max: MAX_DAY_OF_MONTH }),
+        (month, day) => {
+          const date = dateInMonth(month, day)
+          expect(isIsoDate(date)).toBe(true)
+          expect(date.startsWith(`${month}-`)).toBe(true)
+          expect(dayOfMonth(date)).toBe(Math.min(day, daysInMonth(month)))
+        },
+      ),
+    )
   })
 })
 

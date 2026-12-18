@@ -41,8 +41,9 @@ const FORM_ID = 'category-form'
 /**
  * Create/edit category — one Dialog for both modes, following
  * `categorias.card.html`'s single form: name, type (Balde), icon, colour. The
- * mockup's expense subtype is not here — it is `Expense.kind`, a property of
- * the entry rather than of the category (`docs/decisions.md`).
+ * mockup's expense subtype is not here — fixed or variable is derived from the
+ * expense's `recurrenceId`, a property of the entry rather than of the category
+ * (`docs/decisions.md`).
  */
 export function CategoryFormDialog({
   open,

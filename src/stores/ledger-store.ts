@@ -20,8 +20,11 @@ import { trackHydration } from './hydration'
 
 export const LEDGER_STORAGE_KEY = 'nagi-ledger'
 
-/** Bumped to 2 by EPIC-005: a required category on every entry, and the horizon. */
-export const LEDGER_STORE_VERSION = 2
+/**
+ * Bumped to 2 by EPIC-005: a required category on every entry, and the horizon.
+ * Bumped to 3 by #149: a recurrence template's day, and no `Expense.kind`.
+ */
+export const LEDGER_STORE_VERSION = 3
 
 /** The persisted/exported shape — no actions. What `persistence/export.ts` and `import.ts` read and write. */
 export type LedgerData = {

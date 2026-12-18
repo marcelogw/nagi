@@ -171,6 +171,7 @@ describe('invariant 3 — an entry categoryId resolves to a category of its own 
         kind: 'income',
         template: {
           name: 'Salary',
+          day: 1,
           amount: cents(100000),
           categoryId: SYSTEM_CATEGORY_IDS.expense,
         },
@@ -317,6 +318,7 @@ describe('invariant 6 — a cardId resolves to an existing card', () => {
       makeRecurrence({
         template: {
           name: 'Streaming',
+          day: 1,
           amount: cents(1500),
           categoryId: SYSTEM_CATEGORY_IDS.expense,
           cardId: 'ghost' as CardId,
@@ -520,6 +522,40 @@ describe('invariant 13 — an exception is a skip or an override, and names no u
     ]
 
     expect(validate(state)).toEqual({ ok: true })
+  })
+})
+
+describe('invariant 14 — a rule’s day is an integer from 1 to 31', () => {
+  const withDay = (day: unknown, overrideDay?: unknown) => {
+    const state = emptyState()
+    const base = makeRecurrence({ id: uuid('r1'), startMonth: month('2026-03') })
+    state.recurrences = [
+      {
+        ...base,
+        template: { ...base.template, day: day as number },
+        exceptions:
+          overrideDay === undefined
+            ? {}
+            : { [month('2026-04')]: { override: { day: overrideDay as number } } },
+      },
+    ]
+    return validate(state)
+  }
+
+  it.each([1, 15, 31])('accepts day %o', (day) => {
+    expect(withDay(day)).toEqual({ ok: true })
+  })
+
+  it.each([0, 32, 1.5, -1, '5', null, undefined])('rejects day %o on the template', (day) => {
+    expect(withDay(day).ok).toBe(false)
+  })
+
+  it.each([0, 32, 2.5])('rejects day %o on an override', (day) => {
+    expect(withDay(10, day).ok).toBe(false)
+  })
+
+  it('accepts an override that moves one month to another valid day', () => {
+    expect(withDay(10, 28)).toEqual({ ok: true })
   })
 })
 

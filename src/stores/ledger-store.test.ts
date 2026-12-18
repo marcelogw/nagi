@@ -118,6 +118,7 @@ describe('useLedgerStore', () => {
           makeRecurrence({
             template: {
               name: 'Rent',
+              day: 1,
               amount: 100000 as never,
               categoryId: 'groceries' as CategoryId,
             },
@@ -168,6 +169,7 @@ describe('useLedgerStore', () => {
           makeRecurrence({
             template: {
               name: 'Streaming',
+              day: 1,
               amount: 1500 as never,
               categoryId: SYSTEM_CATEGORY_IDS.expense,
               cardId: 'nubank' as CardId,

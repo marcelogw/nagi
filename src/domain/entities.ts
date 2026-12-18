@@ -42,9 +42,10 @@ export type HexColor = string
  * and the axis every category list groups on.
  *
  * No `subtype`: the design's `subtipo` splits expenses into fixed and variable,
- * which is already `Expense.kind`, and its third value ("cartão") is derived
- * from `Expense.cardId` or an installment occurrence. Storing it would give the
- * same fact two homes.
+ * which is derived — an expense is fixed when a rule produced it, i.e. it has a
+ * `recurrenceId` (`docs/decisions.md`, "An expense is fixed when a rule produced
+ * it") — and its third value ("cartão") is derived from `Expense.cardId` or an
+ * installment occurrence. Storing either would give the same fact two homes.
  */
 export type CategoryType = 'income' | 'expense' | 'savings'
 
@@ -120,7 +121,6 @@ export type Income = Entry & {
 }
 
 export type Expense = Entry & {
-  kind: 'fixed' | 'variable'
   /**
    * A card expense with no installment plan behind it — "Fatura — outros ·
    * Nubank" in the anchor, unrepresentable before this and drawable only by
@@ -135,8 +135,19 @@ export type Expense = Entry & {
   recurrenceId?: Uuid
 }
 
+/** The range of `RecurrenceTemplate.day` — a day any month could have. */
+export const MIN_DAY_OF_MONTH = 1
+export const MAX_DAY_OF_MONTH = 31
+
 export type RecurrenceTemplate = {
   name: string
+  /**
+   * The day of the month each occurrence falls on, 1–31. A month shorter than
+   * that gets its last day instead — clamped on derivation, never stored
+   * (`docs/decisions.md`, "A recurrence template carries its day of the
+   * month").
+   */
+  day: number
   description?: string
   amount: Cents
   /** Required, income rules included — the row a rule expands into is an entry, and every entry carries a category. */

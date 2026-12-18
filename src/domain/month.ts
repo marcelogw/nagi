@@ -93,6 +93,22 @@ export function effectiveHorizon(stored: Month, now: Date = new Date()): Month {
   return diffMonths(floor, stored) > 0 ? stored : floor
 }
 
+const FEBRUARY = 2
+const THIRTY_DAY_MONTHS = new Set([4, 6, 9, 11])
+
+/**
+ * How many days `month` has — computed from the calendar rules rather than
+ * through `Date`, which reads a two-digit year as 19xx.
+ */
+export function daysInMonth(month: Month): number {
+  const [year, m] = parse(month)
+  if (m === FEBRUARY) {
+    const leap = (year % 4 === 0 && year % 100 !== 0) || year % 400 === 0
+    return leap ? 29 : 28
+  }
+  return THIRTY_DAY_MONTHS.has(m) ? 30 : 31
+}
+
 /** The first instant of the month, in the running timezone. */
 export function monthToDate(month: Month): Date {
   const [year, m] = parse(month)

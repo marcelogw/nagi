@@ -1,4 +1,5 @@
 import type { Branded } from './brand'
+import { daysInMonth, type Month } from './month'
 
 /**
  * A calendar date string in ISO format (`YYYY-MM-DD`).
@@ -76,6 +77,21 @@ export function isIsoDate(value: unknown): value is IsoDate {
  *
  * `clock` is an injectable parameter so tests can pin time without global mocks.
  */
+/** The day of the month of a valid date, 1–31. */
+export function dayOfMonth(date: IsoDate): number {
+  return parse(date)[2]
+}
+
+/**
+ * The date that falls on `day` in `month`, clamped to the month's last day: day
+ * 31 in April is 30 April, and in February the 28th or 29th. This is how a
+ * recurrence's occurrence gets its date (`RecurrenceTemplate.day`).
+ */
+export function dateInMonth(month: Month, day: number): IsoDate {
+  const clamped = Math.min(day, daysInMonth(month))
+  return `${month}-${String(clamped).padStart(2, '0')}` as IsoDate
+}
+
 export function now(clock: () => Date = () => new Date()): Timestamp {
   return clock().toISOString() as Timestamp
 }

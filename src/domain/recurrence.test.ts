@@ -53,8 +53,32 @@ describe('expand', () => {
     expect(expand(rule, m('2026-05'), FAR_HORIZON)).toEqual({
       recurrence: rule,
       month: m('2026-05'),
+      date: '2026-05-01',
       template: rule.template,
     })
+  })
+
+  it('dates the row on the template’s day, clamped to a short month’s last day', () => {
+    const rule = makeRecurrence({
+      startMonth: m('2024-01'),
+      template: { ...makeRecurrence().template, day: 31 },
+    })
+
+    expect(expand(rule, m('2024-01'), FAR_HORIZON)?.date).toBe('2024-01-31')
+    expect(expand(rule, m('2024-02'), FAR_HORIZON)?.date).toBe('2024-02-29')
+    expect(expand(rule, m('2025-02'), FAR_HORIZON)?.date).toBe('2025-02-28')
+    expect(expand(rule, m('2024-04'), FAR_HORIZON)?.date).toBe('2024-04-30')
+  })
+
+  it('dates an overridden month on the override’s day', () => {
+    const rule = setException(
+      makeRecurrence({ startMonth: m('2026-01'), template: { ...makeRecurrence().template, day: 5 } }),
+      m('2026-03'),
+      { override: { day: 20 } },
+    )
+
+    expect(expand(rule, m('2026-03'), FAR_HORIZON)?.date).toBe('2026-03-20')
+    expect(expand(rule, m('2026-04'), FAR_HORIZON)?.date).toBe('2026-04-05')
   })
 
   it('yields nothing before the rule starts or after it ends', () => {
@@ -315,7 +339,7 @@ function arbitraryRule(span: fc.Arbitrary<number | null>): fc.Arbitrary<Recurren
         kind,
         startMonth,
         endMonth: length === null ? null : offset(startMonth, length),
-        template: { name: 'Rule', amount, categoryId: SYSTEM_CATEGORY_IDS[kind] },
+        template: { name: 'Rule', day: 1, amount, categoryId: SYSTEM_CATEGORY_IDS[kind] },
       }),
     )
 }

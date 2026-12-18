@@ -228,6 +228,7 @@ describe('persistence/import', () => {
           id: 'rec-1' as Uuid,
           template: {
             name: 'Sub',
+            day: 1,
             amount: 1500 as Cents,
             categoryId: 'cat-food' as CategoryId,
           },
@@ -291,5 +292,48 @@ describe('persistence/import', () => {
     expect(useCatalogStore.getState()).toMatchObject(initialCatalog)
     expect(usePlanningStore.getState()).toMatchObject(initialPlanning)
     expect(useLedgerStore.getState()).toMatchObject(initialLedger)
+  })
+})
+
+describe('a v2 snapshot', () => {
+  // The shape a v2 export wrote: a rule with no day, an expense with a kind.
+  const v2 = () => {
+    const { day: _day, ...template } = makeRecurrence().template
+    return {
+      version: 2,
+      exportedAt: '2026-12-01T12:00:00.000Z',
+      categories: systemCategories(),
+      creditCards: [],
+      incomes: {},
+      expenses: { ['2026-08' as Month]: [{ ...makeExpense(), kind: 'variable' }] },
+      savingsEntries: {},
+      recurrences: [{ ...makeRecurrence(), template }],
+      installments: [],
+      goals: [],
+      horizon: '2026-12',
+    }
+  }
+
+  it('is read and upgraded to the current version', () => {
+    const result = parseSnapshot(JSON.stringify(v2()))
+
+    expect(result.ok).toBe(true)
+    if (!result.ok) return
+    expect(result.snapshot.version).toBe(SNAPSHOT_VERSION)
+    expect(result.snapshot.recurrences[0]?.template.day).toBe(1)
+    expect(result.snapshot.expenses['2026-08' as Month]?.[0]).not.toHaveProperty('kind')
+  })
+
+  it('passes the invariants once upgraded', () => {
+    const result = parseSnapshot(JSON.stringify(v2()))
+    if (!result.ok) throw new Error('v2 snapshot refused')
+
+    const committed = commitSnapshot(result.snapshot, {
+      setLedger: () => {},
+      setCatalog: () => {},
+      setPlanning: () => {},
+    })
+
+    expect(committed).toEqual({ ok: true })
   })
 })

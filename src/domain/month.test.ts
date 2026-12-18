@@ -4,6 +4,7 @@ import { arbitraryLocalMonth } from './testing/arbitraries'
 import {
   currentMonth,
   currentYear,
+  daysInMonth,
   diffMonths,
   InvalidMonthError,
   isMonth,
@@ -42,6 +43,28 @@ describe('the timezone the suite runs under', () => {
     // The domain does it correctly, so the same month reads as July.
     expect(monthToDate(m('2026-07')).getMonth()).toBe(6) // July
     expect(monthToDate(m('2026-07')).getDate()).toBe(1)
+  })
+})
+
+describe('daysInMonth', () => {
+  it('follows the calendar, leap years included', () => {
+    expect(daysInMonth('2026-01' as Month)).toBe(31)
+    expect(daysInMonth('2026-04' as Month)).toBe(30)
+    expect(daysInMonth('2026-02' as Month)).toBe(28)
+    expect(daysInMonth('2024-02' as Month)).toBe(29)
+    expect(daysInMonth('1900-02' as Month)).toBe(28)
+    expect(daysInMonth('2000-02' as Month)).toBe(29)
+  })
+
+  it('agrees with the Date constructor for every month', () => {
+    fc.assert(
+      fc.property(arbitraryLocalMonth(), (month) => {
+        const [year, m] = month.split('-').map(Number) as [number, number]
+        const last = new Date(year, m, 0)
+        last.setFullYear(year, m, 0)
+        expect(daysInMonth(month)).toBe(last.getDate())
+      }),
+    )
   })
 })
 
