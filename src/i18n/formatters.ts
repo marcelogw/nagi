@@ -4,6 +4,7 @@ import type { DecimalSeparator } from '@/domain/money'
 import { isoDateToDate, type IsoDate } from '@/domain/date'
 import { monthToDate, type Month } from '@/domain/month'
 import { useSettingsStore } from '@/stores/settings-store'
+import { APP_TIME_ZONE } from './locales'
 
 /**
  * The app's formatters, with locale and currency already bound.
@@ -51,6 +52,11 @@ export function useFormatters() {
         '.') as DecimalSeparator,
       currencySymbol:
         unsigned.formatToParts(1).find((part) => part.type === 'currency')?.value ?? currency,
+      monthShort: new Intl.DateTimeFormat(locale, {
+        month: 'short',
+        year: 'numeric',
+        timeZone: APP_TIME_ZONE,
+      }),
     }
   }, [locale, currency])
 
@@ -102,6 +108,23 @@ export function useFormatters() {
     /** The localised month name, via `monthToDate` — never `new Date(month)`. */
     month: (month: Month) =>
       format.dateTime(monthToDate(month), { year: 'numeric', month: 'long' }),
+
+    /**
+     * A month in a sentence or a compact field — `Dec 2026`, `dez 2026`. The
+     * month and year parts only, in the locale's order, so the joining `de`
+     * some locales add drops out with the abbreviation dot, as the entry form
+     * draws "a partir de dez 2026". `Intl` is reached for directly for its
+     * `formatToParts`, which `use-intl` does not offer.
+     */
+    monthShort: (month: Month) =>
+      intl.monthShort
+        .formatToParts(monthToDate(month))
+        .filter((part) => part.type === 'month' || part.type === 'year')
+        .map((part) => part.value.replace('.', ''))
+        .join(' '),
+
+    /** A month's name alone, lower-case as it reads mid-sentence — `December`, `dezembro`. */
+    monthName: (month: Month) => format.dateTime(monthToDate(month), { month: 'long' }),
 
     /**
      * A calendar day as a field shows it — `05 Jul 2026`, in the locale's own

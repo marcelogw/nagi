@@ -124,6 +124,25 @@ describe('format.month', () => {
   })
 })
 
+describe('format.monthShort / monthName', () => {
+  function Short({ month }: { month: Month }) {
+    const format = useFormatters()
+    return <output>{`${format.monthShort(month)} | ${format.monthName(month)}`}</output>
+  }
+
+  it('abbreviates the month beside its year, without the joining word or the dot', () => {
+    render(<Short month={'2026-12' as Month} />, { locale: 'pt-BR' })
+
+    expect(formatted()).toHaveTextContent('dez 2026 | dezembro')
+  })
+
+  it('names the month the string denotes, in English', () => {
+    render(<Short month={'2026-07' as Month} />)
+
+    expect(formatted()).toHaveTextContent('Jul 2026 | July')
+  })
+})
+
 describe('format.date / dateFull / weekdayShort / weekdayLong', () => {
   it('names the day the string actually denotes, in the reader locale', () => {
     // 1 July: a UTC parse would print 30 June in São Paulo.
