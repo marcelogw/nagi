@@ -116,7 +116,13 @@ type Entry = {
 
 export type Income = Entry & {
   tagIds?: TagId[]
-  /** Set when this row was expanded from a Recurrence rule. */
+  /**
+   * The rule a stored entry is linked to. Nothing the app writes sets it — a
+   * rule's rows are derived, never stored — so it only arrives from an import,
+   * where invariant 15 holds it to an existing rule of the same kind that
+   * leaves this month free (`docs/decisions.md`, "A rule's rows are derived,
+   * never stored").
+   */
   recurrenceId?: Uuid
 }
 
@@ -132,6 +138,7 @@ export type Expense = Entry & {
    */
   cardId?: CardId
   tagIds?: TagId[]
+  /** As on `Income`. */
   recurrenceId?: Uuid
 }
 

@@ -99,6 +99,17 @@ function isSkipped(rule: Recurrence, month: Month): boolean {
   return exception !== undefined && 'skip' in exception
 }
 
+/**
+ * Whether the rule produces a row in `month`, horizon aside: the month is in
+ * its range and not skipped. What invariant 15 asks of a stored entry linked to
+ * a rule — it may not sit in a month the rule already fills — and judged
+ * without the horizon, so moving the horizon can never make valid state
+ * invalid.
+ */
+export function producesRowIn(rule: Recurrence, month: Month): boolean {
+  return covers(rule, month) && !isSkipped(rule, month)
+}
+
 function effectiveTemplate(rule: Recurrence, month: Month): RecurrenceTemplate {
   const exception = rule.exceptions[month]
   if (exception === undefined || 'skip' in exception) return rule.template
@@ -120,7 +131,7 @@ function effectiveTemplate(rule: Recurrence, month: Month): RecurrenceTemplate {
  */
 export function occursIn(rule: Recurrence, month: Month, horizon: Month): boolean {
   if (diffMonths(month, horizon) < 0) return false
-  return covers(rule, month) && !isSkipped(rule, month)
+  return producesRowIn(rule, month)
 }
 
 /** The rule's occurrence in `month`, or `null` when it has none. */
@@ -306,9 +317,7 @@ export function toSingle(
   entryId: Uuid,
   now: Timestamp,
 ): ToSingleResult {
-  if (!covers(rule, month) || isSkipped(rule, month)) {
-    throw new MonthOutsideRecurrenceError(month)
-  }
+  if (!producesRowIn(rule, month)) throw new MonthOutsideRecurrenceError(month)
   const template = effectiveTemplate(rule, month)
   const common = {
     id: entryId,

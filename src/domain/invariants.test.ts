@@ -638,3 +638,54 @@ describe('multiple violations', () => {
     expect(!result.ok && result.violations.length).toBeGreaterThanOrEqual(2)
   })
 })
+
+describe('invariant 15 — a stored entry’s recurrenceId resolves to a rule that leaves its month free', () => {
+  const rule = (overrides: Partial<Recurrence> = {}): Recurrence =>
+    makeRecurrence({ id: uuid('r1'), kind: 'expense', startMonth: month('2026-03'), ...overrides })
+
+  const withExpense = (recurrences: Recurrence[], expense: Expense) => {
+    const state = emptyState()
+    state.recurrences = recurrences
+    state.expenses = { [expense.month]: [expense] }
+    return validate(state)
+  }
+
+  it('accepts an entry with no recurrenceId', () => {
+    expect(withExpense([rule()], makeExpense({ month: month('2026-04') }))).toEqual({ ok: true })
+  })
+
+  it('rejects a recurrenceId that resolves to no rule', () => {
+    const result = withExpense(
+      [],
+      makeExpense({ month: month('2026-04'), recurrenceId: uuid('ghost') }),
+    )
+    expect(result.ok).toBe(false)
+  })
+
+  it('rejects an income linked to an expense rule', () => {
+    const state = emptyState()
+    state.recurrences = [rule({ endMonth: month('2026-03') })]
+    const income = makeIncome({ month: month('2026-05'), recurrenceId: uuid('r1') })
+    state.incomes = { [income.month]: [income] }
+    expect(validate(state).ok).toBe(false)
+  })
+
+  it('rejects an entry in a month its rule already produces a row in — a double count', () => {
+    const result = withExpense(
+      [rule()],
+      makeExpense({ month: month('2026-04'), recurrenceId: uuid('r1') }),
+    )
+    expect(result.ok).toBe(false)
+  })
+
+  it.each([
+    ['outside the rule’s range', rule({ endMonth: month('2026-03') })],
+    ['skipped by the rule', rule({ exceptions: { [month('2026-04')]: { skip: true } } })],
+  ])('accepts a linked entry in a month %s', (_label, recurrence) => {
+    const result = withExpense(
+      [recurrence],
+      makeExpense({ month: month('2026-04'), recurrenceId: uuid('r1') }),
+    )
+    expect(result).toEqual({ ok: true })
+  })
+})

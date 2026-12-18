@@ -18,9 +18,10 @@ import {
   MIN_TOTAL_INSTALLMENTS,
   SYSTEM_CATEGORY_IDS,
 } from './entities'
+import type { Uuid } from './ids'
 import { isCents } from './money'
 import { diffMonths, isMonth, type Month } from './month'
-import { covers, undefinedOverrideKeys } from './recurrence'
+import { covers, producesRowIn, undefinedOverrideKeys } from './recurrence'
 
 /**
  * The three Phase 1 stores' state, combined into the one shape the JSON
@@ -59,6 +60,11 @@ export type ValidationResult = { ok: true } | { ok: false; violations: Violation
  * built — nothing about this shape blocks that, and splitting it now would
  * be delegating to files that don't exist yet.
  */
+/** Whether a rule's range can be judged at all — `covers` throws on a malformed month. */
+function isWellFormedRange(rule: Recurrence): boolean {
+  return isMonth(rule.startMonth) && (rule.endMonth === null || isMonth(rule.endMonth))
+}
+
 export function validate(state: DomainState): ValidationResult {
   const violations: Violation[] = []
   const report = (entity: string, id: string, reason: string) =>
@@ -67,6 +73,7 @@ export function validate(state: DomainState): ValidationResult {
   const categoryTypes = new Map(state.categories.map((c) => [c.id, c.type]))
   const cardIds = new Set(state.creditCards.map((c) => c.id))
   const goalIds = new Set(state.goals.map((g) => g.id))
+  const rulesById = new Map(state.recurrences.map((r) => [r.id, r]))
 
   // Invariant 1 — every Month key used anywhere is well-formed.
   const checkMonthKey = (entity: string, id: string, key: string) => {
@@ -105,12 +112,40 @@ export function validate(state: DomainState): ValidationResult {
     }
   }
 
+  // Invariant 15 — a stored entry's recurrenceId resolves to an existing rule
+  // of the entry's own kind, in a month that rule does not already fill.
+  // Occurrences are derived and never stored (`docs/decisions.md`, "A rule's
+  // rows are derived, never stored"), so a month's read is its stored entries
+  // plus `expandMonth` — and that sum counts a row twice the moment a stored
+  // entry is also its rule's occurrence. A dangling id is the same defect as a
+  // dangling category: invisible until something follows it.
+  const checkRecurrenceLink = (
+    entity: string,
+    entry: { id: string; month: Month; recurrenceId?: Uuid },
+    kind: Recurrence['kind'],
+  ) => {
+    if (entry.recurrenceId === undefined) return
+    const rule = rulesById.get(entry.recurrenceId)
+    if (rule === undefined) {
+      report(entity, entry.id, `recurrenceId does not resolve to a rule: ${entry.recurrenceId}`)
+    } else if (rule.kind !== kind) {
+      report(entity, entry.id, `recurrenceId "${rule.id}" is a ${rule.kind} rule, not ${kind}`)
+    } else if (
+      isWellFormedRange(rule) &&
+      isMonth(entry.month) &&
+      producesRowIn(rule, entry.month)
+    ) {
+      report(entity, entry.id, `rule ${rule.id} already produces the row for ${entry.month}`)
+    }
+  }
+
   for (const [key, rows] of Object.entries(state.incomes)) {
     checkMonthKey('Income', key, key)
     for (const income of rows) {
       checkAmount('Income', income.id, income.amount)
       checkMonthKey('Income', income.id, income.month)
       checkCategory('Income', income.id, income.categoryId, 'income')
+      checkRecurrenceLink('Income', income, 'income')
     }
   }
 
@@ -121,6 +156,7 @@ export function validate(state: DomainState): ValidationResult {
       checkMonthKey('Expense', expense.id, expense.month)
       checkCategory('Expense', expense.id, expense.categoryId, 'expense')
       checkCard('Expense', expense.id, expense.cardId)
+      checkRecurrenceLink('Expense', expense, 'expense')
     }
   }
 
@@ -244,9 +280,7 @@ export function validate(state: DomainState): ValidationResult {
     // one fact gets two homes (`domain/recurrence.ts`, `covers`). Judged only
     // over well-formed months: `covers` throws on a malformed one, and
     // invariant 1 already reports it.
-    const rangeIsWellFormed =
-      isMonth(recurrence.startMonth) &&
-      (recurrence.endMonth === null || isMonth(recurrence.endMonth))
+    const rangeIsWellFormed = isWellFormedRange(recurrence)
     for (const key of Object.keys(recurrence.exceptions)) {
       checkMonthKey('Recurrence', recurrence.id, key)
       if (rangeIsWellFormed && isMonth(key) && !covers(recurrence, key)) {
