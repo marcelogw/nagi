@@ -103,9 +103,12 @@ export function useFormatters() {
     month: (month: Month) =>
       format.dateTime(monthToDate(month), { year: 'numeric', month: 'long' }),
 
-    /** A calendar day as a field shows it — `16 Jul 2026`, in the locale's own order. */
+    /**
+     * A calendar day as a field shows it — `05 Jul 2026`, in the locale's own
+     * order. Two-digit day, as the design's `formatDate` draws it.
+     */
     date: (date: IsoDate) =>
-      format.dateTime(isoDateToDate(date), { day: 'numeric', month: 'short', year: 'numeric' }),
+      format.dateTime(isoDateToDate(date), { day: '2-digit', month: 'short', year: 'numeric' }),
 
     /** A calendar day in full — weekday included — for a screen reader naming one day of many. */
     dateFull: (date: IsoDate) => format.dateTime(isoDateToDate(date), { dateStyle: 'full' }),
@@ -116,5 +119,8 @@ export function useFormatters() {
      */
     weekdayShort: (date: IsoDate) =>
       format.dateTime(isoDateToDate(date), { weekday: 'short' }).replace('.', ''),
+
+    /** A weekday's full name — the `abbr` a screen reader reads for a calendar column. */
+    weekdayLong: (date: IsoDate) => format.dateTime(isoDateToDate(date), { weekday: 'long' }),
   }
 }

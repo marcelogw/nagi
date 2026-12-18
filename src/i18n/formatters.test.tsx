@@ -31,7 +31,7 @@ function Day({ date }: { date: IsoDate }) {
   const format = useFormatters()
 
   return (
-    <output>{`${format.date(date)} | ${format.dateFull(date)} | ${format.weekdayShort(date)}`}</output>
+    <output>{`${format.date(date)} | ${format.dateFull(date)} | ${format.weekdayShort(date)} | ${format.weekdayLong(date)}`}</output>
   )
 }
 
@@ -124,19 +124,21 @@ describe('format.month', () => {
   })
 })
 
-describe('format.date / dateFull / weekdayShort', () => {
+describe('format.date / dateFull / weekdayShort / weekdayLong', () => {
   it('names the day the string actually denotes, in the reader locale', () => {
     // 1 July: a UTC parse would print 30 June in São Paulo.
     render(<Day date={'2026-07-01' as IsoDate} />)
 
-    expect(formatted()).toHaveTextContent('Jul 1, 2026 | Wednesday, July 1, 2026 | Wed')
+    expect(formatted()).toHaveTextContent(
+      'Jul 01, 2026 | Wednesday, July 1, 2026 | Wed | Wednesday',
+    )
   })
 
   it('translates, and drops the abbreviation dot from the weekday', () => {
     render(<Day date={'2026-07-01' as IsoDate} />, { locale: 'pt-BR' })
 
     expect(formatted()).toHaveTextContent(
-      '1 de jul. de 2026 | quarta-feira, 1 de julho de 2026 | qua',
+      '01 de jul. de 2026 | quarta-feira, 1 de julho de 2026 | qua | quarta-feira',
     )
   })
 })

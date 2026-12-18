@@ -144,7 +144,7 @@ export function DatePicker({ label, value, onChange, placeholder, id }: DatePick
             align="start"
             sideOffset={8}
             aria-label={label}
-            className="z-50 w-74.5 rounded-lg border border-border bg-surface p-4 shadow-lg outline-none state-open:animate-fade-in state-closed:animate-fade-out motion-reduce:state-open:animate-fade-in-fast motion-reduce:state-closed:animate-fade-out-fast"
+            className="z-50 w-(--calendar-width) rounded-lg border border-border bg-surface p-4 shadow-lg outline-none state-open:animate-fade-in state-closed:animate-fade-out motion-reduce:state-open:animate-fade-in-fast motion-reduce:state-closed:animate-fade-out-fast"
             onOpenAutoFocus={(event) => {
               // Land on the chosen day, not on "previous month".
               event.preventDefault()
@@ -159,11 +159,13 @@ export function DatePicker({ label, value, onChange, placeholder, id }: DatePick
               >
                 {format.month(month)}
               </span>
+              {/* 28px drawn, as entrada.card.html draws them; the `after:` box
+                  grows the tap area to the 44px touch floor without moving a pixel. */}
               <span className="flex gap-1">
                 <button
                   type="button"
                   aria-label={t('previousMonth')}
-                  className="flex size-7 items-center justify-center rounded-md text-foreground-muted transition-colors duration-fast ease-settle hover:bg-surface-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring motion-reduce:transition-none"
+                  className="relative flex size-7 items-center justify-center rounded-md text-foreground-muted after:absolute after:-inset-2 transition-colors duration-fast ease-settle hover:bg-surface-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring motion-reduce:transition-none"
                   onClick={() => setFocused(sameDayIn(offset(month, -1), focused))}
                 >
                   <ChevronLeft aria-hidden className="size-icon-sm" />
@@ -171,7 +173,7 @@ export function DatePicker({ label, value, onChange, placeholder, id }: DatePick
                 <button
                   type="button"
                   aria-label={t('nextMonth')}
-                  className="flex size-7 items-center justify-center rounded-md text-foreground-muted transition-colors duration-fast ease-settle hover:bg-surface-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring motion-reduce:transition-none"
+                  className="relative flex size-7 items-center justify-center rounded-md text-foreground-muted after:absolute after:-inset-2 transition-colors duration-fast ease-settle hover:bg-surface-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring motion-reduce:transition-none"
                   onClick={() => setFocused(sameDayIn(offset(month, 1), focused))}
                 >
                   <ChevronRight aria-hidden className="size-icon-sm" />
@@ -192,6 +194,7 @@ export function DatePicker({ label, value, onChange, placeholder, id }: DatePick
                     <th
                       key={date}
                       scope="col"
+                      abbr={format.weekdayLong(date)}
                       className="py-1 text-caption font-medium text-foreground-subtle uppercase"
                     >
                       {format.weekdayShort(date)}
@@ -206,13 +209,12 @@ export function DatePicker({ label, value, onChange, placeholder, id }: DatePick
                       const selected = date === value
                       const outside = monthOfDate(date) !== month
                       return (
-                        <td key={date} className="p-0">
+                        <td key={date} role="gridcell" aria-selected={selected} className="p-0">
                           <button
                             type="button"
                             data-date={date}
                             tabIndex={date === focused ? 0 : -1}
                             aria-label={format.dateFull(date)}
-                            aria-pressed={selected}
                             aria-current={date === now ? 'date' : undefined}
                             className={cn(
                               'numeric flex aspect-square w-full items-center justify-center rounded-full border text-body transition-colors duration-fast ease-settle focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring motion-reduce:transition-none',

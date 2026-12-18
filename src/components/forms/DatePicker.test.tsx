@@ -40,6 +40,12 @@ describe('DatePicker', () => {
     expect(screen.getByRole('button', { name: 'Date' })).toHaveTextContent('16 de jul. de 2026')
   })
 
+  it('draws a single-digit day with two digits, as the design does', () => {
+    render(<Harness initial={'2026-07-05' as IsoDate} />, { locale: 'pt-BR' })
+
+    expect(screen.getByRole('button', { name: 'Date' })).toHaveTextContent('05 de jul. de 2026')
+  })
+
   it('opens on the chosen month, with the month and weekdays from Intl', async () => {
     const { user } = render(<Harness initial={'2026-07-16' as IsoDate} />)
 
@@ -47,6 +53,7 @@ describe('DatePicker', () => {
 
     const grid = screen.getByRole('grid', { name: 'July 2026' })
     expect(grid).toBeInTheDocument()
+    expect(screen.getAllByRole('columnheader')[0]).toHaveAttribute('abbr', 'Sunday')
     expect(screen.getAllByRole('columnheader').map((th) => th.textContent)).toEqual([
       'Sun',
       'Mon',
@@ -58,13 +65,15 @@ describe('DatePicker', () => {
     ])
   })
 
-  it('marks the selected day as pressed and today as the current date', async () => {
+  it('marks the cell of the selected day as selected and today as the current date', async () => {
     const { user } = render(<Harness initial={'2026-07-16' as IsoDate} />)
     await user.click(screen.getByRole('button', { name: 'Date' }))
 
-    expect(day('Thursday, July 16, 2026')).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByRole('gridcell', { selected: true })).toContainElement(
+      day('Thursday, July 16, 2026'),
+    )
+    expect(screen.getAllByRole('gridcell', { selected: true })).toHaveLength(1)
     expect(day('Sunday, July 19, 2026')).toHaveAttribute('aria-current', 'date')
-    expect(day('Sunday, July 19, 2026')).toHaveAttribute('aria-pressed', 'false')
   })
 
   it('opens on today when there is no date yet, and focuses it', async () => {

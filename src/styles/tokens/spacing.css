@@ -39,4 +39,8 @@
      stops at 85% of the viewport so the page it rose from stays in sight. */
   --sheet-width: 26.25rem; /* 420 */
   --sheet-max-height: 85dvh;
+
+  /* DatePicker (components/forms/DatePicker). The design's `.cal` is 264px
+     of content plus 16px padding a side and a 1px border: 298px in all. */
+  --calendar-width: 18.625rem; /* 298 */
 }
