@@ -1032,6 +1032,31 @@ notes *feature* with its own place on the screen, not about this field: the
 word is shared, the concept is not, and the identifier stays `description`
 per the glossary.
 
+### The entry form's smaller rules
+
+_2026-12-18 · the #153 review; behaviour the artefact and the specs left unstated_
+
+- **Edit hides the type segment.** The edit canvas draws none, and changing
+  an entry's kind is a flow nobody designed.
+- **Zero is a valid amount.** Only a negative is refused — a waived bill is a
+  real value.
+- **A new entry is dated today when today is in the month on screen**, the
+  month's first day otherwise.
+- **A repeating month's date stays in its month.** Moving it out would turn
+  M's row into another month's.
+- **"Termina" lists from the rule's first month to the horizon**, plus a
+  stored end outside that run, so the field never shows an end the rule lacks.
+- **The scope question words itself to the state:** the amount line only when
+  the amount changed, "os meses antes" dropped at the first month, its own
+  sentence when the rule ends that month — never a sentence that is false.
+- **An undo toast stays 8 s** (`TOAST_DURATION_MS`), paused on hover and focus.
+- **"<mês> em diante" writes only what the user changed** over the rule's own
+  template: a one-month override is not copied forward, and a clamped day
+  (the 28th of a day-31 rule's February) is never read back as the rule's day.
+- **Below 960px Categoria and Data stack, and one full-width save closes the
+  sheet**, as the artefact's sheet draws it. One Radix Dialog switches between
+  modal and sheet in CSS, so crossing the breakpoint never loses what was typed.
+
 ---
 
 ## Open
