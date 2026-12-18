@@ -1017,6 +1017,21 @@ The utilities fall back to opaque for reduced transparency, forced colours and
 browsers without `backdrop-filter`, so the rule cannot be half-applied by a
 component writing its own.
 
+### An entry's description is the form's "Nota"
+
+_2026-12-18 · settles where "Every entry has a name and an optional description" lands in the entry form_
+
+The entry form's "Descrição" field writes the entry's required `name`. The
+optional `description` is the "nota" item inside "Adicionar detalhes · cartão,
+parcelas, nota", labelled "Nota" in pt-BR and "Note" in en.
+
+**Why:** the design draws one free-text field in the form's body and one
+behind the disclosure; the body's is the label every entry must have, so the
+disclosure's is the optional one. "Notes are out of 1.0" is about a separate
+notes *feature* with its own place on the screen, not about this field: the
+word is shared, the concept is not, and the identifier stays `description`
+per the glossary.
+
 ---
 
 ## Open
