@@ -36,7 +36,7 @@ type MoneyTextProps = {
  */
 export function MoneyText({ value, signed = false, tone }: MoneyTextProps) {
   const format = useFormatters()
-  const { main, fraction } = format.currencyParts(value, { signed })
+  const { main, fraction, trailing } = format.currencyParts(value, { signed })
 
   return (
     <span
@@ -48,6 +48,7 @@ export function MoneyText({ value, signed = false, tone }: MoneyTextProps) {
     >
       {main}
       {fraction ? <small className="opacity-55">{fraction}</small> : null}
+      {trailing}
     </span>
   )
 }

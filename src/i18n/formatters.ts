@@ -45,18 +45,18 @@ export function useFormatters() {
         signDisplay: signed ? 'always' : 'auto',
       }).formatToParts(cents / 100)
 
-      const isFraction = (part: Intl.NumberFormatPart) =>
-        part.type === 'decimal' || part.type === 'fraction'
+      // Split at the decimal separator, not by part type: a locale that puts
+      // the symbol after the number ("1.234,56 €") would otherwise move it
+      // in front of the cents.
+      const decimal = parts.findIndex((part) => part.type === 'decimal')
+      const lastFraction = parts.findLastIndex((part) => part.type === 'fraction')
+      const join = (slice: Intl.NumberFormatPart[]) => slice.map((part) => part.value).join('')
 
+      if (decimal === -1) return { main: join(parts), fraction: '', trailing: '' }
       return {
-        main: parts
-          .filter((part) => !isFraction(part))
-          .map((part) => part.value)
-          .join(''),
-        fraction: parts
-          .filter(isFraction)
-          .map((part) => part.value)
-          .join(''),
+        main: join(parts.slice(0, decimal)),
+        fraction: join(parts.slice(decimal, lastFraction + 1)),
+        trailing: join(parts.slice(lastFraction + 1)),
       }
     },
 

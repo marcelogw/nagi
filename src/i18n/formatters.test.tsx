@@ -15,9 +15,9 @@ function Currency({ cents }: { cents: number }) {
 
 function CurrencyParts({ cents, signed }: { cents: number; signed?: boolean }) {
   const format = useFormatters()
-  const { main, fraction } = format.currencyParts(cents, { signed })
+  const { main, fraction, trailing } = format.currencyParts(cents, { signed })
 
-  return <output>{`${main} | ${fraction}`}</output>
+  return <output>{`${main} | ${fraction} | ${trailing}`}</output>
 }
 
 function MonthName({ month }: { month: Month }) {
@@ -66,19 +66,34 @@ describe('format.currencyParts', () => {
 
     // The separator travels with the cents: `MoneyText` sets that half quieter,
     // and a `main` ending in a lone comma would read as a typo.
-    expect(formatted()).toHaveTextContent('R$ 1.234 | ,56')
+    expect(formatted()).toHaveTextContent('R$ 1.234 | ,56 |')
   })
 
   it('splits at the same place when the locale moves the separator', () => {
     render(<CurrencyParts cents={123_456} />)
 
-    expect(formatted()).toHaveTextContent('R$1,234 | .56')
+    expect(formatted()).toHaveTextContent('R$1,234 | .56 |')
   })
 
   it('shows the sign of a positive amount only when asked', () => {
     render(<CurrencyParts cents={123_456} signed />)
 
-    expect(formatted()).toHaveTextContent('+R$1,234 | .56')
+    expect(formatted()).toHaveTextContent('+R$1,234 | .56 |')
+  })
+
+  it('keeps a symbol the locale writes after the number out of the cents', () => {
+    useSettingsStore.setState({ currency: 'EUR' })
+    // No registered locale writes the symbol last yet; German does.
+    render(<CurrencyParts cents={123_456} />, { locale: 'de' as 'en' })
+
+    expect(formatted()).toHaveTextContent('1.234 | ,56 | €')
+  })
+
+  it('returns the whole amount as main for a currency with no cents', () => {
+    useSettingsStore.setState({ currency: 'JPY' })
+    render(<CurrencyParts cents={123_400} />)
+
+    expect(formatted()).toHaveTextContent('¥1,234 | |')
   })
 })
 
