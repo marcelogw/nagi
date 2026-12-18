@@ -93,6 +93,39 @@ describe('AmountField', () => {
     expect(input).toHaveValue('50.00')
   })
 
+  it('does not undo typing when the parent keeps its last valid amount', async () => {
+    function KeepsLastValid() {
+      const [value, setValue] = useState<Cents | null>(5000 as Cents)
+      return (
+        <AmountField
+          label="Amount"
+          value={value}
+          onChange={(parsed) => {
+            if (parsed.status === 'valid') setValue(parsed.cents)
+          }}
+        />
+      )
+    }
+    const { user } = render(<KeepsLastValid />)
+
+    const input = screen.getByLabelText('Amount')
+    await user.clear(input)
+    expect(input).toHaveValue('')
+    await user.type(input, '1,')
+    expect(input).toHaveValue('1,')
+  })
+
+  it('keeps invalid text on screen after leaving the field', async () => {
+    const { user } = render(<Harness />)
+
+    const input = screen.getByLabelText('Amount')
+    await user.clear(input)
+    await user.type(input, '12.345')
+    await user.tab()
+
+    expect(input).toHaveValue('12.345')
+  })
+
   it('offers no hundredths step and no autocomplete', () => {
     render(<Harness />)
 
