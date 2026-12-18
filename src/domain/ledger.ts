@@ -6,6 +6,7 @@ import {
   type Income,
   type Recurrence,
   type RecurrenceTemplate,
+  type SavingsEntry,
 } from './entities'
 import type { Uuid } from './ids'
 import { diffMonths, previousMonth, type Month } from './month'
@@ -34,7 +35,14 @@ import {
 /** The two entries the ledger stores per month and a rule can expand into. */
 export type LedgerEntry = Income | Expense
 
-export type EntriesByMonth<T extends LedgerEntry> = Record<Month, T[]>
+/**
+ * Every entry the ledger keeps in month buckets — the two a rule can expand
+ * into, and the savings entry, which no rule produces ("Recurring savings are
+ * out of v1") but which is bucketed, created and edited the same way.
+ */
+export type StoredEntry = LedgerEntry | SavingsEntry
+
+export type EntriesByMonth<T extends StoredEntry> = Record<Month, T[]>
 
 /** Thrown when an entry id is not in the month it was looked up in. */
 export class EntryNotFoundError extends Error {
@@ -76,7 +84,7 @@ export class InvalidDayError extends Error {
  * follows from the date, so the two cannot disagree — and neither is a
  * `recurrenceId`: a rule's rows are derived, never stored.
  */
-export type EntryDraft<T extends LedgerEntry> = Omit<
+export type EntryDraft<T extends StoredEntry> = Omit<
   T,
   'id' | 'month' | 'createdAt' | 'updatedAt' | 'recurrenceId'
 >
@@ -85,10 +93,10 @@ export type EntryDraft<T extends LedgerEntry> = Omit<
 const CLEARABLE_KEYS: ReadonlySet<string> = new Set(['description', 'cardId', 'tagIds'])
 
 /** What an edit may change: anything in the draft. */
-export type EntryChanges<T extends LedgerEntry> = Partial<EntryDraft<T>>
+export type EntryChanges<T extends StoredEntry> = Partial<EntryDraft<T>>
 
 /** A new entry from its draft, filed under the month of its date. */
-export function makeEntry<T extends LedgerEntry>(
+export function makeEntry<T extends StoredEntry>(
   draft: EntryDraft<T>,
   id: Uuid,
   now: Timestamp,
@@ -106,7 +114,7 @@ export function makeEntry<T extends LedgerEntry>(
 }
 
 /** The entry `id` in `month`, or `EntryNotFoundError`. */
-export function requireEntry<T extends LedgerEntry>(
+export function requireEntry<T extends StoredEntry>(
   byMonth: EntriesByMonth<T>,
   month: Month,
   id: Uuid,
@@ -117,7 +125,7 @@ export function requireEntry<T extends LedgerEntry>(
 }
 
 /** `entry` appended to its month's bucket. */
-export function addEntry<T extends LedgerEntry>(
+export function addEntry<T extends StoredEntry>(
   byMonth: EntriesByMonth<T>,
   entry: T,
 ): EntriesByMonth<T> {
@@ -128,7 +136,7 @@ export function addEntry<T extends LedgerEntry>(
  * The entry `id` taken out of `month`. A bucket left empty is dropped, so a
  * month nobody wrote in has no key — the same as one never touched.
  */
-export function removeEntry<T extends LedgerEntry>(
+export function removeEntry<T extends StoredEntry>(
   byMonth: EntriesByMonth<T>,
   month: Month,
   id: Uuid,
@@ -149,7 +157,7 @@ export function removeEntry<T extends LedgerEntry>(
  * its value: the type cannot tell the two apart, and an entry with no name or
  * date is not one the store may hold.
  */
-export function updateEntry<T extends LedgerEntry>(
+export function updateEntry<T extends StoredEntry>(
   byMonth: EntriesByMonth<T>,
   month: Month,
   id: Uuid,

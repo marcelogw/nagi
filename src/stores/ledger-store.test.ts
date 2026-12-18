@@ -6,6 +6,7 @@ import {
   type CategoryId,
   type Expense,
   type Income,
+  type SavingsEntry,
 } from '@/domain/entities'
 import type { Uuid } from '@/domain/ids'
 import type { IsoDate } from '@/domain/date'
@@ -360,11 +361,12 @@ describe('useLedgerStore', () => {
       const rule = store().createRule(ruleDraft())
       const template = { ...rule.template, amount: 7 as Cents }
 
-      store().editRuleFrom(rule.id, m('2026-01'), template)
+      expect(store().editRuleFrom(rule.id, m('2026-01'), template)).toEqual([{ ...rule, template }])
       expect(store().recurrences).toEqual([{ ...rule, template }])
 
       const later = { ...template, amount: 9 as Cents }
-      store().editRuleFrom(rule.id, m('2026-05'), later)
+      const replacement = store().editRuleFrom(rule.id, m('2026-05'), later)
+      expect(replacement).toEqual(store().recurrences)
       const [before, after] = store().recurrences
       expect(before).toMatchObject({ id: rule.id, endMonth: '2026-04', template })
       expect(after).toMatchObject({ startMonth: '2026-05', endMonth: null, template: later })
@@ -440,6 +442,44 @@ describe('useLedgerStore', () => {
         horizon,
       })
       expect(result).toEqual({ ok: true })
+    })
+    describe('savings entries', () => {
+      const savingsDraft = (): EntryDraft<SavingsEntry> => {
+        const { id: _id, month: _m, createdAt: _c, updatedAt: _u, ...rest } = makeSavingsEntry()
+        return rest
+      }
+
+      it('creates a savings entry in the month of its date, confirmed and with no goal', () => {
+        const entry = store().createSavingsEntry({ ...savingsDraft(), date: d('2026-10-03') })
+
+        expect(store().savingsEntries[m('2026-10')]).toEqual([entry])
+        expect(entry.confirmed).toBe(true)
+        expect(entry).not.toHaveProperty('goalId')
+        expect(entry.createdAt).toBe(entry.updatedAt)
+      })
+
+      it('updates a savings entry, moving it when its date leaves the month', () => {
+        const entry = store().createSavingsEntry(savingsDraft())
+        store().updateSavingsEntry(entry.month, entry.id, {
+          name: 'Emergency fund',
+          date: d('2026-11-20'),
+        })
+
+        expect(store().savingsEntries[entry.month]).toBeUndefined()
+        const [moved] = store().savingsEntries[m('2026-11')] ?? []
+        expect(moved).toMatchObject({ id: entry.id, name: 'Emergency fund', month: '2026-11' })
+      })
+
+      it('deletes a savings entry, and refuses an unknown one without touching state', () => {
+        const entry = store().createSavingsEntry(savingsDraft())
+        store().deleteSavingsEntry(entry.month, entry.id)
+        expect(store().savingsEntries).toEqual({})
+
+        expect(() => store().deleteSavingsEntry(entry.month, entry.id)).toThrow(EntryNotFoundError)
+        expect(() => store().updateSavingsEntry(entry.month, entry.id, { name: 'x' })).toThrow(
+          EntryNotFoundError,
+        )
+      })
     })
   })
 })

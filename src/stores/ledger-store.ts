@@ -106,6 +106,16 @@ export type LedgerState = LedgerData & {
   updateEntry: <K extends EntryKind>(kind: K, month: Month, id: Uuid, changes: ChangesOf<K>) => void
   deleteEntry: (kind: EntryKind, month: Month, id: Uuid) => void
 
+  /**
+   * "Guardou": a savings entry, filed under the month of its date. The entry
+   * form saves one `confirmed`, with no goal ("Phase 3 saves a confirmed
+   * savings entry from the third segment").
+   */
+  createSavingsEntry: (draft: EntryDraft<SavingsEntry>) => SavingsEntry
+  /** Changes a savings entry; a new date in another month moves it there. */
+  updateSavingsEntry: (month: Month, id: Uuid, changes: EntryChanges<SavingsEntry>) => void
+  deleteSavingsEntry: (month: Month, id: Uuid) => void
+
   /** "Todo mês" on a new entry: a rule from its start month, with no exceptions. */
   createRule: (draft: RuleDraft) => Recurrence
   /**
@@ -118,8 +128,12 @@ export type LedgerState = LedgerData & {
     month: Month,
     exception: RecurrenceException | null,
   ) => RecurrenceException | undefined
-  /** "<mês> em diante" on edit: the rule itself at its first month, a split after it. */
-  editRuleFrom: (id: Uuid, month: Month, template: RecurrenceTemplate) => void
+  /**
+   * "<mês> em diante" on edit: the rule itself at its first month, a split after
+   * it. Returns what replaced the rule — the rule covering `month` last — so a
+   * caller can move that rule's end in the same save.
+   */
+  editRuleFrom: (id: Uuid, month: Month, template: RecurrenceTemplate) => Recurrence[]
   /** "<mês> em diante" on delete: closes the rule at M−1, or deletes it at its first month. */
   deleteRuleFrom: (id: Uuid, month: Month) => void
   /** Moves the rule's end; asks no scope question. */
@@ -189,6 +203,22 @@ export const useLedgerStore = create<LedgerState>()(
           set({ [key]: removeEntry<Income | Expense>(get()[key], month, id) })
         },
 
+        createSavingsEntry: (draft) => {
+          const entry = makeEntry<SavingsEntry>(draft, newId(), now())
+          set({ savingsEntries: addEntry(get().savingsEntries, entry) })
+          return entry
+        },
+
+        updateSavingsEntry: (month, id, changes) => {
+          set({
+            savingsEntries: updateEntryDomain(get().savingsEntries, month, id, changes, now()),
+          })
+        },
+
+        deleteSavingsEntry: (month, id) => {
+          set({ savingsEntries: removeEntry(get().savingsEntries, month, id) })
+        },
+
         createRule: (draft) => {
           const rule = makeRule(draft, newId())
           set({ recurrences: [...get().recurrences, rule] })
@@ -209,6 +239,7 @@ export const useLedgerStore = create<LedgerState>()(
           const rules = get().recurrences
           const replacement = editRuleFromDomain(requireRule(rules, id), month, template, newId())
           set({ recurrences: replaceRule(rules, id, replacement) })
+          return replacement
         },
 
         deleteRuleFrom: (id, month) => {
