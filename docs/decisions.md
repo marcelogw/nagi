@@ -900,6 +900,29 @@ Schema: `Expense.kind` is removed from the entity, and a ledger-store migration
 drops it from stored expenses. Nothing that reads it is lost — the fixed share
 of the month is computed from `recurrenceId`.
 
+### A rule's rows are derived, never stored
+
+_2026-12-18 · #150, #160_
+
+A month's income or expense list is its stored entries plus the occurrences
+`expandMonth` derives from the rules of that kind (`monthRows` in
+`domain/ledger.ts`). No occurrence is ever written to the store: editing one
+month is an exception on the rule, and turning a month into a stored entry is
+the conversion to single, which closes the rule before it. So nothing the app
+writes carries a `recurrenceId`.
+
+What makes the sum count each row once is an invariant, not the read.
+Invariant 15: a stored entry's `recurrenceId`, when present, resolves to an
+existing rule of the entry's own kind, and that rule does not produce a row in
+the entry's month (outside its range, or skipped). The field can only arrive
+from an import; there it is checked like any other reference, and a payload
+that would show a month twice is refused rather than silently deduplicated.
+
+Rejected: storing occurrences ahead, which is N rows for one fact and the
+predecessor's drift between the rule and its copies; and deduplicating on read,
+which hides a stored row behind its rule and leaves two representations of the
+same month.
+
 ### An installment plan is edited as a whole
 
 _2026-12-16 · settles the open question raised 2026-07-30_
