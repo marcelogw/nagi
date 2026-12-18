@@ -29,6 +29,13 @@ describe('Input', () => {
     expect(screen.getByLabelText('Email')).toHaveAccessibleDescription('We never share it.')
   })
 
+  it('keeps a caller-supplied description alongside its own hint', () => {
+    render(<Input label="Amount" hint="Required" aria-describedby="help" />)
+
+    const describedBy = screen.getByLabelText('Amount').getAttribute('aria-describedby')
+    expect(describedBy?.split(' ')).toEqual(['help', expect.stringMatching(/-hint$/)])
+  })
+
   it('marks an invalid field and announces its error', () => {
     render(<Input label="Email" invalid hint="Invalid email" />)
 

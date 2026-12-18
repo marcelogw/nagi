@@ -36,6 +36,7 @@ export function Input({
   invalid = false,
   id,
   className,
+  'aria-describedby': describedBy,
   ...rest
 }: InputProps) {
   // `useId` so a caller that does not need to reference the field can omit
@@ -77,7 +78,11 @@ export function Input({
             className,
           )}
           aria-invalid={invalid || undefined}
-          aria-describedby={hint ? hintId : undefined}
+          // Merged, not overridden: a caller pointing at its own help text
+          // must not silently disconnect the error from the field.
+          aria-describedby={
+            [describedBy, hint ? hintId : undefined].filter(Boolean).join(' ') || undefined
+          }
           {...rest}
         />
       </span>
