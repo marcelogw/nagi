@@ -310,6 +310,43 @@ export function assertLinksHold(
   }
 }
 
+/**
+ * Thrown when an income, or an income rule's template or override, names a
+ * card (invariant 16). Income is not paid by card: a `cardId` on one would put
+ * money coming in on a card bill.
+ */
+export class IncomeCardError extends Error {
+  readonly id: Uuid
+
+  constructor(id: Uuid) {
+    super(`Income names a card: ${id}`)
+    this.name = 'IncomeCardError'
+    this.id = id
+  }
+}
+
+/** Whether a value typed as an income carries a `cardId` anyway — a cast or an import put it there. */
+function namesCard(value: object): boolean {
+  return (value as { cardId?: unknown }).cardId !== undefined
+}
+
+/** Throws `IncomeCardError` for the first income, income template or income override invariant 16 rejects. */
+export function assertIncomeHasNoCard(
+  incomes: EntriesByMonth<Income>,
+  rules: readonly Recurrence[],
+): void {
+  for (const income of Object.values(incomes).flat()) {
+    if (namesCard(income)) throw new IncomeCardError(income.id)
+  }
+  for (const rule of rules) {
+    if (rule.kind !== 'income') continue
+    const overrides = Object.values(rule.exceptions).flatMap((e) =>
+      'override' in e ? [e.override] : [],
+    )
+    if ([rule.template, ...overrides].some(namesCard)) throw new IncomeCardError(rule.id)
+  }
+}
+
 // --------------------------------------------------------------------- read
 
 /** One row of a month's income or expense list: a stored entry, or a rule's occurrence. */

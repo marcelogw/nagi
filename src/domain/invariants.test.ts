@@ -9,6 +9,7 @@ import type {
   Installment,
   Recurrence,
   RecurrenceException,
+  Income,
   SavingsEntry,
 } from './entities'
 import { SYSTEM_CATEGORY_IDS } from './entities'
@@ -687,5 +688,36 @@ describe('invariant 15 — a stored entry’s recurrenceId resolves to a rule th
       makeExpense({ month: month('2026-04'), recurrenceId: uuid('r1') }),
     )
     expect(result).toEqual({ ok: true })
+  })
+})
+
+describe('invariant 16 — income names no card', () => {
+  const cardId = (id: string) => id as CardId
+
+  it('rejects an income carrying a card', () => {
+    const state = emptyState()
+    const income = { ...makeIncome(), cardId: cardId('c1') } as Income
+    state.incomes = { [income.month]: [income] }
+    expect(validate(state).ok).toBe(false)
+  })
+
+  const template = { ...makeRecurrence().template, categoryId: SYSTEM_CATEGORY_IDS.income }
+
+  it.each([
+    ['template', { template: { ...template, cardId: cardId('c1') } }],
+    [
+      'override',
+      { template, exceptions: { [month('2026-03')]: { override: { cardId: cardId('c1') } } } },
+    ],
+  ])('rejects an income rule naming a card in its %s', (_label, overrides) => {
+    const state = emptyState()
+    state.creditCards = [{ ...card, id: cardId('c1') }]
+    state.recurrences = [
+      makeRecurrence({ kind: 'income', startMonth: month('2026-01'), ...overrides }),
+    ]
+    const result = validate(state)
+    expect(result.ok).toBe(false)
+    if (!result.ok)
+      expect(result.violations.map((v) => v.reason)).toEqual(['income rule names a card'])
   })
 })

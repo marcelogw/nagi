@@ -8,12 +8,14 @@ import {
   deleteRuleFrom,
   editRuleFrom,
   EntryNotFoundError,
+  IncomeCardError,
   InvalidDayError,
   makeEntry,
   makeRule,
   monthRows,
   RecurrenceLinkError,
   RecurrenceNotFoundError,
+  assertIncomeHasNoCard,
   assertLinksHold,
   removeEntry,
   replaceRule,
@@ -354,5 +356,34 @@ describe('review fixes', () => {
         RecurrenceLinkError,
       )
     })
+  })
+})
+
+describe('assertIncomeHasNoCard', () => {
+  const card = 'card-1' as CardId
+  const incomeRule = (overrides: Partial<Recurrence> = {}): Recurrence =>
+    makeRecurrence({ id: uuid('r1'), kind: 'income', ...overrides })
+
+  it('accepts income and income rules with no card, and an expense rule with one', () => {
+    const income = makeIncome()
+    const expenseRule = makeRecurrence({
+      kind: 'expense',
+      template: { ...makeRecurrence().template, cardId: card },
+    })
+    expect(() =>
+      assertIncomeHasNoCard({ [income.month]: [income] }, [incomeRule(), expenseRule]),
+    ).not.toThrow()
+  })
+
+  it('refuses an income carrying a card', () => {
+    const income = { ...makeIncome(), cardId: card } as Income
+    expect(() => assertIncomeHasNoCard({ [income.month]: [income] }, [])).toThrow(IncomeCardError)
+  })
+
+  it.each([
+    ['template', { template: { ...makeRecurrence().template, cardId: card } }],
+    ['override', { exceptions: { [month('2026-03')]: { override: { cardId: card } } } }],
+  ])('refuses an income rule naming a card in its %s', (_label, overrides) => {
+    expect(() => assertIncomeHasNoCard({}, [incomeRule(overrides)])).toThrow(IncomeCardError)
   })
 })

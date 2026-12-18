@@ -12,6 +12,7 @@ import type { IsoDate } from '@/domain/date'
 import { validate } from '@/domain/invariants'
 import {
   EntryNotFoundError,
+  IncomeCardError,
   RecurrenceLinkError,
   RecurrenceNotFoundError,
   type EntryDraft,
@@ -274,6 +275,39 @@ describe('useLedgerStore', () => {
         EntryNotFoundError,
       )
       expect(store().expenses).toBe(before)
+    })
+
+    it('refuses an income that names a card, in the type and at runtime (invariant 16)', () => {
+      const card = 'card-1' as CardId
+      // @ts-expect-error — an expense draft is not an income draft: it can name a card.
+      expect(() => store().createEntry('income', expenseDraft())).not.toThrow()
+      expect(() =>
+        // @ts-expect-error — income is not paid by card.
+        store().createEntry('income', { ...incomeDraft(), cardId: card }),
+      ).toThrow(IncomeCardError)
+
+      const income = store().createEntry('income', incomeDraft())
+      const before = store().incomes
+      expect(() =>
+        // @ts-expect-error — the same on edit.
+        store().updateEntry('income', income.month, income.id, { cardId: card }),
+      ).toThrow(IncomeCardError)
+      expect(store().incomes).toBe(before)
+    })
+
+    it('refuses an income rule that names a card, in its template or an override', () => {
+      const card = 'card-1' as CardId
+      const template = { ...makeRecurrence().template, cardId: card }
+      expect(() => store().createRule(ruleDraft({ kind: 'income', template }))).toThrow(
+        IncomeCardError,
+      )
+      const rule = store().createRule(
+        ruleDraft({ kind: 'income', template: { ...template, cardId: undefined } }),
+      )
+      expect(() =>
+        store().setRuleException(rule.id, m('2026-03'), { override: { cardId: card } }),
+      ).toThrow(IncomeCardError)
+      expect(store().recurrences).toEqual([rule])
     })
 
     it('creates a rule, and refuses one that ends before it starts', () => {

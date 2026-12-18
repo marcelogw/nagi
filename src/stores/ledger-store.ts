@@ -28,6 +28,7 @@ import {
   requireRule,
   setRuleEnd as setRuleEndDomain,
   updateEntry as updateEntryDomain,
+  assertIncomeHasNoCard,
   assertLinksHold,
   type EntryChanges,
   type EntryDraft,
@@ -75,6 +76,19 @@ export type EntryKind = Recurrence['kind']
 /** The stored entry of each kind. */
 export type EntryOf<K extends EntryKind> = K extends 'income' ? Income : Expense
 
+/** Income is not paid by card (invariant 16): its draft and its changes name none. */
+type NoCard = { cardId?: never }
+
+/** What creating an entry of `kind` takes. */
+export type DraftOf<K extends EntryKind> = K extends 'income'
+  ? EntryDraft<Income> & NoCard
+  : EntryDraft<Expense>
+
+/** What editing an entry of `kind` may change. */
+export type ChangesOf<K extends EntryKind> = K extends 'income'
+  ? EntryChanges<Income> & NoCard
+  : EntryChanges<Expense>
+
 /** The `LedgerData` collection holding each kind's entries. */
 export const ENTRY_COLLECTION = {
   income: 'incomes',
@@ -83,14 +97,9 @@ export const ENTRY_COLLECTION = {
 
 export type LedgerState = LedgerData & {
   /** A single entry, filed under the month of its date. */
-  createEntry: <K extends EntryKind>(kind: K, draft: EntryDraft<EntryOf<K>>) => EntryOf<K>
+  createEntry: <K extends EntryKind>(kind: K, draft: DraftOf<K>) => EntryOf<K>
   /** Changes a single entry; a new date in another month moves it there. `undefined` clears an optional field. */
-  updateEntry: <K extends EntryKind>(
-    kind: K,
-    month: Month,
-    id: Uuid,
-    changes: EntryChanges<EntryOf<K>>,
-  ) => void
+  updateEntry: <K extends EntryKind>(kind: K, month: Month, id: Uuid, changes: ChangesOf<K>) => void
   deleteEntry: (kind: EntryKind, month: Month, id: Uuid) => void
 
   /** "Todo mês" on a new entry: a rule from its start month, with no exceptions. */
@@ -141,6 +150,7 @@ export const useLedgerStore = create<LedgerState>()(
           ],
           next.recurrences,
         )
+        assertIncomeHasNoCard(next.incomes, next.recurrences)
         rawSet(partial)
       }
       return {
@@ -157,7 +167,7 @@ export const useLedgerStore = create<LedgerState>()(
         // leaves the state exactly as it was.
 
         createEntry: (kind, draft) => {
-          const entry = makeEntry(draft, newId(), now())
+          const entry = makeEntry<Income | Expense>(draft, newId(), now()) as EntryOf<typeof kind>
           const key = ENTRY_COLLECTION[kind]
           const next = addEntry<Income | Expense>(get()[key], entry)
           set({ [key]: next })

@@ -146,6 +146,10 @@ export function validate(state: DomainState): ValidationResult {
       checkMonthKey('Income', income.id, income.month)
       checkCategory('Income', income.id, income.categoryId, 'income')
       checkRecurrenceLink('Income', income, 'income')
+      // Invariant 16 — income is not paid by card.
+      if ((income as { cardId?: unknown }).cardId !== undefined) {
+        report('Income', income.id, 'income names a card')
+      }
     }
   }
 
@@ -252,6 +256,16 @@ export function validate(state: DomainState): ValidationResult {
     // template, with the rule's own kind as the expected type.
     checkCategory('Recurrence', recurrence.id, recurrence.template.categoryId, recurrence.kind)
     checkCard('Recurrence', recurrence.id, recurrence.template.cardId)
+    // Invariant 16 — an income rule names no card, in its template or in any
+    // override: either would expand into an income on a card bill.
+    if (recurrence.kind === 'income') {
+      const overrides = Object.values(recurrence.exceptions).flatMap((e) =>
+        'override' in e ? [e.override] : [],
+      )
+      if ([recurrence.template, ...overrides].some((t) => t.cardId !== undefined)) {
+        report('Recurrence', recurrence.id, 'income rule names a card')
+      }
+    }
     // An override is the template for its one month, so what it names holds to
     // the same rules — unchecked, a dangling id here survives every load and
     // surfaces only when that month expands.
