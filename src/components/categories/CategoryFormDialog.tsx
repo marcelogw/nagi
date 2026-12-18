@@ -14,6 +14,7 @@ import { IconPicker } from '@/components/pickers/IconPicker'
 import type { CategoryType, HexColor } from '@/domain/entities'
 import { resolveIcon } from '@/lib/resolve-icon'
 import { CATEGORY_COLOR_SWATCHES, CATEGORY_ICON_CHOICES } from './categoryLabels'
+import { categoryTileStyle } from './categoryTile'
 
 export type CategoryFormValues = {
   name: string
@@ -101,7 +102,7 @@ export function CategoryFormDialog({
           <span
             aria-hidden
             className="flex size-icon-tile shrink-0 items-center justify-center rounded-sm"
-            style={{ background: `color-mix(in oklab, ${color} 16%, var(--surface))` }}
+            style={categoryTileStyle(color)}
           >
             {Icon ? <Icon aria-hidden className="size-icon-lg" style={{ color }} /> : null}
           </span>

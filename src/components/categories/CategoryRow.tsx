@@ -4,6 +4,7 @@ import { useTranslations } from 'use-intl'
 import { Button } from '@/components/ui/button'
 import type { Category } from '@/domain/entities'
 import { resolveIcon } from '@/lib/resolve-icon'
+import { categoryTileStyle } from './categoryTile'
 
 type CategoryRowProps = {
   category: Category
@@ -68,7 +69,7 @@ export function CategoryRow({
       <span
         aria-hidden
         className="flex size-icon-tile shrink-0 items-center justify-center rounded-sm"
-        style={{ background: `color-mix(in oklab, ${category.color} 16%, var(--surface))` }}
+        style={categoryTileStyle(category.color)}
       >
         {Icon ? (
           <Icon aria-hidden className="size-icon-md" style={{ color: category.color }} />
