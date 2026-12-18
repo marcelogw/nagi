@@ -1,0 +1,120 @@
+import type { ComponentProps, ReactNode } from 'react'
+import { XIcon, type LucideIcon } from 'lucide-react'
+import { AlertDialog as AlertDialogPrimitive } from 'radix-ui'
+import { Button } from '@/components/ui/button'
+import { cn } from '@/lib/utils'
+import {
+  AlertDialog,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogTitle,
+} from './AlertDialog'
+
+/** The icon tile's colour: red for a deletion, the primary tint for a change. */
+export type ConfirmTone = 'danger' | 'primary'
+
+type ConfirmDialogProps = {
+  open: boolean
+  onOpenChange: (open: boolean) => void
+  icon: LucideIcon
+  tone: ConfirmTone
+  title: string
+  message: string
+  /**
+   * Where the way out sits. `footer` is a Cancelar button beside the answer —
+   * `overlays.card.html`'s "Excluir lançamento?". `corner` is the ✕ beside the
+   * title, which the scope question uses so both its answers fit as buttons
+   * (the card 147 canvas, "Escopo").
+   */
+  cancel: { placement: 'footer' | 'corner'; label: string }
+  /** The answers, as `AlertDialogAction`s. They close the dialog when clicked. */
+  children: ReactNode
+  'data-testid'?: string
+}
+
+const TILE: Record<ConfirmTone, string> = {
+  danger: 'bg-danger-tint text-danger-text',
+  primary: 'bg-primary-tint text-primary-text',
+}
+
+/**
+ * The design's `ConfirmDialog`: a tinted icon tile, a plain-language question,
+ * and its answers. Built on the glass `AlertDialogContent`, so it is answered
+ * rather than dismissed by a click outside, and Escape still closes it.
+ *
+ * Two widths, both drawn: 352px with a Cancelar button, 408px when the way out
+ * is the corner ✕ and the footer holds two answers. The title is `text-body`
+ * — a confirm dialog's title is the base size (design skill §7).
+ */
+export function ConfirmDialog({
+  open,
+  onOpenChange,
+  icon: Icon,
+  tone,
+  title,
+  message,
+  cancel,
+  children,
+  'data-testid': testId,
+}: ConfirmDialogProps) {
+  const corner = cancel.placement === 'corner'
+
+  return (
+    <AlertDialog open={open} onOpenChange={onOpenChange}>
+      <AlertDialogContent
+        data-testid={testId}
+        className={cn(
+          'flex flex-col gap-4 rounded-xl p-5',
+          corner ? 'max-w-(--confirm-width-wide)' : 'max-w-(--confirm-width)',
+        )}
+      >
+        <div className="flex gap-4">
+          <span
+            aria-hidden
+            className={cn(
+              'flex size-10 shrink-0 items-center justify-center rounded-md',
+              TILE[tone],
+            )}
+          >
+            <Icon className="size-icon-lg" />
+          </span>
+          <div className="flex min-w-0 flex-1 flex-col gap-1">
+            <AlertDialogTitle className="font-heading text-body font-bold text-foreground">
+              {title}
+            </AlertDialogTitle>
+            <AlertDialogDescription className="text-body text-pretty text-foreground-muted">
+              {message}
+            </AlertDialogDescription>
+          </div>
+          {corner ? (
+            // 44px below the breakpoint, 40px above: the touch-target floor.
+            <AlertDialogPrimitive.Cancel className="-mt-2 -mr-2 flex size-11 shrink-0 items-center justify-center rounded-md text-foreground-muted transition-colors duration-fast ease-settle hover:bg-surface-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring motion-reduce:transition-none wide:size-10">
+              <XIcon aria-hidden className="size-icon-sm" />
+              <span className="sr-only">{cancel.label}</span>
+            </AlertDialogPrimitive.Cancel>
+          ) : null}
+        </div>
+
+        <div className="flex flex-wrap justify-end gap-3">
+          {corner ? null : (
+            <AlertDialogPrimitive.Cancel asChild>
+              <Button variant="outline" size="lg">
+                {cancel.label}
+              </Button>
+            </AlertDialogPrimitive.Cancel>
+          )}
+          {children}
+        </div>
+      </AlertDialogContent>
+    </AlertDialog>
+  )
+}
+
+/** An answer that closes the dialog: the app's `Button`, as every shipped dialog uses it. */
+export function ConfirmAction({ size = 'lg', ...props }: ComponentProps<typeof Button>) {
+  return (
+    <AlertDialogPrimitive.Action asChild>
+      <Button size={size} {...props} />
+    </AlertDialogPrimitive.Action>
+  )
+}

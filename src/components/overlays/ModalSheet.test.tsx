@@ -1,0 +1,44 @@
+import { describe, expect, it, vi } from 'vitest'
+import { render, screen } from '@/test/render'
+import { ModalSheet } from './ModalSheet'
+
+describe('ModalSheet', () => {
+  function renderSheet(onOpenChange = vi.fn()) {
+    return {
+      onOpenChange,
+      ...render(
+        <ModalSheet
+          open
+          onOpenChange={onOpenChange}
+          title="New entry"
+          description="Record it."
+          footer={<button type="button">Save</button>}
+          compactFooter={<button type="button">Save entry</button>}
+        >
+          <input aria-label="Amount" />
+        </ModalSheet>,
+      ),
+    }
+  }
+
+  it('is a dialog named by its title, with both shapes’ footers in the markup', () => {
+    renderSheet()
+
+    const dialog = screen.getByRole('dialog', { name: 'New entry' })
+    expect(dialog).toHaveAccessibleDescription('Record it.')
+    // CSS shows one per breakpoint; both are rendered.
+    expect(screen.getByRole('button', { name: 'Save' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Save entry' })).toBeInTheDocument()
+  })
+
+  it('closes from its ✕ and from Escape', async () => {
+    const { user, onOpenChange } = renderSheet()
+
+    await user.click(screen.getByRole('button', { name: 'Close' }))
+    expect(onOpenChange).toHaveBeenCalledWith(false)
+
+    onOpenChange.mockClear()
+    await user.keyboard('{Escape}')
+    expect(onOpenChange).toHaveBeenCalledWith(false)
+  })
+})

@@ -8,6 +8,7 @@ import { NagiWordmark } from '@/components/shell/NagiMark'
 import { NavRail } from '@/components/shell/NavRail'
 import { TabBar } from '@/components/shell/TabBar'
 import { ThemeToggle } from '@/components/shell/ThemeToggle'
+import { Toaster } from '@/components/overlays/Toaster'
 import { useAppliedTheme } from '@/lib/use-theme'
 
 /**
@@ -80,6 +81,9 @@ export function ShellRoute() {
       </div>
 
       <TabBar activeId={activeId} />
+
+      {/* Once, here: every screen's toasts land in the same place. */}
+      <Toaster />
     </div>
   )
 }

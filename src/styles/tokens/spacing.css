@@ -43,4 +43,19 @@
   /* DatePicker (components/forms/DatePicker). The design's `.cal` is 264px
      of content plus 16px padding a side and a 1px border: 298px in all. */
   --calendar-width: 18.625rem; /* 298 */
+
+  /* Modal (components/overlays/Modal). The entry form's centred panel is
+     456px, as overlays.card.html draws "Novo lançamento", and stops at 88% of
+     the viewport with its body scrolling, per Modal.prompt.md. */
+  --modal-width: 28.5rem; /* 456 */
+  --modal-max-height: 88dvh;
+
+  /* ConfirmDialog. 352px with Cancelar and one answer (overlays.card.html);
+     408px for the scope question, whose two answers are both buttons and
+     whose cancel is the corner ✕ (the #147 review, "Escopo"). */
+  --confirm-width: 22rem; /* 352 */
+  --confirm-width-wide: 25.5rem; /* 408 */
+
+  /* Toast. Its widest is the artefact's 420px; narrower, it takes the row. */
+  --toast-max-width: 26.25rem; /* 420 */
 }

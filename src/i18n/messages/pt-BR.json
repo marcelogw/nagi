@@ -161,5 +161,10 @@
       "edit": "Editar",
       "delete": "Excluir"
     }
+  },
+  "toast": {
+    "label": "Notificação",
+    "region": "Notificações ({hotkey})",
+    "dismiss": "Dispensar"
   }
 }

@@ -383,6 +383,12 @@
   --animate-sheet-out-right: sheet-out-right var(--duration-base) var(--ease-settle) both;
   --animate-sheet-in-left: sheet-in-left var(--duration-slow) var(--ease-settle) both;
   --animate-sheet-out-left: sheet-out-left var(--duration-base) var(--ease-settle) both;
+
+  /* Toast motion, design skill §8: it rises ~10px and fades in at
+     --duration-base, and an auto-dismiss fades and shrinks slightly. Reduced
+     motion reuses the -fast fades. */
+  --animate-toast-in: toast-in var(--duration-base) var(--ease-settle) both;
+  --animate-toast-out: toast-out var(--duration-base) var(--ease-settle) both;
 }
 
 /* The one keyframe of the shell. `@keyframes` has no utility form — this is the
@@ -421,6 +427,21 @@
   to {
     opacity: 0;
     transform: translateY(var(--space-2)) scale(var(--scale-98));
+  }
+}
+
+/* The toast's keyframes: the artefact's rise of 10px, snapped to --space-2. */
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(var(--space-2));
+  }
+}
+
+@keyframes toast-out {
+  to {
+    opacity: 0;
+    transform: scale(var(--scale-98));
   }
 }
 
