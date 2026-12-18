@@ -12,6 +12,7 @@ import type { IsoDate } from '@/domain/date'
 import { validate } from '@/domain/invariants'
 import {
   EntryNotFoundError,
+  RecurrenceLinkError,
   RecurrenceNotFoundError,
   type EntryDraft,
   type RuleDraft,
@@ -361,6 +362,17 @@ describe('useLedgerStore', () => {
       store().convertToEntry(rule.id, m('2026-01'))
       expect(store().recurrences).toEqual([])
       expect(Object.keys(store().incomes).toSorted()).toEqual(['2026-01', '2026-05'])
+    })
+
+    it("refuses a rule change that would break an imported entry's link, writing nothing", () => {
+      const rule = store().createRule(ruleDraft({ endMonth: m('2026-03') }))
+      const linked = makeExpense({ month: m('2026-05'), recurrenceId: rule.id })
+      useLedgerStore.setState({ expenses: { [m('2026-05')]: [linked] } })
+      const before = store().recurrences
+
+      expect(() => store().setRuleEnd(rule.id, null)).toThrow(RecurrenceLinkError)
+      expect(() => store().deleteRuleFrom(rule.id, m('2026-01'))).toThrow(RecurrenceLinkError)
+      expect(store().recurrences).toBe(before)
     })
 
     it('leaves state valid under invariant 15 after every conversion', () => {

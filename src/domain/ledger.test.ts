@@ -12,7 +12,9 @@ import {
   makeEntry,
   makeRule,
   monthRows,
+  RecurrenceLinkError,
   RecurrenceNotFoundError,
+  assertLinksHold,
   removeEntry,
   replaceRule,
   requireEntry,
@@ -290,5 +292,67 @@ describe('monthRows', () => {
     expect(monthRows<Income>([income], [], 'income', m, horizon)).toEqual([
       { source: 'entry', date: income.date, entry: income },
     ])
+  })
+})
+
+describe('review fixes', () => {
+  it('makeEntry drops a recurrenceId smuggled in with a whole entry', () => {
+    const linked = { ...draft(), recurrenceId: uuid('r1') } as EntryDraft<Expense>
+    expect(makeEntry(linked, uuid('e1'), T0)).not.toHaveProperty('recurrenceId')
+  })
+
+  it('updateEntry keeps a required field set to undefined, and never writes a link', () => {
+    const a = makeExpense({ id: uuid('a') })
+    const byMonth = addEntry({}, a)
+    const changes = { name: undefined, date: undefined, recurrenceId: uuid('r1') } as never
+    const [next] = updateEntry(byMonth, a.month, a.id, changes, T1)[a.month] ?? []
+    expect(next).toMatchObject({ name: a.name, date: a.date })
+    expect(next).not.toHaveProperty('recurrenceId')
+  })
+
+  it('editRuleFrom drops the edited month’s own exception, so the edit shows there', () => {
+    const rule = makeRecurrence({
+      startMonth: month('2026-01'),
+      exceptions: {
+        [month('2026-01')]: { override: { amount: cents(1) } },
+        [month('2026-05')]: { override: { amount: cents(150) } },
+        [month('2026-06')]: { skip: true },
+      },
+    })
+    const template = { ...rule.template, amount: cents(100) }
+    expect(
+      editRuleFrom(rule, month('2026-01'), template, uuid('r2'))[0]?.exceptions,
+    ).not.toHaveProperty('2026-01')
+    const [, after] = editRuleFrom(rule, month('2026-05'), template, uuid('r2'))
+    expect(after?.exceptions).toEqual({ [month('2026-06')]: { skip: true } })
+  })
+
+  it('deleteRuleFrom rejects the month just past the end', () => {
+    const rule = makeRecurrence({ startMonth: month('2026-01'), endMonth: month('2026-03') })
+    expect(() => deleteRuleFrom(rule, month('2026-04'))).toThrow(MonthOutsideRecurrenceError)
+  })
+
+  describe('assertLinksHold', () => {
+    const rule = makeRecurrence({
+      id: uuid('r1'),
+      startMonth: month('2026-01'),
+      endMonth: month('2026-03'),
+    })
+    const linked = makeExpense({ id: uuid('x'), month: month('2026-05'), recurrenceId: uuid('r1') })
+    const groups = [{ kind: 'expense' as const, byMonth: addEntry({}, linked) }]
+
+    it('accepts a link to a rule that leaves the month free', () => {
+      expect(() => assertLinksHold(groups, [rule])).not.toThrow()
+    })
+
+    it('refuses a dangling link, a wrong kind, and a month the rule fills', () => {
+      expect(() => assertLinksHold(groups, [])).toThrow(RecurrenceLinkError)
+      expect(() => assertLinksHold(groups, [{ ...rule, kind: 'income' }])).toThrow(
+        RecurrenceLinkError,
+      )
+      expect(() => assertLinksHold(groups, [{ ...rule, endMonth: null }])).toThrow(
+        RecurrenceLinkError,
+      )
+    })
   })
 })

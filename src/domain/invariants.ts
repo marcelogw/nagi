@@ -48,6 +48,11 @@ export type Violation = {
 
 export type ValidationResult = { ok: true } | { ok: false; violations: Violation[] }
 
+/** Whether a rule's range can be judged at all — `covers` throws on a malformed month. */
+function isWellFormedRange(rule: Recurrence): boolean {
+  return isMonth(rule.startMonth) && (rule.endMonth === null || isMonth(rule.endMonth))
+}
+
 /**
  * Checks every invariant listed in `03-domain-model.md` against a full
  * Phase 1 state and returns *every* violation found, not just the first —
@@ -60,11 +65,6 @@ export type ValidationResult = { ok: true } | { ok: false; violations: Violation
  * built — nothing about this shape blocks that, and splitting it now would
  * be delegating to files that don't exist yet.
  */
-/** Whether a rule's range can be judged at all — `covers` throws on a malformed month. */
-function isWellFormedRange(rule: Recurrence): boolean {
-  return isMonth(rule.startMonth) && (rule.endMonth === null || isMonth(rule.endMonth))
-}
-
 export function validate(state: DomainState): ValidationResult {
   const violations: Violation[] = []
   const report = (entity: string, id: string, reason: string) =>

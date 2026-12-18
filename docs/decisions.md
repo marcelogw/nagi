@@ -891,14 +891,16 @@ designed; it is not added under a control drawn for income and expenses.
 _2026-12-16 · supersedes the stored `Expense.kind`_
 
 Whether an expense is fixed or variable is derived: it is fixed when it is an
-occurrence of a rule — it carries a `recurrenceId` — and variable otherwise.
+occurrence of a rule — a month row whose source is the rule (`MonthRow`,
+amended by "A rule's rows are derived, never stored") — and variable
+otherwise.
 The form never asks. A stored field the user sets separately from the repeat
 control can disagree with it, and an expense that repeats every month while
 marked variable is a contradiction the screen would have to choose between.
 
 Schema: `Expense.kind` is removed from the entity, and a ledger-store migration
 drops it from stored expenses. Nothing that reads it is lost — the fixed share
-of the month is computed from `recurrenceId`.
+of the month is computed from the rows a rule produced.
 
 ### A rule's rows are derived, never stored
 
@@ -917,6 +919,12 @@ existing rule of the entry's own kind, and that rule does not produce a row in
 the entry's month (outside its range, or skipped). The field can only arrive
 from an import; there it is checked like any other reference, and a payload
 that would show a month twice is refused rather than silently deduplicated.
+
+The store checks it on every write it makes, so no action — deleting a rule,
+moving its end, restoring a skipped month — can leave an imported link
+dangling or doubled: the change is refused with `RecurrenceLinkError` and
+nothing is written. Editing a rule "from M on" also drops M's own exception,
+so the month the user edited shows the edit.
 
 Rejected: storing occurrences ahead, which is N rows for one fact and the
 predecessor's drift between the rule and its copies; and deduplicating on read,

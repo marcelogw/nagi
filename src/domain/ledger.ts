@@ -11,8 +11,10 @@ import type { Uuid } from './ids'
 import { diffMonths, previousMonth, type Month } from './month'
 import {
   closeAt,
+  covers,
   expandMonth,
   MonthOutsideRecurrenceError,
+  producesRowIn,
   splitAt,
   type RecurrenceOccurrence,
 } from './recurrence'
@@ -79,6 +81,9 @@ export type EntryDraft<T extends LedgerEntry> = Omit<
   'id' | 'month' | 'createdAt' | 'updatedAt' | 'recurrenceId'
 >
 
+/** The optional fields an edit may clear by setting them to `undefined`. */
+const CLEARABLE_KEYS: ReadonlySet<string> = new Set(['description', 'cardId', 'tagIds'])
+
 /** What an edit may change: anything in the draft. */
 export type EntryChanges<T extends LedgerEntry> = Partial<EntryDraft<T>>
 
@@ -88,8 +93,11 @@ export function makeEntry<T extends LedgerEntry>(
   id: Uuid,
   now: Timestamp,
 ): T {
+  // Dropped at runtime too: a whole entry passed as a draft type-checks, and
+  // its link would land in storage.
+  const { recurrenceId: _link, ...fields } = draft as EntryDraft<T> & { recurrenceId?: Uuid }
   return {
-    ...draft,
+    ...fields,
     id,
     month: monthOfDate(draft.date),
     createdAt: now,
@@ -137,7 +145,9 @@ export function removeEntry<T extends LedgerEntry>(
  * where it goes last; in the same month it keeps its place.
  *
  * A key set to `undefined` clears that optional field — the way a form says
- * "no description" or "no card".
+ * "no description" or "no card". A required field set to `undefined` keeps
+ * its value: the type cannot tell the two apart, and an entry with no name or
+ * date is not one the store may hold.
  */
 export function updateEntry<T extends LedgerEntry>(
   byMonth: EntriesByMonth<T>,
@@ -147,9 +157,11 @@ export function updateEntry<T extends LedgerEntry>(
   now: Timestamp,
 ): EntriesByMonth<T> {
   const current = requireEntry(byMonth, month, id)
-  const merged: Record<string, unknown> = { ...current, ...changes, updatedAt: now }
+  const merged: Record<string, unknown> = { ...current, updatedAt: now }
   for (const [key, value] of Object.entries(changes)) {
-    if (value === undefined) delete merged[key]
+    if (key === 'recurrenceId') continue
+    if (value !== undefined) merged[key] = value
+    else if (CLEARABLE_KEYS.has(key)) delete merged[key]
   }
   const next = { ...merged, month: monthOfDate(merged.date as IsoDate) } as T
   if (next.month === month) {
@@ -239,9 +251,11 @@ export function editRuleFrom(
   nextId: Uuid,
 ): Recurrence[] {
   assertDay(template)
-  if (month === rule.startMonth) return [{ ...rule, template }]
+  // M's own exception goes: the user edited M's row, so M shows the edit. Kept,
+  // an override there would sit on top of the new template and hide it.
+  if (month === rule.startMonth) return [clearException({ ...rule, template }, month)]
   const [before, after] = splitAt(rule, month, nextId)
-  return [before, { ...after, template }]
+  return [before, clearException({ ...after, template }, month)]
 }
 
 /**
@@ -249,6 +263,7 @@ export function editRuleFrom(
  * the rule's first month nothing is left, and the rule is deleted (`[]`).
  */
 export function deleteRuleFrom(rule: Recurrence, month: Month): Recurrence[] {
+  if (!covers(rule, month)) throw new MonthOutsideRecurrenceError(month)
   if (month === rule.startMonth) return []
   return [closeAt(rule, previousMonth(month))]
 }
@@ -261,6 +276,38 @@ export function clearException(rule: Recurrence, month: Month): Recurrence {
   if (rule.exceptions[month] === undefined) return rule
   const { [month]: _cleared, ...exceptions } = rule.exceptions
   return { ...rule, exceptions: exceptions as Recurrence['exceptions'] }
+}
+
+/**
+ * Thrown when a change would break invariant 15 for a stored entry linked to a
+ * rule: its rule gone, or now producing the row for the entry's month too.
+ * Only an imported entry carries a link, so this guards imported data from the
+ * actions, instead of letting an action leave state an import would refuse.
+ */
+export class RecurrenceLinkError extends Error {
+  readonly entryId: Uuid
+
+  constructor(entryId: Uuid) {
+    super(`Change breaks the link of entry ${entryId} to its rule`)
+    this.name = 'RecurrenceLinkError'
+    this.entryId = entryId
+  }
+}
+
+/** Throws `RecurrenceLinkError` for the first linked entry invariant 15 rejects. */
+export function assertLinksHold(
+  groups: readonly { kind: Recurrence['kind']; byMonth: EntriesByMonth<LedgerEntry> }[],
+  rules: readonly Recurrence[],
+): void {
+  for (const { kind, byMonth } of groups) {
+    for (const entry of Object.values(byMonth).flat()) {
+      if (entry.recurrenceId === undefined) continue
+      const rule = rules.find((r) => r.id === entry.recurrenceId)
+      if (rule === undefined || rule.kind !== kind || producesRowIn(rule, entry.month)) {
+        throw new RecurrenceLinkError(entry.id)
+      }
+    }
+  }
 }
 
 // --------------------------------------------------------------------- read

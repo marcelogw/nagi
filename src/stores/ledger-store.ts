@@ -28,6 +28,7 @@ import {
   requireRule,
   setRuleEnd as setRuleEndDomain,
   updateEntry as updateEntryDomain,
+  assertLinksHold,
   type EntryChanges,
   type EntryDraft,
   type RuleDraft,
@@ -128,122 +129,143 @@ export type LedgerState = LedgerData & {
 
 export const useLedgerStore = create<LedgerState>()(
   persist(
-    immer<LedgerState>((set, get) => ({
-      incomes: {},
-      expenses: {},
-      savingsEntries: {},
-      recurrences: [],
-      // A fresh install looks to the end of the current year; the user moves it
-      // forward deliberately from there.
-      horizon: lastMonthOfYear(),
+    immer<LedgerState>((rawSet, get) => {
+      // Every write goes through here: invariant 15 is checked on the state it
+      // would leave, and a refused change throws before anything is written.
+      const set = (partial: Partial<LedgerData>) => {
+        const next = { ...get(), ...partial }
+        assertLinksHold(
+          [
+            { kind: 'income', byMonth: next.incomes },
+            { kind: 'expense', byMonth: next.expenses },
+          ],
+          next.recurrences,
+        )
+        rawSet(partial)
+      }
+      return {
+        incomes: {},
+        expenses: {},
+        savingsEntries: {},
+        recurrences: [],
+        // A fresh install looks to the end of the current year; the user moves it
+        // forward deliberately from there.
+        horizon: lastMonthOfYear(),
 
-      // Every action computes from `get()` through `domain/ledger.ts` and only
-      // then writes: a domain error throws before `set`, so a refused change
-      // leaves the state exactly as it was.
+        // Every action computes from `get()` through `domain/ledger.ts` and only
+        // then writes: a domain error throws before `set`, so a refused change
+        // leaves the state exactly as it was.
 
-      createEntry: (kind, draft) => {
-        const entry = makeEntry(draft, newId(), now())
-        const key = ENTRY_COLLECTION[kind]
-        const next = addEntry<Income | Expense>(get()[key], entry)
-        set({ [key]: next })
-        return entry
-      },
+        createEntry: (kind, draft) => {
+          const entry = makeEntry(draft, newId(), now())
+          const key = ENTRY_COLLECTION[kind]
+          const next = addEntry<Income | Expense>(get()[key], entry)
+          set({ [key]: next })
+          return entry
+        },
 
-      updateEntry: (kind, month, id, changes) => {
-        const key = ENTRY_COLLECTION[kind]
-        const next = updateEntryDomain<Income | Expense>(get()[key], month, id, changes, now())
-        set({ [key]: next })
-      },
+        updateEntry: (kind, month, id, changes) => {
+          const key = ENTRY_COLLECTION[kind]
+          const next = updateEntryDomain<Income | Expense>(get()[key], month, id, changes, now())
+          set({ [key]: next })
+        },
 
-      deleteEntry: (kind, month, id) => {
-        const key = ENTRY_COLLECTION[kind]
-        set({ [key]: removeEntry<Income | Expense>(get()[key], month, id) })
-      },
+        deleteEntry: (kind, month, id) => {
+          const key = ENTRY_COLLECTION[kind]
+          set({ [key]: removeEntry<Income | Expense>(get()[key], month, id) })
+        },
 
-      createRule: (draft) => {
-        const rule = makeRule(draft, newId())
-        set({ recurrences: [...get().recurrences, rule] })
-        return rule
-      },
+        createRule: (draft) => {
+          const rule = makeRule(draft, newId())
+          set({ recurrences: [...get().recurrences, rule] })
+          return rule
+        },
 
-      setRuleException: (id, month, exception) => {
-        const rules = get().recurrences
-        const rule = requireRule(rules, id)
-        const previous = rule.exceptions[month]
-        const next =
-          exception === null ? clearException(rule, month) : setException(rule, month, exception)
-        set({ recurrences: replaceRule(rules, id, [next]) })
-        return previous
-      },
+        setRuleException: (id, month, exception) => {
+          const rules = get().recurrences
+          const rule = requireRule(rules, id)
+          const previous = rule.exceptions[month]
+          const next =
+            exception === null ? clearException(rule, month) : setException(rule, month, exception)
+          set({ recurrences: replaceRule(rules, id, [next]) })
+          return previous
+        },
 
-      editRuleFrom: (id, month, template) => {
-        const rules = get().recurrences
-        const replacement = editRuleFromDomain(requireRule(rules, id), month, template, newId())
-        set({ recurrences: replaceRule(rules, id, replacement) })
-      },
+        editRuleFrom: (id, month, template) => {
+          const rules = get().recurrences
+          const replacement = editRuleFromDomain(requireRule(rules, id), month, template, newId())
+          set({ recurrences: replaceRule(rules, id, replacement) })
+        },
 
-      deleteRuleFrom: (id, month) => {
-        const rules = get().recurrences
-        const replacement = deleteRuleFromDomain(requireRule(rules, id), month)
-        set({ recurrences: replaceRule(rules, id, replacement) })
-      },
+        deleteRuleFrom: (id, month) => {
+          const rules = get().recurrences
+          const replacement = deleteRuleFromDomain(requireRule(rules, id), month)
+          set({ recurrences: replaceRule(rules, id, replacement) })
+        },
 
-      setRuleEnd: (id, endMonth) => {
-        const rules = get().recurrences
-        set({
-          recurrences: replaceRule(rules, id, [setRuleEndDomain(requireRule(rules, id), endMonth)]),
-        })
-      },
+        setRuleEnd: (id, endMonth) => {
+          const rules = get().recurrences
+          set({
+            recurrences: replaceRule(rules, id, [
+              setRuleEndDomain(requireRule(rules, id), endMonth),
+            ]),
+          })
+        },
 
-      convertToRule: (kind, month, entryId, endMonth) => {
-        const key = ENTRY_COLLECTION[kind]
-        const state = get()
-        const entry = requireEntry<Income | Expense>(state[key], month, entryId)
-        const source =
-          kind === 'income'
-            ? { kind: 'income' as const, entry: entry as Income }
-            : { kind: 'expense' as const, entry: entry as Expense }
-        const rule = toRecurring(source, endMonth, newId())
-        set({
-          [key]: removeEntry<Income | Expense>(state[key], month, entryId),
-          recurrences: [...state.recurrences, rule],
-        })
-        return rule
-      },
+        convertToRule: (kind, month, entryId, endMonth) => {
+          const key = ENTRY_COLLECTION[kind]
+          const state = get()
+          const entry = requireEntry<Income | Expense>(state[key], month, entryId)
+          const source =
+            kind === 'income'
+              ? { kind: 'income' as const, entry: entry as Income }
+              : { kind: 'expense' as const, entry: entry as Expense }
+          const rule = toRecurring(source, endMonth, newId())
+          set({
+            [key]: removeEntry<Income | Expense>(state[key], month, entryId),
+            recurrences: [...state.recurrences, rule],
+          })
+          return rule
+        },
 
-      convertToEntry: (id, month) => {
-        const state = get()
-        const rule = requireRule(state.recurrences, id)
-        const { recurrence, entry } = toSingle(rule, month, newId(), now())
-        const key = ENTRY_COLLECTION[entry.kind]
-        set({
-          recurrences: replaceRule(state.recurrences, id, recurrence === null ? [] : [recurrence]),
-          [key]: addEntry<Income | Expense>(state[key], entry.entry),
-        })
-        return entry.entry
-      },
+        convertToEntry: (id, month) => {
+          const state = get()
+          const rule = requireRule(state.recurrences, id)
+          const { recurrence, entry } = toSingle(rule, month, newId(), now())
+          const key = ENTRY_COLLECTION[entry.kind]
+          set({
+            recurrences: replaceRule(
+              state.recurrences,
+              id,
+              recurrence === null ? [] : [recurrence],
+            ),
+            [key]: addEntry<Income | Expense>(state[key], entry.entry),
+          })
+          return entry.entry
+        },
 
-      reassignCategory: (fromId, toId) => {
-        set((state) => {
-          // All four collections, not just expenses: income and savings
-          // entries each carry a required category, so skipping either leaves
-          // it on an id the deletion just removed (invariant 3).
-          state.incomes = reassignEntriesCategory(state.incomes, fromId, toId)
-          state.expenses = reassignEntriesCategory(state.expenses, fromId, toId)
-          state.savingsEntries = reassignEntriesCategory(state.savingsEntries, fromId, toId)
-          state.recurrences = reassignRecurrencesCategory(state.recurrences, fromId, toId)
-        })
-      },
+        reassignCategory: (fromId, toId) => {
+          rawSet((state) => {
+            // All four collections, not just expenses: income and savings
+            // entries each carry a required category, so skipping either leaves
+            // it on an id the deletion just removed (invariant 3).
+            state.incomes = reassignEntriesCategory(state.incomes, fromId, toId)
+            state.expenses = reassignEntriesCategory(state.expenses, fromId, toId)
+            state.savingsEntries = reassignEntriesCategory(state.savingsEntries, fromId, toId)
+            state.recurrences = reassignRecurrencesCategory(state.recurrences, fromId, toId)
+          })
+        },
 
-      reassignCard: (fromId, toId) => {
-        set((state) => {
-          // Only expenses and recurrence templates hold a card id on this side
-          // — income and savings are not paid by card.
-          state.expenses = reassignEntriesCard(state.expenses, fromId, toId)
-          state.recurrences = reassignRecurrencesCard(state.recurrences, fromId, toId)
-        })
-      },
-    })),
+        reassignCard: (fromId, toId) => {
+          rawSet((state) => {
+            // Only expenses and recurrence templates hold a card id on this side
+            // — income and savings are not paid by card.
+            state.expenses = reassignEntriesCard(state.expenses, fromId, toId)
+            state.recurrences = reassignRecurrencesCard(state.recurrences, fromId, toId)
+          })
+        },
+      }
+    }),
     {
       name: LEDGER_STORAGE_KEY,
       storage: createAdapterStorage(indexedDbAdapter),
