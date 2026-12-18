@@ -1,4 +1,6 @@
+import { useMemo } from 'react'
 import { useFormatter, useLocale } from 'use-intl'
+import type { DecimalSeparator } from '@/domain/money'
 import { monthToDate, type Month } from '@/domain/month'
 import { useSettingsStore } from '@/stores/settings-store'
 
@@ -15,6 +17,35 @@ export function useFormatters() {
   const format = useFormatter()
   const locale = useLocale()
   const currency = useSettingsStore((state) => state.currency)
+
+  // Built once per locale and currency rather than per call: a list of fifty
+  // amounts would otherwise construct a hundred formatters on every render.
+  // `Intl.NumberFormat` is reached for directly because `use-intl` returns a
+  // finished string and offers no `formatToParts`. The locale is the app's
+  // own (`useLocale`), never the browser's — that distinction is the whole
+  // reason this module exists.
+  const intl = useMemo(() => {
+    const unsigned = new Intl.NumberFormat(locale, { style: 'currency', currency })
+    const parts = unsigned.formatToParts(1000.5)
+    return {
+      unsigned,
+      signed: new Intl.NumberFormat(locale, {
+        style: 'currency',
+        currency,
+        signDisplay: 'always',
+      }),
+      // The bare number an amount field edits: the currency's own fraction
+      // digits and the locale's grouping, no symbol — the symbol is the
+      // field's prefix, outside the editable text.
+      plain: new Intl.NumberFormat(locale, {
+        minimumFractionDigits: unsigned.resolvedOptions().minimumFractionDigits,
+        maximumFractionDigits: unsigned.resolvedOptions().maximumFractionDigits,
+      }),
+      decimalSeparator: (parts.find((part) => part.type === 'decimal')?.value ??
+        '.') as DecimalSeparator,
+      currencySymbol: parts.find((part) => part.type === 'currency')?.value ?? currency,
+    }
+  }, [locale, currency])
 
   return {
     /**
@@ -33,17 +64,9 @@ export function useFormatters() {
      * property of the locale, not of the markup — and the design system's rule
      * is that money becomes text exactly once, at this boundary.
      *
-     * `Intl.NumberFormat` is reached for directly because `use-intl` returns a
-     * finished string and offers no `formatToParts`. The locale is the app's
-     * own (`useLocale`), never the browser's — that distinction is the whole
-     * reason this module exists.
      */
     currencyParts: (cents: number, { signed = false }: { signed?: boolean } = {}) => {
-      const parts = new Intl.NumberFormat(locale, {
-        style: 'currency',
-        currency,
-        signDisplay: signed ? 'always' : 'auto',
-      }).formatToParts(cents / 100)
+      const parts = (signed ? intl.signed : intl.unsigned).formatToParts(cents / 100)
 
       // Split at the decimal separator, not by part type: a locale that puts
       // the symbol after the number ("1.234,56 €") would otherwise move it
@@ -59,6 +82,15 @@ export function useFormatters() {
         trailing: join(parts.slice(lastFraction + 1)),
       }
     },
+
+    /** An amount as an amount field edits it — `1.234,50`, no symbol. */
+    amountInput: (cents: number) => intl.plain.format(cents / 100),
+
+    /** The glyph this locale puts between whole units and cents — what `parseAmount` reads. */
+    decimalSeparator: intl.decimalSeparator,
+
+    /** The configured currency's symbol in this locale (`R$`, `$`, `€`), for a field prefix. */
+    currencySymbol: intl.currencySymbol,
 
     /** The localised month name, via `monthToDate` — never `new Date(month)`. */
     month: (month: Month) =>

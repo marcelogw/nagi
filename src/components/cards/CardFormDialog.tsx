@@ -12,6 +12,7 @@ import { ColorPicker } from '@/components/pickers/ColorPicker'
 import type { HexColor } from '@/domain/entities'
 import { parseAmount, type Cents } from '@/domain/money'
 import { useFormatters } from '@/i18n/formatters'
+import { cn } from '@/lib/utils'
 import { CARD_COLOR_SWATCHES } from './cardColors'
 
 export type CardFormValues = { name: string; color: HexColor; limit: Cents | null }
@@ -47,6 +48,9 @@ export function CardFormDialog({
   // While it holds a string, that string is exactly what was typed, same
   // rule as the canonical AmountField (nagi-design/reference).
   const [typedLimit, setTypedLimit] = useState<string | null>(null)
+  // Typed text that is not an amount. It blocks saving rather than becoming
+  // "no limit": dropping what somebody typed without a word is a silent edit.
+  const [limitInvalid, setLimitInvalid] = useState(false)
 
   useEffect(() => {
     if (!open) return
@@ -54,6 +58,7 @@ export function CardFormDialog({
     setColor(initialValues.color)
     setLimit(initialValues.limit)
     setTypedLimit(null)
+    setLimitInvalid(false)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open])
 
@@ -62,7 +67,7 @@ export function CardFormDialog({
 
   function handleSubmit(event: FormEvent) {
     event.preventDefault()
-    if (trimmedName === '') return
+    if (trimmedName === '' || limitInvalid) return
     onSubmit({ name: trimmedName, color, limit })
   }
 
@@ -126,16 +131,31 @@ export function CardFormDialog({
               id="card-limit"
               data-testid="card-limit"
               inputMode="decimal"
-              className="rounded-md border border-border-strong bg-surface px-3 py-2 text-right text-body numeric text-foreground transition-colors duration-fast ease-settle focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring motion-reduce:transition-none"
+              className={cn(
+                'rounded-md border bg-surface px-3 py-2 text-right text-body numeric text-foreground transition-colors duration-fast ease-settle focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring motion-reduce:transition-none',
+                limitInvalid ? 'border-danger' : 'border-border-strong',
+              )}
               value={limitDisplay}
               placeholder={t('limitPlaceholder')}
               onChange={(event) => {
                 const raw = event.target.value
                 setTypedLimit(raw)
-                setLimit(raw.trim() === '' ? null : parseAmount(raw))
+                const parsed = parseAmount(raw, format.decimalSeparator)
+                setLimitInvalid(parsed.status === 'invalid')
+                setLimit(parsed.status === 'valid' ? parsed.cents : null)
               }}
-              onBlur={() => setTypedLimit(null)}
+              onBlur={() => {
+                // An invalid limit stays on screen as typed, so it can be fixed.
+                if (!limitInvalid) setTypedLimit(null)
+              }}
+              aria-invalid={limitInvalid || undefined}
+              aria-describedby={limitInvalid ? 'card-limit-error' : undefined}
             />
+            {limitInvalid ? (
+              <span id="card-limit-error" role="alert" className="text-body text-danger">
+                {t('limitInvalid')}
+              </span>
+            ) : null}
           </div>
         </form>
 
@@ -153,7 +173,7 @@ export function CardFormDialog({
             type="submit"
             form={FORM_ID}
             size="lg"
-            disabled={trimmedName === ''}
+            disabled={trimmedName === '' || limitInvalid}
             data-testid="card-form-submit"
           >
             {mode === 'create' ? t('create') : t('save')}

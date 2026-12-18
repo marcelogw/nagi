@@ -69,46 +69,62 @@ export function parseCents(input: string): Cents {
   return Math.round(Number.parseFloat(input) * 100) as Cents
 }
 
+/** The separator a locale writes between whole units and cents. */
+export type DecimalSeparator = ',' | '.'
+
 /**
- * Parses free-typed input into Cents, tolerant of either decimal convention
- * (`1234.56` or `1234,56`) — unlike `parseCents`, which exists for a
- * machine round-trip and rejects anything that isn't its own canonical
- * shape. The *last* comma or dot found is treated as the decimal separator
- * and everything after it kept to two digits; every other one is dropped as
- * a thousands grouping. Empty or unparseable input is ZERO_CENTS rather
- * than a throw — a field mid-keystroke should not throw on every partial
- * value typed into it, and the caller decides what "nothing typed" means.
- *
- * ponytail: a fixed "last separator wins" heuristic, not a locale-aware
- * parse — `"1.234"` reads as 1 real + 23 cents rather than the pt-BR
- * thousands grouping for 1234. Fine for the common case (digits, at most one
- * separator) a card's optional limit field actually sees; upgrade to a real
- * locale-driven parser (`useSettingsStore`'s locale) if a field that takes
- * grouped input shows up.
+ * What a typed amount turned out to be. Empty and invalid are kept apart from
+ * each other and from zero: "nothing typed" may be fine on an optional field,
+ * while "typed something that is not an amount" never is, and neither of them
+ * may quietly become `ZERO_CENTS` — an amount of zero is a value somebody
+ * chose, not a fallback.
  */
-export function parseAmount(input: string): Cents {
-  const trimmed = input.trim()
-  if (trimmed === '') return ZERO_CENTS
+export type ParsedAmount =
+  { status: 'empty' } | { status: 'invalid' } | { status: 'valid'; cents: Cents }
 
-  // `.includes`, not `.startsWith`: a currency prefix ("R$ -50") puts the
-  // sign after other characters, and the digit-and-separator strip below
-  // would otherwise drop it unnoticed, silently returning a positive value.
-  const negative = trimmed.includes('-')
-  const kept = trimmed.replace(/[^0-9.,]/g, '')
-  const lastSeparator = Math.max(kept.lastIndexOf(','), kept.lastIndexOf('.'))
+/** Digits in a thousands group after the first one — `1.234.567`. */
+const DIGITS_PER_GROUP = 3
 
-  const wholePart = (lastSeparator === -1 ? kept : kept.slice(0, lastSeparator)).replace(
-    /[.,]/g,
-    '',
+/** The most cents digits an amount can carry. */
+const MAX_FRACTION_DIGITS = 2
+
+/**
+ * Parses free-typed input in the reader's locale into Cents — unlike
+ * `parseCents`, which exists for a machine round-trip.
+ *
+ * The locale's `decimalSeparator` is the only decimal separator; the other
+ * of `.`/`,` is the thousands grouping, accepted only in well-formed groups of
+ * three. So in pt-BR `1.234` is R$ 1.234,00 and `12.5` is invalid rather than
+ * a guess, and in en `1.234` is invalid (three cents digits) rather than a
+ * silent truncation. A pasted currency symbol, letters and spaces are ignored,
+ * so `R$ 1.234,56` parses; a minus sign is accepted only in front. `-0` is
+ * zero, never negative zero.
+ */
+export function parseAmount(input: string, decimalSeparator: DecimalSeparator): ParsedAmount {
+  if (input.trim() === '') return { status: 'empty' }
+
+  const compact = input.replace(/[\p{Sc}\p{L}\s]/gu, '')
+  const negative = compact.startsWith('-')
+  const unsigned = negative ? compact.slice(1) : compact
+  const grouping = decimalSeparator === ',' ? '.' : ','
+
+  const halves = unsigned.split(decimalSeparator)
+  if (halves.length > 2) return { status: 'invalid' }
+  const [whole = '', fraction = ''] = halves
+
+  const groupedWhole = new RegExp(
+    `^\\d{1,${DIGITS_PER_GROUP}}(\\${grouping}\\d{${DIGITS_PER_GROUP}})+$`,
   )
-  const fractionPart = (lastSeparator === -1 ? '' : kept.slice(lastSeparator + 1))
-    .replace(/[.,]/g, '')
-    .slice(0, 2)
-    .padEnd(2, '0')
+  const wholeIsValid = /^\d*$/.test(whole) || groupedWhole.test(whole)
+  const fractionIsValid = new RegExp(`^\\d{0,${MAX_FRACTION_DIGITS}}$`).test(fraction)
+  if (!wholeIsValid || !fractionIsValid || whole + fraction === '') return { status: 'invalid' }
 
-  const cents = Number.parseInt(wholePart || '0', 10) * 100 + Number.parseInt(fractionPart, 10)
-  if (!Number.isFinite(cents)) return ZERO_CENTS
-  return (negative ? -cents : cents) as Cents
+  const units = Number(whole.split(grouping).join('') || '0')
+  const cents = units * 100 + Number(fraction.padEnd(MAX_FRACTION_DIGITS, '0'))
+  if (!Number.isSafeInteger(cents)) return { status: 'invalid' }
+
+  // `0 * -1` is `-0`, which formats as "-R$ 0,00": zero has no sign.
+  return { status: 'valid', cents: (negative && cents !== 0 ? -cents : cents) as Cents }
 }
 
 /**

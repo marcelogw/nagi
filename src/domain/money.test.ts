@@ -102,30 +102,58 @@ describe('parseCents', () => {
 })
 
 describe('parseAmount', () => {
+  const valid = (cents: number) => ({ status: 'valid', cents })
+
   it.each([
-    ['1234.56', 123456],
     ['1234,56', 123456],
+    ['1.234,56', 123456],
+    ['1.234', 123400],
+    ['1.234.567', 123456700],
     ['1234', 123400],
+    ['1234,5', 123450],
+    [',5', 50],
     ['0', 0],
-    ['0.05', 5],
-    ['-1234.56', -123456],
-    ['R$ 5000', 500000],
-    ['  1000,5  ', 100050],
-    // Regression: the sign check used to look only at the very first
-    // character, so a currency prefix ahead of the minus sign was missed
-    // and the digit strip below silently dropped the sign entirely.
+    ['0,05', 5],
+    ['-1.234,56', -123456],
+    ['R$ 5.000', 500000],
     ['R$ -50', -5000],
-    [' -50', -5000],
-  ])('parses free-typed input %o to %i cents', (input, expected) => {
-    expect(parseAmount(input)).toBe(expected)
+    ['  1000,5  ', 100050],
+  ])('reads pt-BR input %o as %i cents', (input, expected) => {
+    expect(parseAmount(input, ',')).toEqual(valid(expected))
   })
 
-  it.each(['', '   '])('treats blank input %o as ZERO_CENTS', (input) => {
-    expect(parseAmount(input)).toBe(ZERO_CENTS)
+  it.each([
+    ['1,234.56', 123456],
+    ['1234.56', 123456],
+    ['1,234', 123400],
+    ['0.05', 5],
+    ['$-50', -5000],
+  ])('reads en input %o as %i cents', (input, expected) => {
+    expect(parseAmount(input, '.')).toEqual(valid(expected))
   })
 
-  it('treats unparseable input as ZERO_CENTS instead of throwing', () => {
-    expect(parseAmount('abc')).toBe(ZERO_CENTS)
+  it.each(['', '   '])('reports blank input %o as empty, not zero', (input) => {
+    expect(parseAmount(input, ',')).toEqual({ status: 'empty' })
+  })
+
+  it.each([
+    ['abc', ','],
+    ['-', ','],
+    ['12.5', ','],
+    ['1,2,3', ','],
+    ['1,234', ','],
+    ['1.234', '.'],
+    ['5-', ','],
+    ['1.23.4', ','],
+    ['99999999999999999999', ','],
+  ] as const)('reports %o (separator %o) as invalid, never as zero', (input, separator) => {
+    expect(parseAmount(input, separator)).toEqual({ status: 'invalid' })
+  })
+
+  it.each(['-0', '-0,00', '-,0'])('normalises %o to zero, never negative zero', (input) => {
+    const parsed = parseAmount(input, ',')
+    expect(parsed).toEqual(valid(0))
+    expect(parsed.status === 'valid' && Object.is(parsed.cents, -0)).toBe(false)
   })
 })
 

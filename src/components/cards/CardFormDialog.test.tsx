@@ -86,6 +86,45 @@ describe('CardFormDialog', () => {
     expect(onSubmit).toHaveBeenCalledWith({ name: 'Nubank', color: BLANK.color, limit: 500000 })
   })
 
+  it('refuses a limit that is not an amount instead of dropping it', async () => {
+    const onSubmit = vi.fn()
+    const { user } = render(
+      <CardFormDialog
+        open
+        onOpenChange={() => {}}
+        mode="create"
+        initialValues={{ ...BLANK, name: 'Nubank' }}
+        onSubmit={onSubmit}
+      />,
+      { locale: 'pt-BR' },
+    )
+
+    await user.type(screen.getByTestId('card-limit'), '12.5')
+
+    expect(screen.getByRole('alert')).toHaveTextContent('Digite um valor')
+    expect(screen.getByTestId('card-form-submit')).toBeDisabled()
+    expect(screen.getByTestId('card-limit')).toHaveAttribute('aria-invalid', 'true')
+  })
+
+  it('reads a pt-BR thousands grouping as thousands', async () => {
+    const onSubmit = vi.fn()
+    const { user } = render(
+      <CardFormDialog
+        open
+        onOpenChange={() => {}}
+        mode="create"
+        initialValues={{ ...BLANK, name: 'Nubank' }}
+        onSubmit={onSubmit}
+      />,
+      { locale: 'pt-BR' },
+    )
+
+    await user.type(screen.getByTestId('card-limit'), '1.234')
+    await user.click(screen.getByTestId('card-form-submit'))
+
+    expect(onSubmit).toHaveBeenCalledWith({ name: 'Nubank', color: BLANK.color, limit: 123400 })
+  })
+
   it('closes without submitting when cancelled', async () => {
     const onOpenChange = vi.fn()
     const onSubmit = vi.fn()
