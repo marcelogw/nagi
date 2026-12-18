@@ -1,7 +1,7 @@
 import { Ellipsis, Info, Repeat, SquarePen, Trash2, type LucideIcon } from 'lucide-react'
 import { DropdownMenu as MenuPrimitive } from 'radix-ui'
 import { useTranslations } from 'use-intl'
-import type { ReactNode } from 'react'
+import { useRef, type ReactNode } from 'react'
 import { MoneyText } from '@/components/data-display/MoneyText'
 import type { Cents } from '@/domain/money'
 import { cn } from '@/lib/utils'
@@ -136,6 +136,7 @@ export function ListRow({
   onDelete,
 }: ListRowProps) {
   const t = useTranslations('listRow')
+  const row = useRef<HTMLDivElement>(null)
 
   const handlers: Record<ListRowAction, (() => void) | undefined> = {
     info: onInfo,
@@ -156,8 +157,19 @@ export function ListRow({
   const actions = (['info', 'edit', 'delete'] as const).filter((action) => handlers[action])
   const hasActions = actions.length > 0
 
+  /**
+   * The swipe reveal is transient (`layout-row-actions.html`): once an action
+   * runs, the row scrolls shut, so no row is left open behind the sheet or
+   * the confirm it opened.
+   */
+  function run(action: ListRowAction) {
+    handlers[action]?.()
+    row.current?.scrollTo({ left: 0 })
+  }
+
   return (
     <div
+      ref={row}
       data-slot="list-row"
       className={cn(
         'group relative flex items-stretch transition-colors duration-fast ease-settle motion-reduce:transition-none',
@@ -221,7 +233,7 @@ export function ListRow({
 
         <span
           className={cn(
-            'shrink-0 text-body font-medium transition-opacity duration-fast ease-settle motion-reduce:transition-none',
+            'shrink-0 text-body font-medium transition-opacity duration-base ease-settle motion-reduce:transition-none',
             hasActions &&
               'pointer-fine:group-focus-within:opacity-0 pointer-fine:group-hover:opacity-0',
           )}
@@ -245,7 +257,7 @@ export function ListRow({
               <MenuPrimitive.Content
                 align="end"
                 sideOffset={4}
-                className="z-50 min-w-40 rounded-md border border-border bg-surface p-1 shadow-lg state-open:animate-fade-in state-closed:animate-fade-out motion-reduce:state-open:animate-fade-in-fast motion-reduce:state-closed:animate-fade-out-fast"
+                className="z-50 flex min-w-46 flex-col gap-px rounded-md border border-border-strong bg-surface p-1 shadow-lg state-open:animate-fade-in state-closed:animate-fade-out motion-reduce:state-open:animate-fade-in-fast motion-reduce:state-closed:animate-fade-out-fast"
               >
                 {actions.map((action) => {
                   const Icon = ICON[action]
@@ -253,7 +265,7 @@ export function ListRow({
                     <MenuPrimitive.Item
                       key={action}
                       className={cn(
-                        'flex cursor-pointer items-center gap-2 rounded-sm px-2.5 py-2 text-body outline-none select-none',
+                        'flex cursor-pointer items-center gap-2 rounded-sm px-2.5 py-2 text-body font-medium outline-none select-none',
                         action === 'delete'
                           ? 'text-danger-text data-highlighted:bg-danger-tint'
                           : 'text-foreground data-highlighted:bg-surface-muted',
@@ -275,11 +287,12 @@ export function ListRow({
         <div
           data-slot="list-row-actions"
           className={cn(
-            'flex shrink-0 snap-end items-center gap-1 transition-opacity duration-fast ease-settle motion-reduce:transition-none',
+            'flex shrink-0 snap-end items-center gap-1 transition duration-base ease-settle motion-reduce:transition-none',
             // Fine pointer: an overlay on the trailing edge, revealed by hover
-            // or by focus, on the row's own background.
-            'pointer-fine:pointer-events-none pointer-fine:absolute pointer-fine:inset-y-0 pointer-fine:opacity-0',
-            'pointer-fine:group-focus-within:pointer-events-auto pointer-fine:group-focus-within:opacity-100 pointer-fine:group-hover:pointer-events-auto pointer-fine:group-hover:opacity-100',
+            // or by focus, on the row's own background — sliding in 8px as
+            // it fades, as the foundation draws it.
+            'pointer-fine:pointer-events-none pointer-fine:absolute pointer-fine:inset-y-0 pointer-fine:translate-x-2 pointer-fine:opacity-0',
+            'pointer-fine:group-focus-within:pointer-events-auto pointer-fine:group-focus-within:translate-x-0 pointer-fine:group-focus-within:opacity-100 pointer-fine:group-hover:pointer-events-auto pointer-fine:group-hover:translate-x-0 pointer-fine:group-hover:opacity-100',
             dense
               ? 'pointer-fine:right-2 pointer-fine:bg-surface-muted'
               : 'pointer-fine:right-0 pointer-fine:bg-surface',
@@ -311,7 +324,7 @@ export function ListRow({
                   'pointer-coarse:h-auto pointer-coarse:w-11 pointer-coarse:rounded-none pointer-coarse:border-0',
                   ACTION[action].swipe,
                 )}
-                onClick={handlers[action]}
+                onClick={() => run(action)}
               >
                 <Icon aria-hidden className="size-icon-sm pointer-coarse:size-icon-md" />
               </button>

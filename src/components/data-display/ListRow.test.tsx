@@ -64,6 +64,18 @@ describe('ListRow', () => {
     expect(onDelete).toHaveBeenCalledOnce()
   })
 
+  it('scrolls the swipe reveal shut once an action runs', async () => {
+    const scrollTo = vi.spyOn(Element.prototype, 'scrollTo')
+    const { user } = render(<ListRow {...rent} onEdit={vi.fn()} />)
+
+    await user.click(strip().getByRole('button', { name: 'Edit Rent' }))
+
+    expect(scrollTo).toHaveBeenCalledWith({ left: 0 })
+    const [row] = scrollTo.mock.contexts
+    expect(row).toHaveAttribute('data-slot', 'list-row')
+    scrollTo.mockRestore()
+  })
+
   it('names the actions in the reader locale', () => {
     render(<ListRow {...rent} onInfo={vi.fn()} onEdit={vi.fn()} onDelete={vi.fn()} />, {
       locale: 'pt-BR',

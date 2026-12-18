@@ -40,6 +40,8 @@ Element.prototype.hasPointerCapture ??= () => false
 Element.prototype.setPointerCapture ??= () => {}
 Element.prototype.releasePointerCapture ??= () => {}
 Element.prototype.scrollIntoView ??= () => {}
+// `ListRow` scrolls its swipe reveal shut after an action runs.
+Element.prototype.scrollTo ??= () => {}
 
 globalThis.ResizeObserver ??= class {
   observe() {}
