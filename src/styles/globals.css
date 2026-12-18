@@ -551,6 +551,13 @@
   padding-bottom: env(safe-area-inset-bottom, 0);
 }
 
+/* A scroller with no visible scrollbar — the ListRow's swipe, where the bar
+   would sit across the row on a desktop browser emulating touch. No utility
+   form exists for `scrollbar-width`. */
+@utility scrollbar-none {
+  scrollbar-width: none;
+}
+
 /* ============================================================================
    GLASS — frosted surfaces for layers that float over scrolling content.
 

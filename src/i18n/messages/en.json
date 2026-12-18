@@ -148,5 +148,18 @@
       "expense": "Expenses",
       "savings": "Savings"
     }
+  },
+  "listRow": {
+    "info": "Details of {name}",
+    "edit": "Edit {name}",
+    "delete": "Delete {name}",
+    "more": "Actions for {name}",
+    "recurring": "Recurring",
+    "installment": "Installment {number} of {total}",
+    "menu": {
+      "info": "Details",
+      "edit": "Edit",
+      "delete": "Delete"
+    }
   }
 }

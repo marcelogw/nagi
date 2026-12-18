@@ -148,5 +148,18 @@
       "expense": "Despesas",
       "savings": "Guardou"
     }
+  },
+  "listRow": {
+    "info": "Detalhes de {name}",
+    "edit": "Editar {name}",
+    "delete": "Excluir {name}",
+    "more": "Ações de {name}",
+    "recurring": "Recorrente",
+    "installment": "Parcela {number} de {total}",
+    "menu": {
+      "info": "Detalhes",
+      "edit": "Editar",
+      "delete": "Excluir"
+    }
   }
 }
