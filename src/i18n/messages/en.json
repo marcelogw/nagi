@@ -32,7 +32,6 @@
       "colorLabel": "Identifying colour",
       "limitLabel": "Limit",
       "limitOptionalHint": "optional",
-      "limitPlaceholder": "No limit",
       "limitInvalid": "Enter an amount, like 1,500.00.",
       "cancel": "Cancel",
       "create": "Create card",

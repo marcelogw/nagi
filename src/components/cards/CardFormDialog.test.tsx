@@ -43,7 +43,7 @@ describe('CardFormDialog', () => {
 
     expect(screen.getByRole('dialog', { name: 'Edit card' })).toBeInTheDocument()
     expect(screen.getByTestId('card-name')).toHaveValue('Nubank')
-    expect(screen.getByTestId('card-limit')).toHaveValue('R$5,000.00')
+    expect(screen.getByTestId('card-limit')).toHaveValue('5,000.00')
   })
 
   it('disables submit until a name is typed, and submits with no limit', async () => {
@@ -100,10 +100,29 @@ describe('CardFormDialog', () => {
     )
 
     await user.type(screen.getByTestId('card-limit'), '12.5')
+    await user.tab()
+    // Kept as typed, next to its error, so it can be fixed.
+    expect(screen.getByTestId('card-limit')).toHaveValue('12.5')
 
     expect(screen.getByRole('alert')).toHaveTextContent('Digite um valor')
     expect(screen.getByTestId('card-form-submit')).toBeDisabled()
     expect(screen.getByTestId('card-limit')).toHaveAttribute('aria-invalid', 'true')
+  })
+
+  it('refuses a negative limit', async () => {
+    const { user } = render(
+      <CardFormDialog
+        open
+        onOpenChange={() => {}}
+        mode="create"
+        initialValues={{ ...BLANK, name: 'Nubank' }}
+        onSubmit={vi.fn()}
+      />,
+    )
+
+    await user.type(screen.getByTestId('card-limit'), '-500')
+
+    expect(screen.getByTestId('card-form-submit')).toBeDisabled()
   })
 
   it('reads a pt-BR thousands grouping as thousands', async () => {

@@ -32,7 +32,6 @@
       "colorLabel": "Cor de identificação",
       "limitLabel": "Limite",
       "limitOptionalHint": "opcional",
-      "limitPlaceholder": "Sem limite",
       "limitInvalid": "Digite um valor, como 1.500,00.",
       "cancel": "Cancelar",
       "create": "Criar cartão",

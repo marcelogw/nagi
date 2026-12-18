@@ -63,7 +63,7 @@ export function CardFormDialog({
   }, [open])
 
   const trimmedName = name.trim()
-  const limitDisplay = typedLimit ?? (limit !== null ? format.currency(limit) : '')
+  const limitDisplay = typedLimit ?? (limit !== null ? format.amountInput(limit) : '')
 
   function handleSubmit(event: FormEvent) {
     event.preventDefault()
@@ -127,30 +127,42 @@ export function CardFormDialog({
                 {`(${t('limitOptionalHint')})`}
               </span>
             </label>
-            <input
-              id="card-limit"
-              data-testid="card-limit"
-              inputMode="decimal"
+            {/* The symbol sits outside the editable text, as the design draws it. */}
+            <span
               className={cn(
-                'rounded-md border bg-surface px-3 py-2 text-right text-body numeric text-foreground transition-colors duration-fast ease-settle focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring motion-reduce:transition-none',
+                'flex items-center gap-2 rounded-md border bg-surface px-3 transition-colors duration-fast ease-settle focus-within:outline-2 focus-within:outline-offset-1 focus-within:outline-ring motion-reduce:transition-none',
                 limitInvalid ? 'border-danger' : 'border-border-strong',
               )}
-              value={limitDisplay}
-              placeholder={t('limitPlaceholder')}
-              onChange={(event) => {
-                const raw = event.target.value
-                setTypedLimit(raw)
-                const parsed = parseAmount(raw, format.decimalSeparator)
-                setLimitInvalid(parsed.status === 'invalid')
-                setLimit(parsed.status === 'valid' ? parsed.cents : null)
-              }}
-              onBlur={() => {
-                // An invalid limit stays on screen as typed, so it can be fixed.
-                if (!limitInvalid) setTypedLimit(null)
-              }}
-              aria-invalid={limitInvalid || undefined}
-              aria-describedby={limitInvalid ? 'card-limit-error' : undefined}
-            />
+            >
+              <span className="numeric text-body text-foreground-subtle">
+                {format.currencySymbol}
+              </span>
+              <input
+                id="card-limit"
+                data-testid="card-limit"
+                inputMode="decimal"
+                className="min-w-0 flex-1 border-none bg-transparent py-2 text-right text-body numeric text-foreground outline-none"
+                value={limitDisplay}
+                placeholder={format.amountInput(0)}
+                onChange={(event) => {
+                  const raw = event.target.value
+                  setTypedLimit(raw)
+                  const parsed = parseAmount(raw, format.decimalSeparator)
+                  // A negative limit is not a limit: refused like any non-amount.
+                  const valid = parsed.status === 'valid' && parsed.cents >= 0
+                  setLimitInvalid(
+                    parsed.status === 'invalid' || (parsed.status === 'valid' && !valid),
+                  )
+                  setLimit(valid ? parsed.cents : null)
+                }}
+                onBlur={() => {
+                  // An invalid limit stays on screen as typed, so it can be fixed.
+                  if (!limitInvalid) setTypedLimit(null)
+                }}
+                aria-invalid={limitInvalid || undefined}
+                aria-describedby={limitInvalid ? 'card-limit-error' : undefined}
+              />
+            </span>
             {limitInvalid ? (
               <span id="card-limit-error" role="alert" className="text-body text-danger">
                 {t('limitInvalid')}
