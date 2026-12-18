@@ -13,6 +13,9 @@ import { useSettingsStore } from '@/stores/settings-store'
  * and nothing failed. There is no way to reach a formatter here without being
  * inside the provider, so that class of call site cannot be written.
  */
+/** Digits after the decimal separator in a `Cents` amount: hundredths. */
+const CENTS_DIGITS = 2
+
 export function useFormatters() {
   const format = useFormatter()
   const locale = useLocale()
@@ -26,7 +29,15 @@ export function useFormatters() {
   // reason this module exists.
   const intl = useMemo(() => {
     const unsigned = new Intl.NumberFormat(locale, { style: 'currency', currency })
-    const parts = unsigned.formatToParts(1000.5)
+    // The amount an input edits is always whole units and two cents digits:
+    // `Cents` is hundredths, so a currency with no minor unit (JPY) or three
+    // (KWD) would otherwise round cents away or print a third digit the parser
+    // then refuses. Same reason the decimal glyph comes from a plain number,
+    // not the currency — a currency with no fraction has no decimal part.
+    const plain = new Intl.NumberFormat(locale, {
+      minimumFractionDigits: CENTS_DIGITS,
+      maximumFractionDigits: CENTS_DIGITS,
+    })
     return {
       unsigned,
       signed: new Intl.NumberFormat(locale, {
@@ -34,16 +45,11 @@ export function useFormatters() {
         currency,
         signDisplay: 'always',
       }),
-      // The bare number an amount field edits: the currency's own fraction
-      // digits and the locale's grouping, no symbol — the symbol is the
-      // field's prefix, outside the editable text.
-      plain: new Intl.NumberFormat(locale, {
-        minimumFractionDigits: unsigned.resolvedOptions().minimumFractionDigits,
-        maximumFractionDigits: unsigned.resolvedOptions().maximumFractionDigits,
-      }),
-      decimalSeparator: (parts.find((part) => part.type === 'decimal')?.value ??
+      plain,
+      decimalSeparator: (plain.formatToParts(1.5).find((part) => part.type === 'decimal')?.value ??
         '.') as DecimalSeparator,
-      currencySymbol: parts.find((part) => part.type === 'currency')?.value ?? currency,
+      currencySymbol:
+        unsigned.formatToParts(1).find((part) => part.type === 'currency')?.value ?? currency,
     }
   }, [locale, currency])
 
