@@ -140,5 +140,13 @@
     "placeholder": "Escolher data",
     "previousMonth": "Mês anterior",
     "nextMonth": "Próximo mês"
+  },
+  "categorySelect": {
+    "placeholder": "Escolher categoria",
+    "groups": {
+      "income": "Entradas",
+      "expense": "Despesas",
+      "savings": "Guardou"
+    }
   }
 }

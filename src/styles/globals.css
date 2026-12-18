@@ -30,6 +30,9 @@
 @custom-variant state-open (&[data-state='open']);
 @custom-variant state-closed (&[data-state='closed']);
 
+/* The chosen option in a Radix listbox — same attribute, same reason. */
+@custom-variant state-checked (&[data-state='checked']);
+
 /* ============================================================================
    THE BRIDGE — token names that collide with a Tailwind theme namespace.
 

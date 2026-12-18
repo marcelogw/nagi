@@ -140,5 +140,13 @@
     "placeholder": "Pick a date",
     "previousMonth": "Previous month",
     "nextMonth": "Next month"
+  },
+  "categorySelect": {
+    "placeholder": "Choose a category",
+    "groups": {
+      "income": "Income",
+      "expense": "Expenses",
+      "savings": "Savings"
+    }
   }
 }
