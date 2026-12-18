@@ -8,7 +8,7 @@ import type { Cents } from '@/domain/money'
 import type { Month } from '@/domain/month'
 import { expandMonth } from '@/domain/recurrence'
 import { makeExpense, makeRecurrence } from '@/domain/testing/fixtures'
-import { render, screen, within } from '@/test/render'
+import { render, screen, waitFor, within } from '@/test/render'
 import { useCatalogStore } from '@/stores/catalog-store'
 import { useLedgerStore } from '@/stores/ledger-store'
 import { useSettingsStore } from '@/stores/settings-store'
@@ -105,7 +105,7 @@ describe('EntryFormDialog', () => {
     it('dates a new entry on the first of a month other than today’s', () => {
       renderForm(undefined, m('2027-02'))
 
-      expect(screen.getByRole('button', { name: 'Date' })).toHaveTextContent('Feb 1, 2027')
+      expect(screen.getByRole('button', { name: 'Date' })).toHaveTextContent('Feb 01, 2027')
     })
 
     it('saves an income every month as a rule, with the end and hint shown', async () => {
@@ -177,6 +177,7 @@ describe('EntryFormDialog', () => {
       expect(alerts).toEqual(['Enter an amount.', 'Choose a category.', 'Give it a name.'])
       expect(ledger().expenses).toEqual({})
       expect(onOpenChange).not.toHaveBeenCalled()
+      await waitFor(() => expect(screen.getByTestId('entry-amount')).toHaveFocus())
     })
 
     it('tells an unreadable amount apart, in the reader’s shape', async () => {

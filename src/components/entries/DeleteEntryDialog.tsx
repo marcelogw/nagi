@@ -3,7 +3,7 @@ import { useTranslations } from 'use-intl'
 import { ConfirmAction, ConfirmDialog } from '@/components/overlays/ConfirmDialog'
 import type { EditTarget } from '@/domain/entry-form'
 import type { Month } from '@/domain/month'
-import type { RecurrenceOccurrence } from '@/domain/recurrence'
+import { covers, type RecurrenceOccurrence } from '@/domain/recurrence'
 import { useFormatters } from '@/i18n/formatters'
 import { useLedgerStore } from '@/stores/ledger-store'
 import { useToastStore } from '@/stores/toast-store'
@@ -106,7 +106,14 @@ function DeleteRuleMonthDialog({ open, onOpenChange, occurrence }: DeleteRuleMon
       description: t('skippedDescription'),
       action: {
         label: t('undo'),
-        run: () => useLedgerStore.getState().setRuleException(rule.id, month, previous ?? null),
+        run: () => {
+          // The rule may have been deleted or cut short while the toast was up:
+          // then there is no month left to restore, and the undo is a no-op.
+          const ledger = useLedgerStore.getState()
+          const current = ledger.recurrences.find((candidate) => candidate.id === rule.id)
+          if (current === undefined || !covers(current, month)) return
+          ledger.setRuleException(rule.id, month, previous ?? null)
+        },
       },
     })
   }

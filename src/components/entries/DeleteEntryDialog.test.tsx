@@ -157,6 +157,17 @@ describe('DeleteEntryDialog', () => {
       expect(ledger().recurrences).toEqual([overridden])
     })
 
+    it('Undo is a no-op once the rule is gone', async () => {
+      const { user } = renderDelete(ruleTarget(RENT, DECEMBER))
+
+      await user.click(screen.getByRole('button', { name: 'Only December' }))
+      const toast = await screen.findByTestId('toast')
+      useLedgerStore.getState().deleteRuleFrom(RENT.id, RENT.startMonth)
+      await user.click(within(toast).getByRole('button', { name: 'Undo' }))
+
+      expect(ledger().recurrences).toEqual([])
+    })
+
     it('"onwards" ends the rule before the month', async () => {
       const { user } = renderDelete(ruleTarget(RENT, DECEMBER))
 

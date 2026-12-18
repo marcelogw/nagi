@@ -179,6 +179,15 @@ function EntryForm({ formId, month, target, onSaved }: EntryFormProps) {
     [endFrom, horizon, values.endMonth],
   )
 
+  /**
+   * After a refused save, focus goes to the first field in error — the errors
+   * render on this submit, so the lookup waits for the next frame.
+   */
+  function focusFirstInvalid(form: EventTarget) {
+    if (!(form instanceof HTMLFormElement)) return
+    requestAnimationFrame(() => form.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus())
+  }
+
   function update(changes: Partial<EntryFormValues>) {
     setValues((current) => ({ ...current, ...changes }))
   }
@@ -186,7 +195,7 @@ function EntryForm({ formId, month, target, onSaved }: EntryFormProps) {
   function handleSubmit(event: FormEvent) {
     event.preventDefault()
     setSubmitted(true)
-    if (!result.ok) return
+    if (!result.ok) return focusFirstInvalid(event.currentTarget)
     const plan = planSave(target, result.entry)
     if (plan === null) return onSaved()
     if (plan.action === 'editRule' && plan.scope === 'ask') return setScopePlan(plan)
@@ -457,10 +466,9 @@ function EndSelect({ value, options, onChange, hint, error }: EndSelectProps) {
         <span
           id={hintId}
           role={error !== undefined ? 'alert' : undefined}
-          className={cn(
-            'text-caption',
-            error !== undefined ? 'text-danger' : 'text-foreground-muted',
-          )}
+          className={
+            error !== undefined ? 'text-body text-danger' : 'text-caption text-foreground-muted'
+          }
         >
           {text}
         </span>
