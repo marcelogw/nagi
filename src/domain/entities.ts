@@ -50,6 +50,16 @@ export type HexColor = string
 export type CategoryType = 'income' | 'expense' | 'savings'
 
 /**
+ * The three category types in the order every grouped list shows them — the
+ * monthly view's column order: what came in, what went out, what was set aside.
+ */
+export const CATEGORY_TYPES = [
+  'income',
+  'expense',
+  'savings',
+] as const satisfies readonly CategoryType[]
+
+/**
  * The protected system category of each type: cannot be renamed or deleted, and
  * is the reassignment target when another category *of that type* is deleted.
  * `domain/invariants.ts` checks every category list contains exactly one system

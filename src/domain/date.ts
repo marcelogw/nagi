@@ -115,3 +115,51 @@ export function isTimestamp(value: unknown): value is Timestamp {
   // check-patterns-ignore-next-line: validating string timestamp is legitimate here
   return !Number.isNaN(Date.parse(value))
 }
+
+/** The local calendar day a `Date` falls on — read from its local parts, never `toISOString()`, which is the UTC day. */
+export function isoDateOf(date: Date): IsoDate {
+  const year = String(date.getFullYear()).padStart(4, '0')
+  const month = String(date.getMonth() + 1).padStart(2, '0')
+  const day = String(date.getDate()).padStart(2, '0')
+  return `${year}-${month}-${day}` as IsoDate
+}
+
+/** The local midnight of a valid date, for handing to `Intl` — built from parts, never parsed. */
+export function isoDateToDate(date: IsoDate): Date {
+  const [year, month, day] = parse(date)
+  const result = new Date(year, month - 1, day)
+  result.setFullYear(year)
+  return result
+}
+
+/** Today, in the running timezone. `clock` is injectable so tests pin time without global mocks. */
+export function today(clock: () => Date = () => new Date()): IsoDate {
+  return isoDateOf(clock())
+}
+
+/** The date `n` days from `date` — negative steps back — across month and year boundaries. */
+export function addDays(date: IsoDate, n: number): IsoDate {
+  const result = isoDateToDate(date)
+  result.setDate(result.getDate() + n)
+  return isoDateOf(result)
+}
+
+export const DAYS_PER_WEEK = 7
+
+/**
+ * Six weeks: the most a month can span (a 31-day month starting on a
+ * Saturday). Every month gets all six so the calendar never changes height
+ * while the user pages through it.
+ */
+export const CALENDAR_WEEKS = 6
+
+/**
+ * The days a month calendar shows, Sunday first: the Sunday on or before the
+ * 1st, then `CALENDAR_WEEKS` full weeks. Days of the neighbouring months fill
+ * the first and last rows.
+ */
+export function calendarGrid(month: Month): IsoDate[] {
+  const first = dateInMonth(month, 1)
+  const start = addDays(first, -isoDateToDate(first).getDay())
+  return Array.from({ length: CALENDAR_WEEKS * DAYS_PER_WEEK }, (_, index) => addDays(start, index))
+}

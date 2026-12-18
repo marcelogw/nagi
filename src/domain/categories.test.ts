@@ -9,6 +9,7 @@ import {
   DEFAULT_CATEGORIES,
   DEFAULT_CATEGORY_IDS,
   DuplicateCategoryIdError,
+  groupCategoriesByType,
   InvalidCategoryIdError,
   normalizeCategoryId,
   ProtectedCategoryError,
@@ -436,5 +437,48 @@ describe('requireCategory', () => {
       expect(error).toBeInstanceOf(CategoryNotFoundError)
       expect((error as CategoryNotFoundError).id).toBe('ghost')
     }
+  })
+})
+
+describe('groupCategoriesByType', () => {
+  it('groups by type in income → expense → savings order, whatever the input order', () => {
+    const shuffled = DEFAULT_CATEGORIES.toReversed()
+
+    expect(groupCategoriesByType(shuffled).map((group) => group.type)).toEqual([
+      'income',
+      'expense',
+      'savings',
+    ])
+  })
+
+  it("sorts each group by the user's order, not by insertion", () => {
+    const groups = groupCategoriesByType(DEFAULT_CATEGORIES.toReversed())
+
+    for (const group of groups) {
+      const orders = group.categories.map((category) => category.order)
+      expect(orders).toEqual(orders.toSorted((a, b) => a - b))
+    }
+  })
+
+  it('puts every category in exactly one group, its own type', () => {
+    const groups = groupCategoriesByType(DEFAULT_CATEGORIES)
+
+    expect(groups.flatMap((group) => group.categories)).toHaveLength(DEFAULT_CATEGORIES.length)
+    for (const group of groups) {
+      expect(group.categories.every((category) => category.type === group.type)).toBe(true)
+    }
+  })
+
+  it('scopes to one type when asked', () => {
+    const groups = groupCategoriesByType(DEFAULT_CATEGORIES, 'savings')
+
+    expect(groups.map((group) => group.type)).toEqual(['savings'])
+  })
+
+  it('drops a type with no categories rather than leaving an empty heading', () => {
+    const incomeOnly = DEFAULT_CATEGORIES.filter((category) => category.type === 'income')
+
+    expect(groupCategoriesByType(incomeOnly).map((group) => group.type)).toEqual(['income'])
+    expect(groupCategoriesByType([])).toEqual([])
   })
 })

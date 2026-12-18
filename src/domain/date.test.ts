@@ -2,7 +2,14 @@ import fc from 'fast-check'
 import { describe, expect, it } from 'vitest'
 import { arbitraryLocalIsoDate, arbitraryLocalMonth } from './testing/arbitraries'
 import {
+  addDays,
+  CALENDAR_WEEKS,
+  calendarGrid,
+  DAYS_PER_WEEK,
   dateInMonth,
+  isoDateOf,
+  isoDateToDate,
+  today,
   monthOfDate,
   dayOfMonth,
   InvalidIsoDateError,
@@ -171,6 +178,68 @@ describe('monthOfDate', () => {
       fc.property(arbitraryLocalIsoDate(), (date) => {
         const month = monthOfDate(date)
         expect(dateInMonth(month, Number(date.slice(8)))).toBe(date)
+      }),
+    )
+  })
+})
+
+describe('isoDateOf / isoDateToDate', () => {
+  it('reads the local day, not the UTC one', () => {
+    // 22:30 in São Paulo is already the next day in UTC.
+    expect(isoDateOf(new Date(2026, 6, 31, 22, 30))).toBe('2026-07-31')
+  })
+
+  it('round-trips any valid date', () => {
+    fc.assert(
+      fc.property(arbitraryLocalIsoDate(), (date) => {
+        expect(isoDateOf(isoDateToDate(date))).toBe(date)
+      }),
+    )
+  })
+})
+
+describe('today', () => {
+  it('is the clock’s local day', () => {
+    expect(today(() => new Date(2026, 0, 1, 0, 5))).toBe('2026-01-01')
+  })
+})
+
+describe('addDays', () => {
+  it.each([
+    ['2026-01-31', 1, '2026-02-01'],
+    ['2026-03-01', -1, '2026-02-28'],
+    ['2024-03-01', -1, '2024-02-29'],
+    ['2026-12-31', 1, '2027-01-01'],
+    ['2026-07-16', 0, '2026-07-16'],
+  ] as const)('%s %+d → %s', (date, n, expected) => {
+    expect(addDays(parseIsoDate(date), n)).toBe(expected)
+  })
+})
+
+describe('calendarGrid', () => {
+  it('starts on the Sunday on or before the 1st and runs six full weeks', () => {
+    // 1 July 2026 is a Wednesday.
+    const grid = calendarGrid('2026-07' as Month)
+
+    expect(grid).toHaveLength(CALENDAR_WEEKS * DAYS_PER_WEEK)
+    expect(grid[0]).toBe('2026-06-28')
+    expect(grid[3]).toBe('2026-07-01')
+    expect(grid.at(-1)).toBe('2026-08-08')
+  })
+
+  it('starts on the 1st itself when the month opens on a Sunday', () => {
+    // 1 February 2026 is a Sunday.
+    expect(calendarGrid('2026-02' as Month)[0]).toBe('2026-02-01')
+  })
+
+  it('contains every day of the month, in order and without gaps', () => {
+    fc.assert(
+      fc.property(arbitraryLocalMonth(), (month) => {
+        const grid = calendarGrid(month)
+        const inMonth = grid.filter((date) => monthOfDate(date) === month)
+        expect(inMonth).toHaveLength(daysInMonth(month))
+        expect(inMonth[0]).toBe(dateInMonth(month, 1))
+        for (let i = 1; i < grid.length; i++) expect(grid[i]).toBe(addDays(grid[i - 1]!, 1))
       }),
     )
   })

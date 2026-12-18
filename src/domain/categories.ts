@@ -5,7 +5,7 @@ import type {
   Recurrence,
   RecurrenceException,
 } from './entities'
-import { SYSTEM_CATEGORY_IDS } from './entities'
+import { CATEGORY_TYPES, SYSTEM_CATEGORY_IDS } from './entities'
 import type { Month } from './month'
 
 export class InvalidCategoryIdError extends Error {
@@ -308,4 +308,31 @@ function reassignExceptionCategory(
   if ('skip' in exception) return exception
   if (exception.override.categoryId !== fromId) return exception
   return { override: { ...exception.override, categoryId: toId } }
+}
+
+/** One category type and its categories, in the user's own order. */
+export type CategoryGroup = {
+  type: CategoryType
+  categories: Category[]
+}
+
+/**
+ * The categories grouped by type, in `CATEGORY_TYPES` order, each group sorted
+ * by the user's `order` — what a category picker lists.
+ *
+ * `only` scopes the result to one type, for a picker opened from one column.
+ * An empty group is dropped rather than drawn as a heading over nothing.
+ */
+export function groupCategoriesByType(
+  categories: readonly Category[],
+  only?: CategoryType,
+): CategoryGroup[] {
+  return CATEGORY_TYPES.filter((type) => only === undefined || type === only)
+    .map((type) => ({
+      type,
+      categories: categories
+        .filter((category) => category.type === type)
+        .toSorted((a, b) => a.order - b.order),
+    }))
+    .filter((group) => group.categories.length > 0)
 }
