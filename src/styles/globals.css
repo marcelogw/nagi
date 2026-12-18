@@ -23,6 +23,13 @@
    it stays a single place to change if the design ever marks "current" differently. */
 @custom-variant current-page (&[aria-current='page']);
 
+/* Radix's open/closed state on an overlay layer. Its `data-state` attribute is
+   not a bare flag, so Tailwind's `data-*` shorthand cannot reach it and the
+   alternative is `data-[state=open]:` on every layer of every overlay. Named
+   here once, like current-page above. */
+@custom-variant state-open (&[data-state='open']);
+@custom-variant state-closed (&[data-state='closed']);
+
 /* ============================================================================
    THE BRIDGE — token names that collide with a Tailwind theme namespace.
 
@@ -347,6 +354,16 @@
      name an animation and honour prefers-reduced-motion; it cannot draw the
      keyframe, which is below. */
   --animate-content-enter: content-enter var(--duration-base) var(--ease-settle);
+
+  /* Modal motion, design skill §8: the scrim fades, the panel rises and
+     settles in at --duration-slow, and both leave at --duration-base. `both`
+     holds the exit's last frame until Radix unmounts on animationend, so the
+     panel never flashes back for a frame. fade-in/fade-out are the panel's
+     reduced-motion form: opacity only, no travel. */
+  --animate-fade-in: fade-in var(--duration-slow) var(--ease-settle) both;
+  --animate-fade-out: fade-out var(--duration-base) var(--ease-settle) both;
+  --animate-modal-in: modal-in var(--duration-slow) var(--ease-settle) both;
+  --animate-modal-out: modal-out var(--duration-base) var(--ease-settle) both;
 }
 
 /* The one keyframe of the shell. `@keyframes` has no utility form — this is the
@@ -356,6 +373,35 @@
   from {
     opacity: 0;
     transform: translateY(var(--space-2));
+  }
+}
+
+/* The modal's keyframes. They animate `transform`, which composes with the
+   `translate` property Tailwind's -translate-y-1/2 centring writes, so the
+   panel rises from its own centred position instead of jumping to the top. */
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes fade-out {
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes modal-in {
+  from {
+    opacity: 0;
+    transform: translateY(var(--space-2)) scale(0.98);
+  }
+}
+
+@keyframes modal-out {
+  to {
+    opacity: 0;
+    transform: translateY(var(--space-2)) scale(0.98);
   }
 }
 
