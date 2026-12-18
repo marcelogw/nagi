@@ -85,6 +85,12 @@ export type ParsedAmount =
 /** Digits in a thousands group after the first one — `1.234.567`. */
 const DIGITS_PER_GROUP = 3
 
+/**
+ * A currency code (`BRL`) or the letter half of a symbol (the `R` of `R$`,
+ * once the `$` is gone) at the start or the end of a pasted amount.
+ */
+const CURRENCY_CODE_AT_ENDS = /^[A-Z]{1,3}(?=-?[\d.,])|(?<=[\d.,])[A-Z]{1,3}$/g
+
 /** The most cents digits an amount can carry. */
 const MAX_FRACTION_DIGITS = 2
 
@@ -96,14 +102,15 @@ const MAX_FRACTION_DIGITS = 2
  * of `.`/`,` is the thousands grouping, accepted only in well-formed groups of
  * three. So in pt-BR `1.234` is R$ 1.234,00 and `12.5` is invalid rather than
  * a guess, and in en `1.234` is invalid (three cents digits) rather than a
- * silent truncation. A pasted currency symbol, letters and spaces are ignored,
- * so `R$ 1.234,56` parses; a minus sign is accepted only in front. `-0` is
- * zero, never negative zero.
+ * silent truncation. Whitespace, currency signs and a currency code at either
+ * end are ignored, so a pasted `R$ 1.234,56` or `BRL 10` parses; any other
+ * letter makes the input invalid — `1o0` is a typo, not R$ 10,00. A minus sign
+ * is accepted only in front. `-0` is zero, never negative zero.
  */
 export function parseAmount(input: string, decimalSeparator: DecimalSeparator): ParsedAmount {
   if (input.trim() === '') return { status: 'empty' }
 
-  const compact = input.replace(/[\p{Sc}\p{L}\s]/gu, '')
+  const compact = input.replace(/[\p{Sc}\s]/gu, '').replace(CURRENCY_CODE_AT_ENDS, '')
   const negative = compact.startsWith('-')
   const unsigned = negative ? compact.slice(1) : compact
   const grouping = decimalSeparator === ',' ? '.' : ','

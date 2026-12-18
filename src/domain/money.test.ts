@@ -117,6 +117,8 @@ describe('parseAmount', () => {
     ['-1.234,56', -123456],
     ['R$ 5.000', 500000],
     ['R$ -50', -5000],
+    ['BRL 10', 1000],
+    ['10 BRL', 1000],
     ['  1000,5  ', 100050],
   ])('reads pt-BR input %o as %i cents', (input, expected) => {
     expect(parseAmount(input, ',')).toEqual(valid(expected))
@@ -138,6 +140,9 @@ describe('parseAmount', () => {
 
   it.each([
     ['abc', ','],
+    ['1o0', ','],
+    ['1e3', ','],
+    ['12abc', ','],
     ['-', ','],
     ['12.5', ','],
     ['1,2,3', ','],
