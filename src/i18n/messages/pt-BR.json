@@ -162,6 +162,69 @@
       "delete": "Excluir"
     }
   },
+  "entryForm": {
+    "createTitle": "Novo lançamento",
+    "editTitle": "Editar lançamento",
+    "description": "Registre uma entrada, uma despesa ou o que você guardou.",
+    "typeLabel": "Tipo",
+    "types": {
+      "income": "Entrada",
+      "expense": "Despesa",
+      "savings": "Guardou"
+    },
+    "amountLabel": "Valor",
+    "categoryLabel": "Categoria",
+    "dateLabel": "Data",
+    "nameLabel": "Descrição",
+    "namePlaceholder": "Ex.: Mercado do mês",
+    "repeatLabel": "Repete",
+    "repeat": {
+      "once": "Uma vez",
+      "monthly": "Todo mês"
+    },
+    "endLabel": "Termina",
+    "endNever": "Não termina",
+    "endIn": "Em {month}",
+    "hintOpen": "Todo dia {day}, a partir de {start}.",
+    "hintClosed": "Todo dia {day}, de {start} a {end}. {count, plural, =0 {Nenhum mês} one {# mês} other {# meses}}.",
+    "toRule": "Ao salvar, passa a se repetir todo dia {day}, a partir de {start}. Este lançamento vira o primeiro mês da regra.",
+    "toEntry": "Ao salvar, “{name}” fica só em {month} e some de {next} em diante.",
+    "toEntryLast": "Ao salvar, “{name}” fica em {month} como um lançamento único.",
+    "monthsBefore": "Os meses antes de {month} ficam como estão.",
+    "errors": {
+      "amountRequired": "Digite um valor.",
+      "amountUnreadable": "Digite um valor, como {example}.",
+      "amountNegative": "O valor não pode ser negativo.",
+      "categoryRequired": "Escolha uma categoria.",
+      "dateRequired": "Escolha uma data.",
+      "dateOutsideMonth": "Enquanto repete, a data fica em {month}.",
+      "nameRequired": "Preencha a descrição.",
+      "endBeforeStart": "Não pode terminar antes de {start}."
+    },
+    "cancel": "Cancelar",
+    "save": "Salvar",
+    "saveCompact": "Salvar lançamento"
+  },
+  "entryScope": {
+    "editTitle": "Salvar a mudança em “{name}”?",
+    "amountChange": "De {from} para {to}.",
+    "deleteTitle": "Excluir “{name}”?",
+    "deleteMessage": "Ele se repete todo mês desde {start}.",
+    "monthsBefore": "Os meses antes de {month} ficam como estão.",
+    "onlyMonth": "Só {month}",
+    "onwards": "{month} em diante",
+    "deleteAll": "Excluir todos",
+    "cancel": "Cancelar",
+    "skipped": "{name} pulado em {month}",
+    "skippedDescription": "Os outros meses continuam.",
+    "undo": "Desfazer"
+  },
+  "entryDelete": {
+    "title": "Excluir lançamento?",
+    "message": "Isso remove “{name}” ({amount}). Não dá para desfazer depois.",
+    "cancel": "Cancelar",
+    "confirm": "Excluir"
+  },
   "toast": {
     "label": "Notificação",
     "region": "Notificações ({hotkey})",

@@ -1,0 +1,141 @@
+import { CalendarX, Trash, Trash2 } from 'lucide-react'
+import { useTranslations } from 'use-intl'
+import { ConfirmAction, ConfirmDialog } from '@/components/overlays/ConfirmDialog'
+import type { EditTarget } from '@/domain/entry-form'
+import type { Month } from '@/domain/month'
+import type { RecurrenceOccurrence } from '@/domain/recurrence'
+import { useFormatters } from '@/i18n/formatters'
+import { useLedgerStore } from '@/stores/ledger-store'
+import { useToastStore } from '@/stores/toast-store'
+
+type DeleteEntryDialogProps = {
+  open: boolean
+  onOpenChange: (open: boolean) => void
+  /** The month on screen — for a rule's row, the month the deletion is about. */
+  month: Month
+  /** The row being deleted, as `EntryFormDialog` takes it. */
+  target: EditTarget
+}
+
+/**
+ * Deleting a row of the monthly view — the entry point for the rows' delete
+ * action. Takes the same `target` and `month` as `EntryFormDialog`.
+ *
+ * ```tsx
+ * <DeleteEntryDialog open={open} onOpenChange={setOpen} month={month}
+ *   target={{ kind: 'expense', row }} />
+ * ```
+ *
+ * A single entry (income, expense or savings) asks "Excluir lançamento?" and
+ * is gone (`overlays.card.html`). A rule's month asks the scope question (the
+ * card 147 canvas, "Escopo"): "Só <mês>" skips the month and shows a toast
+ * whose Desfazer puts back whatever the month held before; "<mês> em diante"
+ * ends the rule before the month — "Excluir todos" at its first month, where
+ * that deletes the rule.
+ */
+export function DeleteEntryDialog({ open, onOpenChange, month, target }: DeleteEntryDialogProps) {
+  if (target.kind !== 'savings' && target.row.source === 'rule') {
+    return (
+      <DeleteRuleMonthDialog
+        open={open}
+        onOpenChange={onOpenChange}
+        occurrence={target.row.occurrence}
+      />
+    )
+  }
+  return (
+    <DeleteSingleDialog open={open} onOpenChange={onOpenChange} month={month} target={target} />
+  )
+}
+
+function DeleteSingleDialog({ open, onOpenChange, target }: DeleteEntryDialogProps) {
+  const t = useTranslations('entryDelete')
+  const format = useFormatters()
+  const entry =
+    target.kind === 'savings'
+      ? target.entry
+      : target.row.source === 'entry'
+        ? target.row.entry
+        : null
+  if (entry === null) return null
+
+  function remove() {
+    const ledger = useLedgerStore.getState()
+    if (target.kind === 'savings') ledger.deleteSavingsEntry(target.entry.month, target.entry.id)
+    else if (entry !== null) ledger.deleteEntry(target.kind, entry.month, entry.id)
+  }
+
+  return (
+    <ConfirmDialog
+      open={open}
+      onOpenChange={onOpenChange}
+      icon={Trash2}
+      tone="danger"
+      title={t('title')}
+      message={t('message', { name: entry.name, amount: format.currency(entry.amount) })}
+      cancel={{ placement: 'footer', label: t('cancel') }}
+      data-testid="entry-delete"
+    >
+      <ConfirmAction variant="destructive" data-testid="entry-delete-confirm" onClick={remove}>
+        {t('confirm')}
+      </ConfirmAction>
+    </ConfirmDialog>
+  )
+}
+
+type DeleteRuleMonthDialogProps = {
+  open: boolean
+  onOpenChange: (open: boolean) => void
+  occurrence: RecurrenceOccurrence
+}
+
+function DeleteRuleMonthDialog({ open, onOpenChange, occurrence }: DeleteRuleMonthDialogProps) {
+  const t = useTranslations('entryScope')
+  const format = useFormatters()
+  const showToast = useToastStore((state) => state.show)
+  const { recurrence: rule, month, template } = occurrence
+  const atStart = month === rule.startMonth
+  const monthName = format.monthName(month)
+
+  function skip() {
+    const ledger = useLedgerStore.getState()
+    const previous = ledger.setRuleException(rule.id, month, { skip: true })
+    showToast({
+      icon: CalendarX,
+      message: t('skipped', { name: template.name, month: monthName }),
+      description: t('skippedDescription'),
+      action: {
+        label: t('undo'),
+        run: () => useLedgerStore.getState().setRuleException(rule.id, month, previous ?? null),
+      },
+    })
+  }
+
+  const since = t('deleteMessage', { start: format.monthShort(rule.startMonth) })
+
+  return (
+    <ConfirmDialog
+      open={open}
+      onOpenChange={onOpenChange}
+      icon={Trash}
+      tone="danger"
+      title={t('deleteTitle', { name: template.name })}
+      message={atStart ? since : `${since} ${t('monthsBefore', { month: monthName })}`}
+      cancel={{ placement: 'corner', label: t('cancel') }}
+      data-testid="entry-delete-scope"
+    >
+      <ConfirmAction variant="outline" data-testid="entry-delete-month" onClick={skip}>
+        {t('onlyMonth', { month: monthName })}
+      </ConfirmAction>
+      <ConfirmAction
+        variant="destructive"
+        data-testid="entry-delete-onwards"
+        onClick={() => useLedgerStore.getState().deleteRuleFrom(rule.id, month)}
+      >
+        {atStart
+          ? t('deleteAll')
+          : t('onwards', { month: format.monthName(month, { sentenceStart: true }) })}
+      </ConfirmAction>
+    </ConfirmDialog>
+  )
+}

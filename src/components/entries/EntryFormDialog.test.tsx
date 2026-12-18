@@ -1,0 +1,374 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { DEFAULT_CATEGORIES } from '@/domain/categories'
+import type { IsoDate } from '@/domain/date'
+import type { CategoryId, Expense, Recurrence } from '@/domain/entities'
+import type { EditTarget } from '@/domain/entry-form'
+import type { Uuid } from '@/domain/ids'
+import type { Cents } from '@/domain/money'
+import type { Month } from '@/domain/month'
+import { expandMonth } from '@/domain/recurrence'
+import { makeExpense, makeRecurrence } from '@/domain/testing/fixtures'
+import { render, screen, within } from '@/test/render'
+import { useCatalogStore } from '@/stores/catalog-store'
+import { useLedgerStore } from '@/stores/ledger-store'
+import { useSettingsStore } from '@/stores/settings-store'
+import { EntryFormDialog } from './EntryFormDialog'
+
+const m = (value: string) => value as Month
+const cents = (value: number) => value as Cents
+const DECEMBER = m('2026-12')
+const HOUSING = 'housing' as CategoryId
+
+/** Aluguel: R$ 2.400,00 on the 5th, every month since July 2026. */
+const RENT: Recurrence = makeRecurrence({
+  id: 'rent' as Uuid,
+  startMonth: m('2026-07'),
+  template: { name: 'Rent', day: 5, amount: cents(240000), categoryId: HOUSING },
+})
+
+function ruleTarget(rule: Recurrence, month: Month): EditTarget {
+  const [occurrence] = expandMonth([rule], month, m('2027-12'))
+  if (occurrence === undefined) throw new Error('no occurrence')
+  return { kind: 'expense', row: { source: 'rule', date: occurrence.date, occurrence } }
+}
+
+function entryTarget(entry: Expense): EditTarget {
+  return { kind: 'expense', row: { source: 'entry', date: entry.date, entry } }
+}
+
+function renderForm(target?: EditTarget, month: Month = DECEMBER) {
+  const onOpenChange = vi.fn()
+  const result = render(
+    <EntryFormDialog open onOpenChange={onOpenChange} month={month} target={target} />,
+  )
+  return { ...result, onOpenChange }
+}
+
+const ledger = () => useLedgerStore.getState()
+
+describe('EntryFormDialog', () => {
+  beforeEach(() => {
+    // Only Date: today is 16 December 2026. Timers stay real so Radix settles.
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date(2026, 11, 16, 10, 0))
+    useSettingsStore.setState({ currency: 'BRL' })
+    useCatalogStore.setState({ categories: [...DEFAULT_CATEGORIES] })
+    useLedgerStore.setState({
+      incomes: {},
+      expenses: {},
+      savingsEntries: {},
+      recurrences: [],
+      horizon: m('2027-12'),
+    })
+  })
+
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  async function pick(
+    user: ReturnType<typeof render>['user'],
+    field: string,
+    option: string,
+  ): Promise<void> {
+    await user.click(screen.getByRole('combobox', { name: field }))
+    await user.click(screen.getByRole('option', { name: option }))
+  }
+
+  async function save(user: ReturnType<typeof render>['user']) {
+    await user.click(screen.getByTestId('entry-form-save'))
+  }
+
+  describe('create', () => {
+    it('saves an expense once, dated today, and closes', async () => {
+      const { user, onOpenChange } = renderForm()
+
+      expect(screen.getByRole('dialog', { name: 'New entry' })).toBeInTheDocument()
+      expect(screen.getByRole('radio', { name: 'Expense' })).toBeChecked()
+
+      await user.type(screen.getByTestId('entry-amount'), '512.30')
+      await pick(user, 'Category', 'Groceries')
+      await user.type(screen.getByTestId('entry-name'), 'Monthly groceries')
+      await save(user)
+
+      const [entry] = ledger().expenses[DECEMBER] ?? []
+      expect(entry).toMatchObject({
+        name: 'Monthly groceries',
+        amount: 51230,
+        categoryId: 'groceries',
+        date: '2026-12-16',
+      })
+      expect(ledger().recurrences).toEqual([])
+      expect(onOpenChange).toHaveBeenCalledWith(false)
+    })
+
+    it('dates a new entry on the first of a month other than today’s', () => {
+      renderForm(undefined, m('2027-02'))
+
+      expect(screen.getByRole('button', { name: 'Date' })).toHaveTextContent('Feb 1, 2027')
+    })
+
+    it('saves an income every month as a rule, with the end and hint shown', async () => {
+      const { user } = renderForm()
+
+      await user.click(screen.getByText('Income'))
+      await user.type(screen.getByTestId('entry-amount'), '9800')
+      await pick(user, 'Category', 'Salary')
+      await user.type(screen.getByTestId('entry-name'), 'Salary')
+      await user.click(screen.getByText('Every month'))
+
+      expect(screen.getByText('On day 16 of every month, from Dec 2026.')).toBeInTheDocument()
+      await pick(user, 'Ends', 'Jun 2027')
+      expect(screen.getByRole('combobox', { name: 'Ends' })).toHaveTextContent('In Jun 2027')
+      expect(
+        screen.getByText('On day 16 of every month, from Dec 2026 to Jun 2027. 7 months.'),
+      ).toBeInTheDocument()
+
+      await save(user)
+
+      expect(ledger().incomes).toEqual({})
+      expect(ledger().recurrences).toEqual([
+        expect.objectContaining({
+          kind: 'income',
+          startMonth: '2026-12',
+          endMonth: '2027-06',
+          template: { name: 'Salary', day: 16, amount: 980000, categoryId: 'salary' },
+          exceptions: {},
+        }),
+      ])
+    })
+
+    it('saves Guardou as a confirmed savings entry, with no Repete', async () => {
+      const { user } = renderForm()
+
+      await user.click(screen.getByText('Saved'))
+      expect(screen.queryByRole('radiogroup', { name: 'Repeats' })).not.toBeInTheDocument()
+
+      await user.type(screen.getByTestId('entry-amount'), '300')
+      await pick(user, 'Category', 'Reserve')
+      await user.type(screen.getByTestId('entry-name'), 'Emergency fund')
+      await save(user)
+
+      const [entry] = ledger().savingsEntries[DECEMBER] ?? []
+      expect(entry).toMatchObject({ name: 'Emergency fund', amount: 30000, confirmed: true })
+      expect(entry).not.toHaveProperty('goalId')
+    })
+
+    it('offers only the chosen type’s categories, and drops the choice on a switch', async () => {
+      const { user } = renderForm()
+
+      await pick(user, 'Category', 'Groceries')
+      await user.click(screen.getByText('Income'))
+
+      const trigger = screen.getByRole('combobox', { name: 'Category' })
+      expect(trigger).toHaveTextContent('Choose a category')
+      await user.click(trigger)
+      const listbox = screen.getByRole('listbox')
+      expect(within(listbox).getByRole('option', { name: 'Salary' })).toBeInTheDocument()
+      expect(within(listbox).queryByRole('option', { name: 'Groceries' })).not.toBeInTheDocument()
+    })
+
+    it('names every missing field and writes nothing', async () => {
+      const { user, onOpenChange } = renderForm()
+
+      await save(user)
+
+      const alerts = screen.getAllByRole('alert').map((alert) => alert.textContent)
+      expect(alerts).toEqual(['Enter an amount.', 'Choose a category.', 'Give it a name.'])
+      expect(ledger().expenses).toEqual({})
+      expect(onOpenChange).not.toHaveBeenCalled()
+    })
+
+    it('tells an unreadable amount apart, in the reader’s shape', async () => {
+      const { user } = renderForm()
+
+      await user.type(screen.getByTestId('entry-amount'), '12abc')
+      await save(user)
+
+      expect(screen.getByText('Enter an amount, like 1,500.00.')).toBeInTheDocument()
+    })
+  })
+
+  describe('edit a single entry', () => {
+    const groceries = makeExpense({
+      id: 'groceries-dec' as Uuid,
+      month: DECEMBER,
+      date: '2026-12-12' as IsoDate,
+      name: 'Netflix',
+      amount: cents(5590),
+      categoryId: 'subscriptions' as CategoryId,
+    })
+
+    beforeEach(() => {
+      useLedgerStore.setState({ expenses: { [DECEMBER]: [groceries] } })
+    })
+
+    it('opens with its values and no type control, and saves a change', async () => {
+      const { user } = renderForm(entryTarget(groceries))
+
+      expect(screen.getByRole('dialog', { name: 'Edit entry' })).toBeInTheDocument()
+      expect(screen.queryByRole('radiogroup', { name: 'Type' })).not.toBeInTheDocument()
+      expect(screen.getByTestId('entry-name')).toHaveValue('Netflix')
+
+      await user.clear(screen.getByTestId('entry-name'))
+      await user.type(screen.getByTestId('entry-name'), 'Netflix 4K')
+      await save(user)
+
+      expect(ledger().expenses[DECEMBER]?.[0]).toMatchObject({
+        id: 'groceries-dec',
+        name: 'Netflix 4K',
+      })
+    })
+
+    it('announces the conversion to every month and makes the entry a rule’s first month', async () => {
+      const { user } = renderForm(entryTarget(groceries))
+
+      await user.click(screen.getByText('Every month'))
+
+      expect(screen.getByTestId('entry-conversion')).toHaveTextContent(
+        "When saved, it repeats on day 12 of every month, from Dec 2026. This entry becomes the rule's first month.",
+      )
+      await save(user)
+
+      // No scope question: the rule is new.
+      expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
+      expect(ledger().expenses[DECEMBER] ?? []).toEqual([])
+      expect(ledger().recurrences).toEqual([
+        expect.objectContaining({
+          startMonth: '2026-12',
+          endMonth: null,
+          template: expect.objectContaining({ name: 'Netflix', day: 12, amount: 5590 }),
+        }),
+      ])
+    })
+  })
+
+  describe("edit a rule's month", () => {
+    beforeEach(() => {
+      useLedgerStore.setState({ recurrences: [RENT] })
+    })
+
+    async function raiseRent(user: ReturnType<typeof render>['user']) {
+      const amount = screen.getByTestId('entry-amount')
+      await user.clear(amount)
+      await user.type(amount, '2550')
+      await save(user)
+    }
+
+    it('asks the scope past the first month, and "Only" writes an override', async () => {
+      const { user, onOpenChange } = renderForm(ruleTarget(RENT, DECEMBER))
+
+      expect(screen.getByRole('combobox', { name: 'Ends' })).toHaveTextContent("Doesn't end")
+      await raiseRent(user)
+
+      const scope = screen.getByRole('alertdialog', { name: 'Save the change to “Rent”?' })
+      expect(scope).toHaveAccessibleDescription(
+        'From R$2,400.00 to R$2,550.00. The months before December stay as they are.',
+      )
+      await user.click(within(scope).getByRole('button', { name: 'Only December' }))
+
+      expect(ledger().recurrences).toEqual([
+        { ...RENT, exceptions: { [DECEMBER]: { override: { amount: 255000 } } } },
+      ])
+      expect(onOpenChange).toHaveBeenCalledWith(false)
+    })
+
+    it('words the question in pt-BR as the canvas draws it', async () => {
+      const onOpenChange = vi.fn()
+      const { user } = render(
+        <EntryFormDialog
+          open
+          onOpenChange={onOpenChange}
+          month={DECEMBER}
+          target={ruleTarget(RENT, DECEMBER)}
+        />,
+        { locale: 'pt-BR' },
+      )
+
+      expect(screen.getByText('Todo dia 5, a partir de jul 2026.')).toBeInTheDocument()
+      const amount = screen.getByTestId('entry-amount')
+      await user.clear(amount)
+      await user.type(amount, '2550')
+      await user.click(screen.getByTestId('entry-form-save'))
+
+      const scope = screen.getByRole('alertdialog', { name: 'Salvar a mudança em “Rent”?' })
+      expect(scope).toHaveAccessibleDescription(
+        'De R$\u00a02.400,00 para R$\u00a02.550,00. Os meses antes de dezembro ficam como estão.',
+      )
+      expect(within(scope).getByRole('button', { name: 'Só dezembro' })).toBeInTheDocument()
+      expect(within(scope).getByRole('button', { name: 'Dezembro em diante' })).toBeInTheDocument()
+    })
+
+    it('"onwards" splits the rule at the month', async () => {
+      const { user } = renderForm(ruleTarget(RENT, DECEMBER))
+
+      await raiseRent(user)
+      await user.click(screen.getByRole('button', { name: 'December onwards' }))
+
+      const [before, after] = ledger().recurrences
+      expect(before).toMatchObject({ id: 'rent', endMonth: '2026-11' })
+      expect(after).toMatchObject({ startMonth: '2026-12', template: { amount: 255000 } })
+    })
+
+    it('the ✕ cancels the question and leaves the form open', async () => {
+      const { user, onOpenChange } = renderForm(ruleTarget(RENT, DECEMBER))
+
+      await raiseRent(user)
+      await user.click(screen.getByRole('button', { name: 'Cancel' }))
+
+      expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
+      expect(screen.getByRole('dialog', { name: 'Edit entry' })).toBeInTheDocument()
+      expect(ledger().recurrences).toEqual([RENT])
+      expect(onOpenChange).not.toHaveBeenCalled()
+    })
+
+    it('edits the whole rule at its first month, without asking', async () => {
+      const { user } = renderForm(ruleTarget(RENT, m('2026-07')))
+
+      await raiseRent(user)
+
+      expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
+      expect(ledger().recurrences).toEqual([
+        { ...RENT, template: { ...RENT.template, amount: 255000 } },
+      ])
+    })
+
+    it('moves only the end without asking', async () => {
+      const { user } = renderForm(ruleTarget(RENT, DECEMBER))
+
+      await pick(user, 'Ends', 'Jun 2027')
+      await save(user)
+
+      expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
+      expect(ledger().recurrences).toEqual([{ ...RENT, endMonth: '2027-06' }])
+    })
+
+    it('announces the conversion to once and leaves a single entry in the month', async () => {
+      const { user } = renderForm(ruleTarget(RENT, DECEMBER))
+
+      await user.click(screen.getByText('Once'))
+
+      expect(screen.getByTestId('entry-conversion')).toHaveTextContent(
+        'When saved, “Rent” stays only in December and leaves January onwards. The months before December stay as they are.',
+      )
+      await save(user)
+
+      expect(ledger().recurrences).toEqual([{ ...RENT, endMonth: '2026-11' }])
+      expect(ledger().expenses[DECEMBER]).toEqual([
+        expect.objectContaining({ name: 'Rent', amount: 240000, date: '2026-12-05' }),
+      ])
+    })
+
+    it('keeps a repeating month’s date inside the month', async () => {
+      const { user } = renderForm(ruleTarget(RENT, DECEMBER))
+
+      await user.click(screen.getByRole('button', { name: 'Date' }))
+      await user.click(screen.getByRole('button', { name: 'Next month' }))
+      await user.click(screen.getByRole('button', { name: /January 5, 2027/ }))
+      await save(user)
+
+      expect(screen.getByText('While it repeats, keep the date in December.')).toBeInTheDocument()
+      expect(ledger().recurrences).toEqual([RENT])
+    })
+  })
+})

@@ -162,6 +162,69 @@
       "delete": "Delete"
     }
   },
+  "entryForm": {
+    "createTitle": "New entry",
+    "editTitle": "Edit entry",
+    "description": "Record money in, money out, or money put aside.",
+    "typeLabel": "Type",
+    "types": {
+      "income": "Income",
+      "expense": "Expense",
+      "savings": "Saved"
+    },
+    "amountLabel": "Amount",
+    "categoryLabel": "Category",
+    "dateLabel": "Date",
+    "nameLabel": "Name",
+    "namePlaceholder": "e.g. Monthly groceries",
+    "repeatLabel": "Repeats",
+    "repeat": {
+      "once": "Once",
+      "monthly": "Every month"
+    },
+    "endLabel": "Ends",
+    "endNever": "Doesn't end",
+    "endIn": "In {month}",
+    "hintOpen": "On day {day} of every month, from {start}.",
+    "hintClosed": "On day {day} of every month, from {start} to {end}. {count, plural, one {# month} other {# months}}.",
+    "toRule": "When saved, it repeats on day {day} of every month, from {start}. This entry becomes the rule's first month.",
+    "toEntry": "When saved, “{name}” stays only in {month} and leaves {next} onwards.",
+    "toEntryLast": "When saved, “{name}” stays in {month} as a single entry.",
+    "monthsBefore": "The months before {month} stay as they are.",
+    "errors": {
+      "amountRequired": "Enter an amount.",
+      "amountUnreadable": "Enter an amount, like {example}.",
+      "amountNegative": "The amount can't be negative.",
+      "categoryRequired": "Choose a category.",
+      "dateRequired": "Pick a date.",
+      "dateOutsideMonth": "While it repeats, keep the date in {month}.",
+      "nameRequired": "Give it a name.",
+      "endBeforeStart": "It can't end before {start}."
+    },
+    "cancel": "Cancel",
+    "save": "Save",
+    "saveCompact": "Save entry"
+  },
+  "entryScope": {
+    "editTitle": "Save the change to “{name}”?",
+    "amountChange": "From {from} to {to}.",
+    "deleteTitle": "Delete “{name}”?",
+    "deleteMessage": "It repeats every month since {start}.",
+    "monthsBefore": "The months before {month} stay as they are.",
+    "onlyMonth": "Only {month}",
+    "onwards": "{month} onwards",
+    "deleteAll": "Delete all",
+    "cancel": "Cancel",
+    "skipped": "{name} skipped in {month}",
+    "skippedDescription": "The other months carry on.",
+    "undo": "Undo"
+  },
+  "entryDelete": {
+    "title": "Delete entry?",
+    "message": "This removes “{name}” ({amount}). It can't be undone afterwards.",
+    "cancel": "Cancel",
+    "confirm": "Delete"
+  },
   "toast": {
     "label": "Notification",
     "region": "Notifications ({hotkey})",
