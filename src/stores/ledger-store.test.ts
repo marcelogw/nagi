@@ -1,13 +1,30 @@
 import { del, get, keys, set } from 'idb-keyval'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { SYSTEM_CATEGORY_IDS, type CardId, type CategoryId, type Income } from '@/domain/entities'
+import {
+  SYSTEM_CATEGORY_IDS,
+  type CardId,
+  type CategoryId,
+  type Expense,
+  type Income,
+} from '@/domain/entities'
 import type { Uuid } from '@/domain/ids'
+import type { IsoDate } from '@/domain/date'
+import { validate } from '@/domain/invariants'
+import {
+  EntryNotFoundError,
+  RecurrenceNotFoundError,
+  type EntryDraft,
+  type RuleDraft,
+} from '@/domain/ledger'
+import type { Cents } from '@/domain/money'
 import { lastMonthOfYear, type Month } from '@/domain/month'
+import { MonthOutsideRecurrenceError } from '@/domain/recurrence'
 import {
   makeExpense,
   makeIncome,
   makeRecurrence,
   makeSavingsEntry,
+  systemCategories,
 } from '@/domain/testing/fixtures'
 import { LEDGER_STORAGE_KEY, LEDGER_STORE_VERSION, useLedgerStore } from './ledger-store'
 
@@ -202,6 +219,168 @@ describe('useLedgerStore', () => {
       const expenses = useLedgerStore.getState().expenses['2026-08' as Month]
       expect(expenses?.[0]?.cardId).toBe('itau')
       expect(expenses?.[1]?.cardId).toBeUndefined()
+    })
+  })
+
+  describe('entry and rule CRUD', () => {
+    const m = (value: string) => value as Month
+    const d = (value: string) => value as IsoDate
+    const store = () => useLedgerStore.getState()
+    const expenseDraft = (): EntryDraft<Expense> => {
+      const { id: _id, month: _m, createdAt: _c, updatedAt: _u, ...rest } = makeExpense()
+      return rest
+    }
+    const incomeDraft = (): EntryDraft<Income> => {
+      const { id: _id, month: _m, createdAt: _c, updatedAt: _u, ...rest } = makeIncome()
+      return rest
+    }
+    const ruleDraft = (overrides: Partial<RuleDraft> = {}): RuleDraft => ({
+      kind: 'expense',
+      startMonth: m('2026-01'),
+      endMonth: null,
+      template: makeRecurrence().template,
+      ...overrides,
+    })
+
+    it('creates an income and an expense in the month of their date, each in its own collection', () => {
+      const income = store().createEntry('income', { ...incomeDraft(), date: d('2026-09-10') })
+      const expense = store().createEntry('expense', expenseDraft())
+
+      expect(store().incomes[m('2026-09')]).toEqual([income])
+      expect(store().expenses[expense.month]).toEqual([expense])
+      expect(income.createdAt).toBe(income.updatedAt)
+      expect(income).not.toHaveProperty('recurrenceId')
+    })
+
+    it('updates an entry, moving updatedAt and never createdAt', async () => {
+      const entry = store().createEntry('expense', expenseDraft())
+      await new Promise((resolve) => setTimeout(resolve, 5))
+      store().updateEntry('expense', entry.month, entry.id, { name: 'Dinner' })
+
+      const [updated] = store().expenses[entry.month] ?? []
+      expect(updated?.name).toBe('Dinner')
+      expect(updated?.createdAt).toBe(entry.createdAt)
+      expect(updated?.updatedAt).not.toBe(entry.updatedAt)
+    })
+
+    it('deletes an entry, and refuses an unknown one without touching state', () => {
+      const entry = store().createEntry('income', incomeDraft())
+      store().deleteEntry('income', entry.month, entry.id)
+      expect(store().incomes).toEqual({})
+
+      const before = store().expenses
+      expect(() => store().deleteEntry('expense', entry.month, entry.id)).toThrow(
+        EntryNotFoundError,
+      )
+      expect(store().expenses).toBe(before)
+    })
+
+    it('creates a rule, and refuses one that ends before it starts', () => {
+      const rule = store().createRule(ruleDraft())
+      expect(store().recurrences).toEqual([rule])
+      expect(() => store().createRule(ruleDraft({ endMonth: m('2025-12') }))).toThrow(
+        MonthOutsideRecurrenceError,
+      )
+      expect(store().recurrences).toEqual([rule])
+    })
+
+    it('skips a month and undoes it back to the override that was there', () => {
+      const rule = store().createRule(ruleDraft())
+      const override = { override: { amount: 1 as Cents } }
+      expect(store().setRuleException(rule.id, m('2026-03'), override)).toBeUndefined()
+
+      const previous = store().setRuleException(rule.id, m('2026-03'), { skip: true })
+      expect(previous).toEqual(override)
+      store().setRuleException(rule.id, m('2026-03'), previous ?? null)
+      expect(store().recurrences[0]?.exceptions).toEqual({ [m('2026-03')]: override })
+
+      store().setRuleException(rule.id, m('2026-03'), null)
+      expect(store().recurrences[0]?.exceptions).toEqual({})
+    })
+
+    it('refuses an exception outside the rule, and an unknown rule', () => {
+      const rule = store().createRule(ruleDraft({ endMonth: m('2026-06') }))
+      expect(() => store().setRuleException(rule.id, m('2026-07'), { skip: true })).toThrow(
+        MonthOutsideRecurrenceError,
+      )
+      expect(() => store().setRuleException('ghost' as Uuid, m('2026-03'), null)).toThrow(
+        RecurrenceNotFoundError,
+      )
+    })
+
+    it('edits from a later month by splitting, and from the first month in place', () => {
+      const rule = store().createRule(ruleDraft())
+      const template = { ...rule.template, amount: 7 as Cents }
+
+      store().editRuleFrom(rule.id, m('2026-01'), template)
+      expect(store().recurrences).toEqual([{ ...rule, template }])
+
+      const later = { ...template, amount: 9 as Cents }
+      store().editRuleFrom(rule.id, m('2026-05'), later)
+      const [before, after] = store().recurrences
+      expect(before).toMatchObject({ id: rule.id, endMonth: '2026-04', template })
+      expect(after).toMatchObject({ startMonth: '2026-05', endMonth: null, template: later })
+    })
+
+    it('deletes from a later month by closing, and from the first month entirely', () => {
+      const rule = store().createRule(ruleDraft())
+      store().deleteRuleFrom(rule.id, m('2026-04'))
+      expect(store().recurrences[0]?.endMonth).toBe('2026-03')
+
+      store().deleteRuleFrom(rule.id, m('2026-01'))
+      expect(store().recurrences).toEqual([])
+    })
+
+    it("moves a rule's end", () => {
+      const rule = store().createRule(ruleDraft())
+      store().setRuleEnd(rule.id, m('2026-12'))
+      expect(store().recurrences[0]?.endMonth).toBe('2026-12')
+      store().setRuleEnd(rule.id, null)
+      expect(store().recurrences[0]?.endMonth).toBeNull()
+    })
+
+    it('converts a single entry into a rule, leaving its month one row', () => {
+      const entry = store().createEntry('expense', { ...expenseDraft(), date: d('2026-08-20') })
+      const rule = store().convertToRule('expense', entry.month, entry.id, null)
+
+      expect(store().expenses).toEqual({})
+      expect(store().recurrences).toEqual([rule])
+      expect(rule).toMatchObject({ kind: 'expense', startMonth: '2026-08', endMonth: null })
+      expect(rule.template.day).toBe(20)
+    })
+
+    it('converts a rule into a single entry at a month, closing the rule before it', () => {
+      const rule = store().createRule(
+        ruleDraft({ kind: 'income', template: makeRecurrence({ kind: 'income' }).template }),
+      )
+      const entry = store().convertToEntry(rule.id, m('2026-05'))
+
+      expect(store().incomes[m('2026-05')]).toEqual([entry])
+      expect(store().recurrences[0]?.endMonth).toBe('2026-04')
+
+      store().convertToEntry(rule.id, m('2026-01'))
+      expect(store().recurrences).toEqual([])
+      expect(Object.keys(store().incomes).toSorted()).toEqual(['2026-01', '2026-05'])
+    })
+
+    it('leaves state valid under invariant 15 after every conversion', () => {
+      const entry = store().createEntry('expense', expenseDraft())
+      const rule = store().convertToRule('expense', entry.month, entry.id, null)
+      store().convertToEntry(rule.id, m('2026-12'))
+
+      const { incomes, expenses, savingsEntries, recurrences, horizon } = store()
+      const result = validate({
+        categories: systemCategories(),
+        creditCards: [],
+        incomes,
+        expenses,
+        savingsEntries,
+        recurrences,
+        installments: [],
+        goals: [],
+        horizon,
+      })
+      expect(result).toEqual({ ok: true })
     })
   })
 })

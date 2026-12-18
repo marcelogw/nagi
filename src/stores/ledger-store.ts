@@ -3,15 +3,37 @@ import { persist } from 'zustand/middleware'
 import { immer } from 'zustand/middleware/immer'
 import { reassignEntriesCategory, reassignRecurrencesCategory } from '@/domain/categories'
 import { reassignEntriesCard, reassignRecurrencesCard } from '@/domain/creditCards'
+import { now } from '@/domain/date'
 import type {
   CardId,
   CategoryId,
   Expense,
   Income,
   Recurrence,
+  RecurrenceException,
+  RecurrenceTemplate,
   SavingsEntry,
 } from '@/domain/entities'
+import { newId, type Uuid } from '@/domain/ids'
+import {
+  addEntry,
+  clearException,
+  deleteRuleFrom as deleteRuleFromDomain,
+  editRuleFrom as editRuleFromDomain,
+  makeEntry,
+  makeRule,
+  removeEntry,
+  replaceRule,
+  requireEntry,
+  requireRule,
+  setRuleEnd as setRuleEndDomain,
+  updateEntry as updateEntryDomain,
+  type EntryChanges,
+  type EntryDraft,
+  type RuleDraft,
+} from '@/domain/ledger'
 import { lastMonthOfYear, type Month } from '@/domain/month'
+import { setException, toRecurring, toSingle } from '@/domain/recurrence'
 import { indexedDbAdapter } from '@/persistence/db'
 import { migrate } from '@/persistence/migrate'
 import { LEDGER_MIGRATIONS } from '@/persistence/migrations'
@@ -46,7 +68,58 @@ export type LedgerData = {
   horizon: Month
 }
 
+/** Income or expense — the two kinds a rule has, and the two entry collections the CRUD below serves. */
+export type EntryKind = Recurrence['kind']
+
+/** The stored entry of each kind. */
+export type EntryOf<K extends EntryKind> = K extends 'income' ? Income : Expense
+
+/** The `LedgerData` collection holding each kind's entries. */
+export const ENTRY_COLLECTION = {
+  income: 'incomes',
+  expense: 'expenses',
+} as const satisfies Record<EntryKind, keyof LedgerData>
+
 export type LedgerState = LedgerData & {
+  /** A single entry, filed under the month of its date. */
+  createEntry: <K extends EntryKind>(kind: K, draft: EntryDraft<EntryOf<K>>) => EntryOf<K>
+  /** Changes a single entry; a new date in another month moves it there. `undefined` clears an optional field. */
+  updateEntry: <K extends EntryKind>(
+    kind: K,
+    month: Month,
+    id: Uuid,
+    changes: EntryChanges<EntryOf<K>>,
+  ) => void
+  deleteEntry: (kind: EntryKind, month: Month, id: Uuid) => void
+
+  /** "Todo mês" on a new entry: a rule from its start month, with no exceptions. */
+  createRule: (draft: RuleDraft) => Recurrence
+  /**
+   * "Só <mês>": an override, a skip, or `null` to follow the rule again
+   * ("Restaurar"). Returns the month's previous exception, so a skip's Desfazer
+   * can put back exactly what was there.
+   */
+  setRuleException: (
+    id: Uuid,
+    month: Month,
+    exception: RecurrenceException | null,
+  ) => RecurrenceException | undefined
+  /** "<mês> em diante" on edit: the rule itself at its first month, a split after it. */
+  editRuleFrom: (id: Uuid, month: Month, template: RecurrenceTemplate) => void
+  /** "<mês> em diante" on delete: closes the rule at M−1, or deletes it at its first month. */
+  deleteRuleFrom: (id: Uuid, month: Month) => void
+  /** Moves the rule's end; asks no scope question. */
+  setRuleEnd: (id: Uuid, endMonth: Month | null) => void
+  /** Single → recurring: the entry becomes the first month of a new rule. */
+  convertToRule: (
+    kind: EntryKind,
+    month: Month,
+    entryId: Uuid,
+    endMonth: Month | null,
+  ) => Recurrence
+  /** Recurring → single at `month`: the rule closes at M−1 (or goes, at its first month), and M becomes an entry. */
+  convertToEntry: (id: Uuid, month: Month) => Income | Expense
+
   /** Reassigns every entry and recurrence reference from `fromId` to `toId` — used when a category is deleted. */
   reassignCategory: (fromId: CategoryId, toId: CategoryId) => void
   /** The same, for a card — used when a credit card is deleted, alongside `planning-store.reassignCard`. */
@@ -55,7 +128,7 @@ export type LedgerState = LedgerData & {
 
 export const useLedgerStore = create<LedgerState>()(
   persist(
-    immer<LedgerState>((set) => ({
+    immer<LedgerState>((set, get) => ({
       incomes: {},
       expenses: {},
       savingsEntries: {},
@@ -63,6 +136,92 @@ export const useLedgerStore = create<LedgerState>()(
       // A fresh install looks to the end of the current year; the user moves it
       // forward deliberately from there.
       horizon: lastMonthOfYear(),
+
+      // Every action computes from `get()` through `domain/ledger.ts` and only
+      // then writes: a domain error throws before `set`, so a refused change
+      // leaves the state exactly as it was.
+
+      createEntry: (kind, draft) => {
+        const entry = makeEntry(draft, newId(), now())
+        const key = ENTRY_COLLECTION[kind]
+        const next = addEntry<Income | Expense>(get()[key], entry)
+        set({ [key]: next })
+        return entry
+      },
+
+      updateEntry: (kind, month, id, changes) => {
+        const key = ENTRY_COLLECTION[kind]
+        const next = updateEntryDomain<Income | Expense>(get()[key], month, id, changes, now())
+        set({ [key]: next })
+      },
+
+      deleteEntry: (kind, month, id) => {
+        const key = ENTRY_COLLECTION[kind]
+        set({ [key]: removeEntry<Income | Expense>(get()[key], month, id) })
+      },
+
+      createRule: (draft) => {
+        const rule = makeRule(draft, newId())
+        set({ recurrences: [...get().recurrences, rule] })
+        return rule
+      },
+
+      setRuleException: (id, month, exception) => {
+        const rules = get().recurrences
+        const rule = requireRule(rules, id)
+        const previous = rule.exceptions[month]
+        const next =
+          exception === null ? clearException(rule, month) : setException(rule, month, exception)
+        set({ recurrences: replaceRule(rules, id, [next]) })
+        return previous
+      },
+
+      editRuleFrom: (id, month, template) => {
+        const rules = get().recurrences
+        const replacement = editRuleFromDomain(requireRule(rules, id), month, template, newId())
+        set({ recurrences: replaceRule(rules, id, replacement) })
+      },
+
+      deleteRuleFrom: (id, month) => {
+        const rules = get().recurrences
+        const replacement = deleteRuleFromDomain(requireRule(rules, id), month)
+        set({ recurrences: replaceRule(rules, id, replacement) })
+      },
+
+      setRuleEnd: (id, endMonth) => {
+        const rules = get().recurrences
+        set({
+          recurrences: replaceRule(rules, id, [setRuleEndDomain(requireRule(rules, id), endMonth)]),
+        })
+      },
+
+      convertToRule: (kind, month, entryId, endMonth) => {
+        const key = ENTRY_COLLECTION[kind]
+        const state = get()
+        const entry = requireEntry<Income | Expense>(state[key], month, entryId)
+        const source =
+          kind === 'income'
+            ? { kind: 'income' as const, entry: entry as Income }
+            : { kind: 'expense' as const, entry: entry as Expense }
+        const rule = toRecurring(source, endMonth, newId())
+        set({
+          [key]: removeEntry<Income | Expense>(state[key], month, entryId),
+          recurrences: [...state.recurrences, rule],
+        })
+        return rule
+      },
+
+      convertToEntry: (id, month) => {
+        const state = get()
+        const rule = requireRule(state.recurrences, id)
+        const { recurrence, entry } = toSingle(rule, month, newId(), now())
+        const key = ENTRY_COLLECTION[entry.kind]
+        set({
+          recurrences: replaceRule(state.recurrences, id, recurrence === null ? [] : [recurrence]),
+          [key]: addEntry<Income | Expense>(state[key], entry.entry),
+        })
+        return entry.entry
+      },
 
       reassignCategory: (fromId, toId) => {
         set((state) => {
