@@ -370,6 +370,20 @@
   --animate-fade-out-fast: fade-out var(--duration-fast) var(--ease-settle) both;
   --animate-modal-in: modal-in var(--duration-slow) var(--ease-settle) both;
   --animate-modal-out: modal-out var(--duration-base) var(--ease-settle) both;
+
+  /* Sheet motion, design skill §8: it slides in from its anchored edge at
+     --duration-slow and leaves the same way at --duration-base, the modal's
+     exit. Reduced motion reuses the modal's -fast fades. */
+  --animate-sheet-in-bottom: sheet-in-bottom var(--duration-slow) var(--ease-settle) both;
+  --animate-sheet-out-bottom: sheet-out-bottom var(--duration-base) var(--ease-settle) both;
+  --animate-sheet-in-right: sheet-in-right var(--duration-slow) var(--ease-settle) both;
+  --animate-sheet-out-right: sheet-out-right var(--duration-base) var(--ease-settle) both;
+  --animate-sheet-in-left: sheet-in-left var(--duration-slow) var(--ease-settle) both;
+  --animate-sheet-out-left: sheet-out-left var(--duration-base) var(--ease-settle) both;
+
+  /* The sheet's two dimensions — see tokens/spacing.css. */
+  --container-sheet: var(--sheet-width);
+  --spacing-sheet-max: var(--sheet-max-height);
 }
 
 /* The one keyframe of the shell. `@keyframes` has no utility form — this is the
@@ -408,6 +422,43 @@
   to {
     opacity: 0;
     transform: translateY(var(--space-2)) scale(var(--scale-98));
+  }
+}
+
+/* The sheet's keyframes: from fully off its anchored edge, and back. */
+@keyframes sheet-in-bottom {
+  from {
+    transform: translateY(100%);
+  }
+}
+
+@keyframes sheet-out-bottom {
+  to {
+    transform: translateY(100%);
+  }
+}
+
+@keyframes sheet-in-right {
+  from {
+    transform: translateX(100%);
+  }
+}
+
+@keyframes sheet-out-right {
+  to {
+    transform: translateX(100%);
+  }
+}
+
+@keyframes sheet-in-left {
+  from {
+    transform: translateX(-100%);
+  }
+}
+
+@keyframes sheet-out-left {
+  to {
+    transform: translateX(-100%);
   }
 }
 

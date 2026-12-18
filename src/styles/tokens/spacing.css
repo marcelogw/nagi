@@ -33,4 +33,10 @@
   --radius-xl: calc(var(--radius) + 4px); /* 16 — hero / outer shells */
   --radius-2xl: calc(var(--radius) + 10px); /* 22 — device / panel frames */
   --radius-full: 9999px; /* pills, avatars */
+
+  /* Sheet (components/overlays/Sheet). A side sheet is 420px wide — the
+     component's own default, not a step on any scale — and a bottom sheet
+     stops at 85% of the viewport so the page it rose from stays in sight. */
+  --sheet-width: 26.25rem; /* 420 */
+  --sheet-max-height: 85dvh;
 }
