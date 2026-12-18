@@ -1,9 +1,9 @@
 import fc from 'fast-check'
 import { describe, expect, it } from 'vitest'
 import type { Recurrence, RecurrenceTemplate } from './entities'
-import { SYSTEM_CATEGORY_IDS } from './entities'
+import { MAX_DAY_OF_MONTH, MIN_DAY_OF_MONTH, SYSTEM_CATEGORY_IDS } from './entities'
 import type { Cents } from './money'
-import { offset, range, type Month } from './month'
+import { diffMonths, offset, range, type Month } from './month'
 import type { Uuid } from './ids'
 import {
   closeAt,
@@ -14,10 +14,15 @@ import {
   occursIn,
   setException,
   splitAt,
+  toRecurring,
+  toSingle,
+  EntryAlreadyRecurringError,
   UndefinedOverrideKeyError,
+  type ConvertibleEntry,
 } from './recurrence'
 import { arbitraryLocalCents, arbitraryLocalMonth } from './testing/arbitraries'
-import { makeRecurrence } from './testing/fixtures'
+import { makeExpense, makeIncome, makeRecurrence } from './testing/fixtures'
+import { dateInMonth, type IsoDate, type Timestamp } from './date'
 
 /** Test-only cast for a literal that is already known to be well-formed. */
 const m = (value: string): Month => value as Month
@@ -72,7 +77,10 @@ describe('expand', () => {
 
   it('dates an overridden month on the override’s day', () => {
     const rule = setException(
-      makeRecurrence({ startMonth: m('2026-01'), template: { ...makeRecurrence().template, day: 5 } }),
+      makeRecurrence({
+        startMonth: m('2026-01'),
+        template: { ...makeRecurrence().template, day: 5 },
+      }),
       m('2026-03'),
       { override: { day: 20 } },
     )
@@ -333,13 +341,14 @@ function arbitraryRule(span: fc.Arbitrary<number | null>): fc.Arbitrary<Recurren
       span,
       amount: arbitraryLocalCents(),
       kind: fc.constantFrom<Recurrence['kind']>('income', 'expense'),
+      day: fc.integer({ min: MIN_DAY_OF_MONTH, max: MAX_DAY_OF_MONTH }),
     })
-    .map(({ startMonth, span: length, amount, kind }) =>
+    .map(({ startMonth, span: length, amount, kind, day }) =>
       makeRecurrence({
         kind,
         startMonth,
         endMonth: length === null ? null : offset(startMonth, length),
-        template: { name: 'Rule', day: 1, amount, categoryId: SYSTEM_CATEGORY_IDS[kind] },
+        template: { name: 'Rule', day, amount, categoryId: SYSTEM_CATEGORY_IDS[kind] },
       }),
     )
 }
@@ -437,6 +446,264 @@ describe('properties', () => {
 
         expect(asSwapped?.month).toBe(asIs?.month)
         expect(asSwapped?.template).toEqual<RecurrenceTemplate | undefined>(asIs?.template)
+      }),
+    )
+  })
+})
+
+const STAMP = '2026-12-17T12:00:00.000Z' as Timestamp
+const ENTRY_ID = uuid('entry-new')
+const RULE_ID = uuid('rule-new')
+
+// The generated months run to year 9900, so the properties below look as far
+// as a month can be written.
+const LAST_MONTH = m('9999-12')
+
+/** How many rows `month` shows: the rule's occurrence, if any, plus the entry, if it is that month's. */
+function rowsIn(recurrence: Recurrence | null, entry: ConvertibleEntry, month: Month): number {
+  const occurrence = recurrence === null ? 0 : expand(recurrence, month, LAST_MONTH) ? 1 : 0
+  return occurrence + (entry.entry.month === month ? 1 : 0)
+}
+
+describe('toRecurring', () => {
+  it('starts a rule in the entry’s month, on its day, with its fields', () => {
+    const entry = makeExpense({
+      month: m('2026-03'),
+      date: '2026-03-31' as IsoDate,
+      name: 'Gym',
+      description: 'Monthly',
+      amount: cents(9900),
+      cardId: 'card-1' as never,
+    })
+
+    const rule = toRecurring({ kind: 'expense', entry }, null, RULE_ID)
+
+    expect(rule).toEqual({
+      id: RULE_ID,
+      kind: 'expense',
+      startMonth: '2026-03',
+      endMonth: null,
+      exceptions: {},
+      template: {
+        name: 'Gym',
+        description: 'Monthly',
+        day: 31,
+        amount: 9900,
+        categoryId: entry.categoryId,
+        cardId: 'card-1',
+      },
+    })
+    expect(expand(rule, m('2026-04'), FAR_HORIZON)?.date).toBe('2026-04-30')
+  })
+
+  it('takes the end the form gives it', () => {
+    const entry = makeIncome({ month: m('2026-03'), date: '2026-03-05' as IsoDate })
+    expect(toRecurring({ kind: 'income', entry }, m('2026-08'), RULE_ID).endMonth).toBe('2026-08')
+  })
+
+  it('rejects an end before the entry’s month', () => {
+    const entry = makeIncome({ month: m('2026-03'), date: '2026-03-05' as IsoDate })
+    expect(() => toRecurring({ kind: 'income', entry }, m('2026-02'), RULE_ID)).toThrow(
+      MonthOutsideRecurrenceError,
+    )
+  })
+
+  it('rejects an entry that already belongs to a rule', () => {
+    const entry = makeIncome({ recurrenceId: uuid('r0') })
+    expect(() => toRecurring({ kind: 'income', entry }, null, RULE_ID)).toThrow(
+      EntryAlreadyRecurringError,
+    )
+  })
+})
+
+describe('toSingle', () => {
+  const rule = setException(
+    makeRecurrence({
+      startMonth: m('2026-01'),
+      endMonth: m('2026-12'),
+      template: { ...makeRecurrence().template, day: 10, cardId: 'card-1' as never },
+    }),
+    m('2026-05'),
+    { override: { amount: cents(1), day: 31 } },
+  )
+
+  it('closes the rule at M−1 and makes M an entry with the template in effect', () => {
+    const { recurrence, entry } = toSingle(rule, m('2026-05'), ENTRY_ID, STAMP)
+
+    expect(recurrence?.endMonth).toBe('2026-04')
+    expect(recurrence?.exceptions).toEqual({})
+    expect(entry).toEqual({
+      kind: 'expense',
+      entry: {
+        id: ENTRY_ID,
+        month: '2026-05',
+        date: '2026-05-31',
+        name: rule.template.name,
+        amount: 1,
+        categoryId: rule.template.categoryId,
+        cardId: 'card-1',
+        createdAt: STAMP,
+        updatedAt: STAMP,
+      },
+    })
+  })
+
+  it('deletes the rule when M is its first month', () => {
+    const { recurrence, entry } = toSingle(rule, m('2026-01'), ENTRY_ID, STAMP)
+    expect(recurrence).toBeNull()
+    expect(entry.entry.date).toBe('2026-01-10')
+  })
+
+  it('gives an income rule an income entry, with no card', () => {
+    const income = makeRecurrence({ kind: 'income', startMonth: m('2026-01') })
+    const { entry } = toSingle(income, m('2026-03'), ENTRY_ID, STAMP)
+    expect(entry.kind).toBe('income')
+    expect(entry.entry).not.toHaveProperty('cardId')
+  })
+
+  it('rejects a month outside the range or a skipped one', () => {
+    const skipped = setException(rule, m('2026-07'), { skip: true })
+    expect(() => toSingle(skipped, m('2026-07'), ENTRY_ID, STAMP)).toThrow(
+      MonthOutsideRecurrenceError,
+    )
+    expect(() => toSingle(rule, m('2025-12'), ENTRY_ID, STAMP)).toThrow(MonthOutsideRecurrenceError)
+    expect(() => toSingle(rule, m('2027-01'), ENTRY_ID, STAMP)).toThrow(MonthOutsideRecurrenceError)
+  })
+})
+
+// The exit criteria EPIC-005 names, each against the domain alone.
+describe('EPIC-005 exit criteria', () => {
+  const created = toRecurring(
+    {
+      kind: 'expense',
+      entry: makeExpense({
+        month: m('2026-01'),
+        date: '2026-01-15' as IsoDate,
+        amount: cents(5000),
+      }),
+    },
+    null,
+    RULE_ID,
+  )
+
+  it('create: a rule made from an entry expands into every month after it', () => {
+    for (const month of range(m('2026-01'), m('2026-12'))) {
+      expect(expand(created, month, FAR_HORIZON)?.template.amount).toBe(5000)
+    }
+  })
+
+  it('edit from the middle: months before keep the old amount, months after take the new', () => {
+    const [before, after] = splitAt(created, m('2026-06'), uuid('rule-2'))
+    const edited = { ...after, template: { ...after.template, amount: cents(7000) } }
+
+    expect(expandMonth([before, edited], m('2026-05'), FAR_HORIZON)[0]?.template.amount).toBe(5000)
+    expect(expandMonth([before, edited], m('2026-06'), FAR_HORIZON)[0]?.template.amount).toBe(7000)
+    expect(expandMonth([before, edited], m('2026-06'), FAR_HORIZON)).toHaveLength(1)
+  })
+
+  it('delete from the middle: the rule stops, the months before stay', () => {
+    const closed = closeAt(created, m('2026-05'))
+    expect(expand(closed, m('2026-05'), FAR_HORIZON)).not.toBeNull()
+    expect(expand(closed, m('2026-06'), FAR_HORIZON)).toBeNull()
+  })
+
+  it('convert both ways: single → recurring → single gives the entry back', () => {
+    const original = makeExpense({ month: m('2026-01'), date: '2026-01-15' as IsoDate })
+    const { recurrence, entry } = toSingle(
+      toRecurring({ kind: 'expense', entry: original }, null, RULE_ID),
+      m('2026-01'),
+      original.id,
+      original.createdAt,
+    )
+    expect(recurrence).toBeNull()
+    expect(entry.entry).toEqual({ ...original, updatedAt: original.createdAt })
+  })
+
+  it('expansion beyond 24 months', () => {
+    expect(expand(created, offset(m('2026-01'), 36), FAR_HORIZON)?.date).toBe('2029-01-15')
+  })
+})
+
+describe('conversion properties', () => {
+  const ruleAndMonth = arbitraryAnyRule().chain((rule) =>
+    fc.record({
+      rule: fc.constant(rule),
+      month: fc.integer({ min: 0, max: monthSpan(rule) }).map((n) => offset(rule.startMonth, n)),
+    }),
+  )
+
+  it('toSingle keeps every month before M exactly as it was', () => {
+    fc.assert(
+      fc.property(ruleAndMonth, ({ rule, month }) => {
+        const { recurrence } = toSingle(rule, month, ENTRY_ID, STAMP)
+        for (const earlier of range(rule.startMonth, offset(month, -1))) {
+          const was = expand(rule, earlier, LAST_MONTH)
+          const now = recurrence === null ? null : expand(recurrence, earlier, LAST_MONTH)
+          expect(now?.date).toBe(was?.date)
+          expect(now?.template).toEqual(was?.template)
+        }
+      }),
+    )
+  })
+
+  it('no month ever has two rows after toSingle, and M has exactly one', () => {
+    fc.assert(
+      fc.property(ruleAndMonth, ({ rule, month }) => {
+        const { recurrence, entry } = toSingle(rule, month, ENTRY_ID, STAMP)
+        expect(rowsIn(recurrence, entry, month)).toBe(1)
+        for (const any of range(rule.startMonth, offset(rule.startMonth, MAX_SPAN))) {
+          expect(rowsIn(recurrence, entry, any)).toBeLessThanOrEqual(1)
+        }
+      }),
+    )
+  })
+
+  it('single → recurring → single at its month returns the same entry', () => {
+    fc.assert(
+      fc.property(
+        arbitraryLocalMonth(),
+        fc.integer({ min: MIN_DAY_OF_MONTH, max: MAX_DAY_OF_MONTH }),
+        arbitraryLocalCents(),
+        fc.constantFrom<'income' | 'expense'>('income', 'expense'),
+        (month, day, amount, kind) => {
+          const fields = {
+            month,
+            date: dateInMonth(month, day),
+            amount,
+            categoryId: SYSTEM_CATEGORY_IDS[kind],
+          }
+          const source: ConvertibleEntry =
+            kind === 'income'
+              ? { kind, entry: makeIncome(fields) }
+              : { kind, entry: makeExpense(fields) }
+          const { recurrence, entry } = toSingle(
+            toRecurring(source, null, RULE_ID),
+            month,
+            source.entry.id,
+            source.entry.createdAt,
+          )
+          expect(recurrence).toBeNull()
+          expect(entry).toEqual({
+            kind,
+            entry: { ...source.entry, updatedAt: source.entry.createdAt },
+          })
+        },
+      ),
+    )
+  })
+
+  it('recurring → single → recurring at M covers the same months with one row each', () => {
+    fc.assert(
+      fc.property(ruleAndMonth, ({ rule, month }) => {
+        const { recurrence, entry } = toSingle(rule, month, ENTRY_ID, STAMP)
+        const reopened = toRecurring(entry, rule.endMonth, RULE_ID)
+        const rules = recurrence === null ? [reopened] : [recurrence, reopened]
+        for (const any of range(rule.startMonth, offset(rule.startMonth, MAX_SPAN))) {
+          expect(expandMonth(rules, any, LAST_MONTH).length).toBeLessThanOrEqual(1)
+          if (diffMonths(month, any) >= 0 && covers(rule, any)) {
+            expect(expandMonth(rules, any, LAST_MONTH)).toHaveLength(1)
+          }
+        }
       }),
     )
   })

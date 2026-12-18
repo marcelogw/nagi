@@ -1,5 +1,11 @@
-import { dateInMonth, type IsoDate } from './date'
-import type { Recurrence, RecurrenceException, RecurrenceTemplate } from './entities'
+import { dateInMonth, dayOfMonth, type IsoDate, type Timestamp } from './date'
+import type {
+  Expense,
+  Income,
+  Recurrence,
+  RecurrenceException,
+  RecurrenceTemplate,
+} from './entities'
 import type { Uuid } from './ids'
 import { diffMonths, previousMonth, type Month } from './month'
 
@@ -215,4 +221,114 @@ export function splitAt(rule: Recurrence, month: Month, nextId: Uuid): [Recurren
     exceptions: pickExceptions(rule, (key) => diffMonths(month, key) >= 0),
   }
   return [before, after]
+}
+
+/** The two entries a rule can be converted from or into. */
+export type ConvertibleEntry =
+  { kind: 'income'; entry: Income } | { kind: 'expense'; entry: Expense }
+
+/**
+ * Thrown when converting an entry that already belongs to a rule. Its month's
+ * row is that rule's occurrence; the conversion to make is `toSingle` on the
+ * rule, not a second rule over the same month.
+ */
+export class EntryAlreadyRecurringError extends Error {
+  readonly entryId: Uuid
+
+  constructor(entryId: Uuid) {
+    super(`Entry already belongs to a recurrence: ${entryId}`)
+    this.name = 'EntryAlreadyRecurringError'
+    this.entryId = entryId
+  }
+}
+
+/**
+ * Single → recurring: a rule starting in the entry's month, ending at
+ * `endMonth` (`null` — no end — by default in the form), on the entry's day.
+ * The caller removes the entry, whose month is now the rule's first occurrence,
+ * so the month still has one row (`docs/decisions.md`, "A single entry and a
+ * rule convert into each other at the month being edited").
+ *
+ * An `endMonth` before the entry's month is rejected: the rule would end
+ * before its first occurrence.
+ */
+export function toRecurring(
+  source: ConvertibleEntry,
+  endMonth: Month | null,
+  nextId: Uuid,
+): Recurrence {
+  const { entry } = source
+  if (entry.recurrenceId !== undefined) throw new EntryAlreadyRecurringError(entry.id)
+  if (endMonth !== null && diffMonths(entry.month, endMonth) < 0) {
+    throw new MonthOutsideRecurrenceError(endMonth)
+  }
+  const template: RecurrenceTemplate = {
+    name: entry.name,
+    day: dayOfMonth(entry.date),
+    amount: entry.amount,
+    categoryId: entry.categoryId,
+    ...(entry.description !== undefined && { description: entry.description }),
+    ...(source.kind === 'expense' &&
+      source.entry.cardId !== undefined && { cardId: source.entry.cardId }),
+    ...(entry.tagIds !== undefined && { tagIds: entry.tagIds }),
+  }
+  return {
+    id: nextId,
+    kind: source.kind,
+    startMonth: entry.month,
+    endMonth,
+    template,
+    exceptions: {},
+  }
+}
+
+/** What `toSingle` leaves: the rule as it now stands, or `null` once deleted, and the entry. */
+export type ToSingleResult = {
+  recurrence: Recurrence | null
+  entry: ConvertibleEntry
+}
+
+/**
+ * Recurring → single at `month`: the rule is closed at M−1 and M becomes a
+ * single entry holding the template in effect in M — override included — on
+ * that month's date. When M is the rule's first month there is nothing before
+ * it to keep, and the rule is deleted (`null`).
+ *
+ * M has to be a month the rule produces a row in: converting a month outside
+ * its range or a skipped one would make an entry the user never saw. The
+ * horizon is not consulted — M is a row on screen, so it is inside it.
+ *
+ * `entryId` and `now` are parameters, so this stays pure.
+ */
+export function toSingle(
+  rule: Recurrence,
+  month: Month,
+  entryId: Uuid,
+  now: Timestamp,
+): ToSingleResult {
+  if (!covers(rule, month) || isSkipped(rule, month)) {
+    throw new MonthOutsideRecurrenceError(month)
+  }
+  const template = effectiveTemplate(rule, month)
+  const common = {
+    id: entryId,
+    month,
+    date: dateInMonth(month, template.day),
+    name: template.name,
+    amount: template.amount,
+    categoryId: template.categoryId,
+    createdAt: now,
+    updatedAt: now,
+    ...(template.description !== undefined && { description: template.description }),
+    ...(template.tagIds !== undefined && { tagIds: template.tagIds }),
+  }
+  const entry: ConvertibleEntry =
+    rule.kind === 'income'
+      ? { kind: 'income', entry: common }
+      : {
+          kind: 'expense',
+          entry: { ...common, ...(template.cardId !== undefined && { cardId: template.cardId }) },
+        }
+  const recurrence = month === rule.startMonth ? null : closeAt(rule, previousMonth(month))
+  return { recurrence, entry }
 }
