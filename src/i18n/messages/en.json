@@ -135,5 +135,10 @@
   },
   "dialog": {
     "close": "Close"
+  },
+  "datePicker": {
+    "placeholder": "Pick a date",
+    "previousMonth": "Previous month",
+    "nextMonth": "Next month"
   }
 }

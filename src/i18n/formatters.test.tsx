@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest'
+import type { IsoDate } from '@/domain/date'
 import type { Month } from '@/domain/month'
 import { render, screen } from '@/test/render'
 import { useSettingsStore } from '@/stores/settings-store'
@@ -24,6 +25,14 @@ function MonthName({ month }: { month: Month }) {
   const format = useFormatters()
 
   return <output>{format.month(month)}</output>
+}
+
+function Day({ date }: { date: IsoDate }) {
+  const format = useFormatters()
+
+  return (
+    <output>{`${format.date(date)} | ${format.dateFull(date)} | ${format.weekdayShort(date)}`}</output>
+  )
 }
 
 const formatted = () => screen.getByRole('status')
@@ -112,6 +121,23 @@ describe('format.month', () => {
     render(<MonthName month={'2026-07' as Month} />, { locale: 'pt-BR' })
 
     expect(formatted()).toHaveTextContent('julho de 2026')
+  })
+})
+
+describe('format.date / dateFull / weekdayShort', () => {
+  it('names the day the string actually denotes, in the reader locale', () => {
+    // 1 July: a UTC parse would print 30 June in São Paulo.
+    render(<Day date={'2026-07-01' as IsoDate} />)
+
+    expect(formatted()).toHaveTextContent('Jul 1, 2026 | Wednesday, July 1, 2026 | Wed')
+  })
+
+  it('translates, and drops the abbreviation dot from the weekday', () => {
+    render(<Day date={'2026-07-01' as IsoDate} />, { locale: 'pt-BR' })
+
+    expect(formatted()).toHaveTextContent(
+      '1 de jul. de 2026 | quarta-feira, 1 de julho de 2026 | qua',
+    )
   })
 })
 

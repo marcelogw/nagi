@@ -1,6 +1,7 @@
 import { useMemo } from 'react'
 import { useFormatter, useLocale } from 'use-intl'
 import type { DecimalSeparator } from '@/domain/money'
+import { isoDateToDate, type IsoDate } from '@/domain/date'
 import { monthToDate, type Month } from '@/domain/month'
 import { useSettingsStore } from '@/stores/settings-store'
 
@@ -101,5 +102,19 @@ export function useFormatters() {
     /** The localised month name, via `monthToDate` — never `new Date(month)`. */
     month: (month: Month) =>
       format.dateTime(monthToDate(month), { year: 'numeric', month: 'long' }),
+
+    /** A calendar day as a field shows it — `16 Jul 2026`, in the locale's own order. */
+    date: (date: IsoDate) =>
+      format.dateTime(isoDateToDate(date), { day: 'numeric', month: 'short', year: 'numeric' }),
+
+    /** A calendar day in full — weekday included — for a screen reader naming one day of many. */
+    dateFull: (date: IsoDate) => format.dateTime(isoDateToDate(date), { dateStyle: 'full' }),
+
+    /**
+     * A weekday's short name for a calendar column — `Sun`, `dom` — with the
+     * abbreviation dot some locales add dropped, as the design draws it.
+     */
+    weekdayShort: (date: IsoDate) =>
+      format.dateTime(isoDateToDate(date), { weekday: 'short' }).replace('.', ''),
   }
 }
