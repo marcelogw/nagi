@@ -383,10 +383,6 @@
   --animate-sheet-out-right: sheet-out-right var(--duration-base) var(--ease-settle) both;
   --animate-sheet-in-left: sheet-in-left var(--duration-slow) var(--ease-settle) both;
   --animate-sheet-out-left: sheet-out-left var(--duration-base) var(--ease-settle) both;
-
-  /* The sheet's two dimensions — see tokens/spacing.css. */
-  --container-sheet: var(--sheet-width);
-  --spacing-sheet-max: var(--sheet-max-height);
 }
 
 /* The one keyframe of the shell. `@keyframes` has no utility form — this is the

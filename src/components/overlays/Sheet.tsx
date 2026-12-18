@@ -27,10 +27,10 @@ type SheetProps = {
 const PANEL: Record<SheetSide, string> = {
   // Flush to the bottom edge, rounded only on the corners facing the app.
   bottom:
-    'inset-x-0 bottom-0 max-h-sheet-max gap-4 rounded-t-xl border-x-0 border-b-0 px-5 pt-2 pb-5 state-open:animate-sheet-in-bottom state-closed:animate-sheet-out-bottom',
+    'inset-x-0 bottom-0 max-h-(--sheet-max-height) gap-4 rounded-t-xl border-x-0 border-b-0 px-5 pt-2 pb-5 state-open:animate-sheet-in-bottom state-closed:animate-sheet-out-bottom',
   right:
-    'inset-y-0 right-0 w-full max-w-sheet rounded-l-xl border-y-0 border-r-0 state-open:animate-sheet-in-right state-closed:animate-sheet-out-right',
-  left: 'inset-y-0 left-0 w-full max-w-sheet rounded-r-xl border-y-0 border-l-0 state-open:animate-sheet-in-left state-closed:animate-sheet-out-left',
+    'inset-y-0 right-0 w-full max-w-(--sheet-width) rounded-l-xl border-y-0 border-r-0 state-open:animate-sheet-in-right state-closed:animate-sheet-out-right',
+  left: 'inset-y-0 left-0 w-full max-w-(--sheet-width) rounded-r-xl border-y-0 border-l-0 state-open:animate-sheet-in-left state-closed:animate-sheet-out-left',
 }
 
 /**
