@@ -29,6 +29,8 @@ a new catalogue plus a registry entry and changes nothing in this file.
 | close | `closeAt(rule, month)` in `domain/recurrence.ts` — sets `endMonth`. An operation, not a field: the stored fact is `endMonth`, and the `At` here reads "at a month", unlike `createdAt`/`completedAt`, which are timestamps |
 | split | `splitAt(rule, month)` — closes the rule at M−1 and opens a new one at M. How "this and future" is stored; history is never rewritten |
 | horizon | `horizon` — the last month the app derives and navigates to |
+| repeat | `repeat` — the entry form's choice between `once` (a single entry) and `monthly` (a recurrence) |
+| scope | `scope` — which months an edit or a delete of one month of a recurrence covers: that `month` alone (an exception) or that month `onwards` (a split, or a close) |
 | name | `name` — what an entry is. Required on every entry |
 | description | `description` — optional detail on an entry, read in its info panel and by search |
 | monthly view | route `/months/$month`, destination id `months` |
@@ -65,6 +67,8 @@ is not a translation table and does not grow when the app gains a language.
 | Saiu | expense |
 | Guardou | savings entry |
 | Entrada · Despesa · Guardou | the entry form's three segments — the same three concepts the card calls Entrou · Saiu · Guardou |
+| Repete · Uma vez · Todo mês | repeat — `once`, `monthly` |
+| Só <mês> · <mês> em diante | scope — `month`, `onwards` |
 | Balde · Entrada · Despesa · Guardar | the category form's type control — category type and its three values |
 | Sobrou | net balance |
 | Meta | goal |
