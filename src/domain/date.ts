@@ -77,6 +77,11 @@ export function dayOfMonth(date: IsoDate): number {
   return parse(date)[2]
 }
 
+/** The month a valid date falls in — how an entry's `month` follows its `date`. */
+export function monthOfDate(date: IsoDate): Month {
+  return date.slice(0, 7) as Month
+}
+
 /**
  * The date that falls on `day` in `month`, clamped to the month's last day: day
  * 31 in April is 30 April, and in February the 28th or 29th. This is how a

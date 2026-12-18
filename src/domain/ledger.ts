@@ -1,0 +1,299 @@
+import { monthOfDate, type IsoDate, type Timestamp } from './date'
+import {
+  MAX_DAY_OF_MONTH,
+  MIN_DAY_OF_MONTH,
+  type Expense,
+  type Income,
+  type Recurrence,
+  type RecurrenceTemplate,
+} from './entities'
+import type { Uuid } from './ids'
+import { diffMonths, previousMonth, type Month } from './month'
+import {
+  closeAt,
+  expandMonth,
+  MonthOutsideRecurrenceError,
+  splitAt,
+  type RecurrenceOccurrence,
+} from './recurrence'
+
+/**
+ * Income and expense as the ledger store changes them: single entries kept in
+ * month buckets, and the rule actions the entry form's recurrence controls call
+ * (`docs/decisions.md`, "A recurring entry is made and changed from the entry
+ * form").
+ *
+ * Every function is pure and returns new values; ids and timestamps come in as
+ * parameters. A rule's rows are never stored — a month's read is its stored
+ * entries plus `expandMonth` (`docs/decisions.md`, "A rule's rows are derived,
+ * never stored"), so nothing here writes a `recurrenceId`.
+ */
+
+/** The two entries the ledger stores per month and a rule can expand into. */
+export type LedgerEntry = Income | Expense
+
+export type EntriesByMonth<T extends LedgerEntry> = Record<Month, T[]>
+
+/** Thrown when an entry id is not in the month it was looked up in. */
+export class EntryNotFoundError extends Error {
+  readonly id: Uuid
+
+  constructor(id: Uuid) {
+    super(`Entry not found: ${id}`)
+    this.name = 'EntryNotFoundError'
+    this.id = id
+  }
+}
+
+/** Thrown when a rule id resolves to no recurrence. */
+export class RecurrenceNotFoundError extends Error {
+  readonly id: Uuid
+
+  constructor(id: Uuid) {
+    super(`Recurrence not found: ${id}`)
+    this.name = 'RecurrenceNotFoundError'
+    this.id = id
+  }
+}
+
+/** Thrown when a template's day is not an integer from 1 to 31 (invariant 14). */
+export class InvalidDayError extends Error {
+  readonly day: number
+
+  constructor(day: number) {
+    super(`Day is not an integer in [${MIN_DAY_OF_MONTH}, ${MAX_DAY_OF_MONTH}]: ${day}`)
+    this.name = 'InvalidDayError'
+    this.day = day
+  }
+}
+
+// ------------------------------------------------------------------ entries
+
+/**
+ * What a caller supplies to create an entry. The month is not in it — it
+ * follows from the date, so the two cannot disagree — and neither is a
+ * `recurrenceId`: a rule's rows are derived, never stored.
+ */
+export type EntryDraft<T extends LedgerEntry> = Omit<
+  T,
+  'id' | 'month' | 'createdAt' | 'updatedAt' | 'recurrenceId'
+>
+
+/** What an edit may change: anything in the draft. */
+export type EntryChanges<T extends LedgerEntry> = Partial<EntryDraft<T>>
+
+/** A new entry from its draft, filed under the month of its date. */
+export function makeEntry<T extends LedgerEntry>(
+  draft: EntryDraft<T>,
+  id: Uuid,
+  now: Timestamp,
+): T {
+  return {
+    ...draft,
+    id,
+    month: monthOfDate(draft.date),
+    createdAt: now,
+    updatedAt: now,
+  } as T
+}
+
+/** The entry `id` in `month`, or `EntryNotFoundError`. */
+export function requireEntry<T extends LedgerEntry>(
+  byMonth: EntriesByMonth<T>,
+  month: Month,
+  id: Uuid,
+): T {
+  const entry = byMonth[month]?.find((e) => e.id === id)
+  if (entry === undefined) throw new EntryNotFoundError(id)
+  return entry
+}
+
+/** `entry` appended to its month's bucket. */
+export function addEntry<T extends LedgerEntry>(
+  byMonth: EntriesByMonth<T>,
+  entry: T,
+): EntriesByMonth<T> {
+  return { ...byMonth, [entry.month]: [...(byMonth[entry.month] ?? []), entry] }
+}
+
+/**
+ * The entry `id` taken out of `month`. A bucket left empty is dropped, so a
+ * month nobody wrote in has no key — the same as one never touched.
+ */
+export function removeEntry<T extends LedgerEntry>(
+  byMonth: EntriesByMonth<T>,
+  month: Month,
+  id: Uuid,
+): EntriesByMonth<T> {
+  requireEntry(byMonth, month, id)
+  const rest = (byMonth[month] ?? []).filter((e) => e.id !== id)
+  const { [month]: _dropped, ...others } = byMonth
+  return (rest.length === 0 ? others : { ...others, [month]: rest }) as EntriesByMonth<T>
+}
+
+/**
+ * The entry `id` in `month` with `changes` applied and `updatedAt` moved to
+ * `now`. A new date in another month moves the entry to that month's bucket,
+ * where it goes last; in the same month it keeps its place.
+ *
+ * A key set to `undefined` clears that optional field — the way a form says
+ * "no description" or "no card".
+ */
+export function updateEntry<T extends LedgerEntry>(
+  byMonth: EntriesByMonth<T>,
+  month: Month,
+  id: Uuid,
+  changes: EntryChanges<T>,
+  now: Timestamp,
+): EntriesByMonth<T> {
+  const current = requireEntry(byMonth, month, id)
+  const merged: Record<string, unknown> = { ...current, ...changes, updatedAt: now }
+  for (const [key, value] of Object.entries(changes)) {
+    if (value === undefined) delete merged[key]
+  }
+  const next = { ...merged, month: monthOfDate(merged.date as IsoDate) } as T
+  if (next.month === month) {
+    return {
+      ...byMonth,
+      [month]: (byMonth[month] ?? []).map((e) => (e.id === id ? next : e)),
+    }
+  }
+  return addEntry(removeEntry(byMonth, month, id), next)
+}
+
+// -------------------------------------------------------------------- rules
+
+/** The rule `id`, or `RecurrenceNotFoundError`. */
+export function requireRule(rules: readonly Recurrence[], id: Uuid): Recurrence {
+  const rule = rules.find((r) => r.id === id)
+  if (rule === undefined) throw new RecurrenceNotFoundError(id)
+  return rule
+}
+
+/**
+ * `rules` with the rule `id` replaced, in its place, by `replacement` — none to
+ * delete it, one to change it, two for a split.
+ */
+export function replaceRule(
+  rules: readonly Recurrence[],
+  id: Uuid,
+  replacement: readonly Recurrence[],
+): Recurrence[] {
+  requireRule(rules, id)
+  return rules.flatMap((r) => (r.id === id ? replacement : [r]))
+}
+
+function assertDay(template: Partial<RecurrenceTemplate>): void {
+  const { day } = template
+  if (
+    day !== undefined &&
+    (!Number.isInteger(day) || day < MIN_DAY_OF_MONTH || day > MAX_DAY_OF_MONTH)
+  ) {
+    throw new InvalidDayError(day)
+  }
+}
+
+function assertEndNotBeforeStart(startMonth: Month, endMonth: Month | null): void {
+  if (endMonth !== null && diffMonths(startMonth, endMonth) < 0) {
+    throw new MonthOutsideRecurrenceError(endMonth)
+  }
+}
+
+/** What a caller supplies to create a rule from the entry form. */
+export type RuleDraft = Pick<Recurrence, 'kind' | 'startMonth' | 'endMonth' | 'template'>
+
+/**
+ * A new rule with no exceptions. An end before the start is rejected — the
+ * rule would end before its first occurrence — and so is a day outside 1–31.
+ */
+export function makeRule(draft: RuleDraft, id: Uuid): Recurrence {
+  assertDay(draft.template)
+  assertEndNotBeforeStart(draft.startMonth, draft.endMonth)
+  return { ...draft, id, exceptions: {} }
+}
+
+/**
+ * Moves the rule's end — later, earlier or to none. It is a property of the
+ * rule, not of a month, so it asks no scope question (`docs/decisions.md`). An
+ * end before the start is rejected, and exceptions past the new end are
+ * dropped, as `closeAt` drops them.
+ */
+export function setRuleEnd(rule: Recurrence, endMonth: Month | null): Recurrence {
+  assertEndNotBeforeStart(rule.startMonth, endMonth)
+  if (endMonth === null) return { ...rule, endMonth }
+  return closeAt({ ...rule, endMonth: null }, endMonth)
+}
+
+/**
+ * "<mês> em diante" on edit: from `month` on, the rule has `template`. At the
+ * rule's first month that is the whole rule, so it is changed in place; later,
+ * the rule is split at `month` and the new half gets the template. Months
+ * before `month` keep their rows as they were.
+ *
+ * Returns what replaces the rule: one rule, or the two halves of a split.
+ */
+export function editRuleFrom(
+  rule: Recurrence,
+  month: Month,
+  template: RecurrenceTemplate,
+  nextId: Uuid,
+): Recurrence[] {
+  assertDay(template)
+  if (month === rule.startMonth) return [{ ...rule, template }]
+  const [before, after] = splitAt(rule, month, nextId)
+  return [before, { ...after, template }]
+}
+
+/**
+ * "<mês> em diante" on delete: the rule ends at the month before `month`. At
+ * the rule's first month nothing is left, and the rule is deleted (`[]`).
+ */
+export function deleteRuleFrom(rule: Recurrence, month: Month): Recurrence[] {
+  if (month === rule.startMonth) return []
+  return [closeAt(rule, previousMonth(month))]
+}
+
+/**
+ * "Restaurar" and the skip's Desfazer: the month follows the rule again. A
+ * month with no exception is left as it is.
+ */
+export function clearException(rule: Recurrence, month: Month): Recurrence {
+  if (rule.exceptions[month] === undefined) return rule
+  const { [month]: _cleared, ...exceptions } = rule.exceptions
+  return { ...rule, exceptions: exceptions as Recurrence['exceptions'] }
+}
+
+// --------------------------------------------------------------------- read
+
+/** One row of a month's income or expense list: a stored entry, or a rule's occurrence. */
+export type MonthRow<T extends LedgerEntry> =
+  | { source: 'entry'; date: IsoDate; entry: T }
+  | { source: 'rule'; date: IsoDate; occurrence: RecurrenceOccurrence }
+
+/**
+ * A month's rows of one kind: its stored entries and the occurrences of the
+ * rules of that kind, each once, in date order. Entries come before
+ * occurrences on the same date, and each keeps its own order otherwise.
+ *
+ * Counting once is the invariant's job, not this function's: a stored entry
+ * is never its rule's occurrence (invariant 15), so the two sets are disjoint.
+ */
+export function monthRows<T extends LedgerEntry>(
+  entries: readonly T[] | undefined,
+  rules: readonly Recurrence[],
+  kind: Recurrence['kind'],
+  month: Month,
+  horizon: Month,
+): MonthRow<T>[] {
+  const stored = (entries ?? []).map((entry): MonthRow<T> => ({
+    source: 'entry',
+    date: entry.date,
+    entry,
+  }))
+  const derived = expandMonth(
+    rules.filter((r) => r.kind === kind),
+    month,
+    horizon,
+  ).map((occurrence): MonthRow<T> => ({ source: 'rule', date: occurrence.date, occurrence }))
+  return [...stored, ...derived].toSorted((a, b) => a.date.localeCompare(b.date))
+}

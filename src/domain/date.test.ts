@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { arbitraryLocalIsoDate, arbitraryLocalMonth } from './testing/arbitraries'
 import {
   dateInMonth,
+  monthOfDate,
   dayOfMonth,
   InvalidIsoDateError,
   isIsoDate,
@@ -159,6 +160,17 @@ describe('properties', () => {
         const isLeapYear = year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0)
         const feb29 = `${String(year).padStart(4, '0')}-02-29`
         expect(isIsoDate(feb29)).toBe(isLeapYear)
+      }),
+    )
+  })
+})
+
+describe('monthOfDate', () => {
+  it('is the month a date falls in, and round-trips through dateInMonth', () => {
+    fc.assert(
+      fc.property(arbitraryLocalIsoDate(), (date) => {
+        const month = monthOfDate(date)
+        expect(dateInMonth(month, Number(date.slice(8)))).toBe(date)
       }),
     )
   })
