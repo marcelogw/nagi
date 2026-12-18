@@ -158,12 +158,14 @@ export function defaultEntryDate(month: Month, today: IsoDate): IsoDate {
 
 /**
  * The months "Termina" offers: from the rule's first month to the horizon — a
- * month past it is one nobody can navigate to — stretched to a stored end
- * beyond the horizon, so an imported rule's end is never shown as another.
+ * month past it is one nobody can navigate to. A stored end outside that run
+ * is kept on the list, so the field never shows an end the rule does not have;
+ * one before the start is refused on save (`beforeStart`).
  */
 export function endMonthOptions(start: Month, horizon: Month, current: Month | null): Month[] {
   const last = current !== null && diffMonths(horizon, current) > 0 ? current : horizon
-  return diffMonths(start, last) < 0 ? [] : range(start, last)
+  const run = diffMonths(start, last) < 0 ? [] : range(start, last)
+  return current !== null && diffMonths(start, current) < 0 ? [current, ...run] : run
 }
 
 /** How many months a rule from `start` to `end` covers, both included. */
@@ -373,4 +375,50 @@ export function conversionOf(target: EditTarget | undefined, repeat: Repeat): Co
   if (target === undefined || target.kind === 'savings') return null
   if (target.row.source === 'entry') return repeat === 'monthly' ? 'toRule' : null
   return repeat === 'once' ? 'toEntry' : null
+}
+
+/**
+ * The values the form opens with. A new entry is an expense, once, on
+ * `defaultEntryDate`; an edit opens with its own values — a rule's month with
+ * that month's template in effect, repeating, and the rule's end.
+ */
+export function formValuesOf(
+  target: EditTarget | undefined,
+  month: Month,
+  today: IsoDate,
+): EntryFormValues {
+  if (target === undefined) {
+    return {
+      type: 'expense',
+      amount: { status: 'empty' },
+      categoryId: null,
+      date: defaultEntryDate(month, today),
+      name: '',
+      repeat: 'once',
+      endMonth: null,
+    }
+  }
+  const once = { repeat: 'once' as const, endMonth: null }
+  if (target.kind === 'savings') {
+    const { entry } = target
+    return { type: 'savings', ...valuesOfFields(entry), ...once }
+  }
+  const { row } = target
+  if (row.source === 'entry') return { type: target.kind, ...valuesOfFields(row.entry), ...once }
+  const { occurrence } = row
+  return {
+    type: target.kind,
+    ...valuesOfFields(occurrenceFields(occurrence)),
+    repeat: 'monthly',
+    endMonth: occurrence.recurrence.endMonth,
+  }
+}
+
+function valuesOfFields(fields: FormFields) {
+  return {
+    amount: { status: 'valid', cents: fields.amount } satisfies ParsedAmount,
+    categoryId: fields.categoryId,
+    date: fields.date,
+    name: fields.name,
+  }
 }

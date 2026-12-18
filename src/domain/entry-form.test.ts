@@ -6,6 +6,7 @@ import {
   defaultEntryDate,
   editedTemplate,
   endMonthOptions,
+  formValuesOf,
   monthsCovered,
   overrideFor,
   planSave,
@@ -171,6 +172,14 @@ describe('endMonthOptions', () => {
   it('runs from the start to the horizon', () => {
     expect(endMonthOptions(m('2026-10'), m('2026-12'), null)).toEqual([
       '2026-10',
+      '2026-11',
+      '2026-12',
+    ])
+  })
+
+  it('keeps a stored end before the start on the list, so the field can show it', () => {
+    expect(endMonthOptions(m('2026-11'), m('2026-12'), m('2026-09'))).toEqual([
+      '2026-09',
       '2026-11',
       '2026-12',
     ])
@@ -478,5 +487,63 @@ describe('conversionOf', () => {
   it('never applies to a new entry or a savings entry', () => {
     expect(conversionOf(undefined, 'monthly')).toBeNull()
     expect(conversionOf({ kind: 'savings', entry: makeSavingsEntry() }, 'monthly')).toBeNull()
+  })
+})
+
+describe('formValuesOf', () => {
+  const today = d('2026-07-16')
+
+  it('opens a new entry as an expense, once, dated in the month on screen', () => {
+    expect(formValuesOf(undefined, m('2026-07'), today)).toEqual({
+      type: 'expense',
+      amount: { status: 'empty' },
+      categoryId: null,
+      date: '2026-07-16',
+      name: '',
+      repeat: 'once',
+      endMonth: null,
+    })
+    expect(formValuesOf(undefined, m('2026-09'), today).date).toBe('2026-09-01')
+  })
+
+  it('opens a stored entry and a savings entry with their own values, once', () => {
+    const entry = makeIncome()
+    expect(
+      formValuesOf(
+        { kind: 'income', row: { source: 'entry', date: entry.date, entry } },
+        entry.month,
+        today,
+      ),
+    ).toEqual({
+      type: 'income',
+      amount: { status: 'valid', cents: entry.amount },
+      categoryId: entry.categoryId,
+      date: entry.date,
+      name: entry.name,
+      repeat: 'once',
+      endMonth: null,
+    })
+    const saved = makeSavingsEntry()
+    expect(formValuesOf({ kind: 'savings', entry: saved }, saved.month, today)).toMatchObject({
+      type: 'savings',
+      name: saved.name,
+    })
+  })
+
+  it("opens a rule's month with that month's template, repeating, and the rule's end", () => {
+    const rule = makeRecurrence({
+      startMonth: m('2026-01'),
+      endMonth: m('2026-12'),
+      exceptions: { [m('2026-03')]: { override: { amount: cents(7) } } },
+    })
+    expect(formValuesOf(occurrenceTarget(rule, m('2026-03')), m('2026-03'), today)).toEqual({
+      type: 'expense',
+      amount: { status: 'valid', cents: 7 },
+      categoryId: rule.template.categoryId,
+      date: '2026-03-01',
+      name: 'Rent',
+      repeat: 'monthly',
+      endMonth: '2026-12',
+    })
   })
 })
