@@ -186,7 +186,7 @@
     "endNever": "Doesn't end",
     "endIn": "In {month}",
     "hintOpen": "On day {day} of every month, from {start}.",
-    "hintClosed": "On day {day} of every month, from {start} to {end}. {count, plural, one {# month} other {# months}}.",
+    "hintClosed": "On day {day} of every month, from {start} to {end}. {count, plural, =0 {No months} one {# month} other {# months}}.",
     "toRule": "When saved, it repeats on day {day} of every month, from {start}. This entry becomes the rule's first month.",
     "toEntry": "When saved, “{name}” stays only in {month} and leaves {next} onwards.",
     "toEntryLast": "When saved, “{name}” stays in {month} as a single entry.",

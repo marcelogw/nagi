@@ -215,7 +215,7 @@
     "onwards": "{month} em diante",
     "deleteAll": "Excluir todos",
     "cancel": "Cancelar",
-    "skipped": "{name} pulado em {month}",
+    "skipped": "{name}: {month} pulado",
     "skippedDescription": "Os outros meses continuam.",
     "undo": "Desfazer"
   },
