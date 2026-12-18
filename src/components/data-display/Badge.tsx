@@ -66,7 +66,10 @@ type BadgeProps = {
  * anchored to the chip's own right edge and never wider than the chip, so it
  * grows back over this chip's label, never sideways into the next chip — a
  * tap meant for a neighbour must not remove this one. Vertically it reaches
- * the floor; a layout that wraps chips keeps its rows `gap-3` apart.
+ * the floor, about 9px past a chip's top and bottom, so a layout that wraps
+ * chips keeps its rows `gap-5` apart — closer, and a tap under one row would
+ * land on the next row's remove target. Over a chip narrower than 44px the
+ * whole chip is the target; a chip has no other action, so nothing is lost.
  */
 export function Badge({
   variant = 'neutral',
