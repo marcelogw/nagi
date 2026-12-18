@@ -103,7 +103,7 @@ export function Sheet({
           <header
             className={cn(
               'flex shrink-0 items-start gap-4',
-              bottom ? 'items-center' : 'border-b p-5',
+              bottom ? 'items-center' : 'border-b border-border p-5',
             )}
           >
             <div className="flex min-w-0 flex-1 flex-col gap-1">
@@ -132,7 +132,12 @@ export function Sheet({
           </div>
 
           {footer ? (
-            <footer className={cn('flex shrink-0 justify-end gap-3', !bottom && 'border-t p-5')}>
+            <footer
+              className={cn(
+                'flex shrink-0 justify-end gap-3',
+                !bottom && 'border-t border-border p-5',
+              )}
+            >
               {footer}
             </footer>
           ) : null}

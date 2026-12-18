@@ -245,7 +245,7 @@ export function ListRow({
               <MenuPrimitive.Content
                 align="end"
                 sideOffset={4}
-                className="z-50 min-w-40 rounded-md border bg-surface p-1 shadow-lg state-open:animate-fade-in state-closed:animate-fade-out motion-reduce:state-open:animate-fade-in-fast motion-reduce:state-closed:animate-fade-out-fast"
+                className="z-50 min-w-40 rounded-md border border-border bg-surface p-1 shadow-lg state-open:animate-fade-in state-closed:animate-fade-out motion-reduce:state-open:animate-fade-in-fast motion-reduce:state-closed:animate-fade-out-fast"
               >
                 {actions.map((action) => {
                   const Icon = ICON[action]

@@ -144,7 +144,7 @@ export function DatePicker({ label, value, onChange, placeholder, id }: DatePick
             align="start"
             sideOffset={8}
             aria-label={label}
-            className="z-50 w-66 rounded-lg border bg-surface p-4 shadow-lg outline-none state-open:animate-fade-in state-closed:animate-fade-out motion-reduce:state-open:animate-fade-in-fast motion-reduce:state-closed:animate-fade-out-fast"
+            className="z-50 w-74.5 rounded-lg border border-border bg-surface p-4 shadow-lg outline-none state-open:animate-fade-in state-closed:animate-fade-out motion-reduce:state-open:animate-fade-in-fast motion-reduce:state-closed:animate-fade-out-fast"
             onOpenAutoFocus={(event) => {
               // Land on the chosen day, not on "previous month".
               event.preventDefault()
