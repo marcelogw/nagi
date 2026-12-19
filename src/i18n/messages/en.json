@@ -229,5 +229,36 @@
     "label": "Notification",
     "region": "Notifications ({hotkey})",
     "dismiss": "Dismiss"
+  },
+  "monthlyView": {
+    "title": "Monthly view",
+    "subtitle": "Your income, expenses and allocations for the month.",
+    "new": "New entry",
+    "columns": {
+      "income": "Income",
+      "expense": "Expenses"
+    },
+    "groupCount": "({count})",
+    "rowMeta": "{date} · {category}",
+    "empty": {
+      "title": "{month} is still empty",
+      "message": "Nothing has been entered this month. Add your income and spending to see how the month is closing."
+    },
+    "info": {
+      "description": "The details of this entry.",
+      "amount": "Amount",
+      "repeats": "Repeats",
+      "repeatsDay": "Every month on day {day}",
+      "since": "Since",
+      "ends": "Ends",
+      "endsNever": "Doesn't end",
+      "differing": "Months that differ",
+      "overridden": "{month} · {amount}",
+      "ruleSays": "The rule says {amount}",
+      "skipped": "{month} · Skipped",
+      "skippedNote": "Not counted in the month",
+      "restore": "Restore",
+      "restoreLabel": "Restore {month}"
+    }
   }
 }

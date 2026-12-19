@@ -229,5 +229,36 @@
     "label": "Notificação",
     "region": "Notificações ({hotkey})",
     "dismiss": "Dispensar"
+  },
+  "monthlyView": {
+    "title": "Visão Mensal",
+    "subtitle": "Sua renda, despesas e alocações do mês.",
+    "new": "Novo lançamento",
+    "columns": {
+      "income": "Entradas",
+      "expense": "Despesas"
+    },
+    "groupCount": "({count})",
+    "rowMeta": "{date} · {category}",
+    "empty": {
+      "title": "{month} ainda está vazio",
+      "message": "Nada foi lançado neste mês. Adicione sua renda e seus gastos para ver como o mês está fechando."
+    },
+    "info": {
+      "description": "Os detalhes deste lançamento.",
+      "amount": "Valor",
+      "repeats": "Repete",
+      "repeatsDay": "Todo dia {day}",
+      "since": "Desde",
+      "ends": "Termina",
+      "endsNever": "Não termina",
+      "differing": "Meses diferentes",
+      "overridden": "{month} · {amount}",
+      "ruleSays": "A regra diz {amount}",
+      "skipped": "{month} · Pulado",
+      "skippedNote": "Não entra no mês",
+      "restore": "Restaurar",
+      "restoreLabel": "Restaurar {month}"
+    }
   }
 }

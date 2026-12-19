@@ -56,6 +56,16 @@
   --confirm-width: 22rem; /* 352 */
   --confirm-width-wide: 25.5rem; /* 408 */
 
+  /* Monthly view (ui-kit/visao-mensal.card.html). Despesas is a tenth wider
+     than Entradas — the anchor's `1fr 1.1fr`, a proportion rather than a step
+     on any scale. */
+  --month-columns: 1fr 1.1fr;
+
+  /* Collapse and expand (design skill §8): a body animates grid-template-rows
+     between these two, on a wrapper with overflow hidden and min-height 0. */
+  --rows-expanded: 1fr;
+  --rows-collapsed: 0fr;
+
   /* Toast. Its widest is the artefact's 420px; narrower, it takes the row. */
   --toast-max-width: 26.25rem; /* 420 */
 }
