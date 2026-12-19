@@ -41,4 +41,22 @@ describe('ModalSheet', () => {
     await user.keyboard('{Escape}')
     expect(onOpenChange).toHaveBeenCalledWith(false)
   })
+
+  it('draws no footer when it is given none, and puts a leading node before the title', () => {
+    render(
+      <ModalSheet
+        open
+        onOpenChange={vi.fn()}
+        title="Rent"
+        description="Details."
+        leading={<span data-testid="tile" />}
+      >
+        <p>Body</p>
+      </ModalSheet>,
+    )
+
+    const dialog = screen.getByRole('dialog', { name: 'Rent' })
+    expect(dialog.querySelector('footer')).toBeNull()
+    expect(screen.getByTestId('tile').nextElementSibling).toHaveTextContent('Rent')
+  })
 })
