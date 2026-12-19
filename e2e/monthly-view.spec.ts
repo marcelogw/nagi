@@ -94,6 +94,14 @@ async function editAmount(page: Page, name: string, amount: string) {
 /** A Despesas group on the screen — `fixed`, `variable` or `card` (`ExpenseGroupKind`). */
 const group = (page: Page, kind: string) => page.getByTestId(`month-group-${kind}`)
 
+/** Unfolds Cartão / Parcelas, which the anchor draws folded, so its rows take a click. */
+async function unfoldCardGroup(page: Page) {
+  const head = group(page, 'card').getByRole('button').first()
+  await expect(head).toHaveAttribute('aria-expanded', 'false')
+  await head.click()
+  await expect(head).toHaveAttribute('aria-expanded', 'true')
+}
+
 test('creates, edits and deletes a single entry', async ({ page }) => {
   await gotoMonth(page, '2026-03')
   await expect(page.getByTestId('monthly-view-empty')).toBeVisible()
@@ -265,6 +273,7 @@ test.describe('Add details — card and note', () => {
     await expect(group(page, 'card')).toContainText('Nubank')
 
     await gotoMonth(page, '2026-03')
+    await unfoldCardGroup(page)
     await rowAction(page, 'Edit', 'Gift')
     await expect(form.getByTestId('entry-details-summary')).toHaveText('· Nubank · with a note')
     await openDetails(page)
@@ -287,6 +296,7 @@ test.describe('Add details — card and note', () => {
     await expect(form).toBeHidden()
 
     await gotoMonth(page, '2026-05')
+    await unfoldCardGroup(page)
     await rowAction(page, 'Edit', 'Phone')
     await openDetails(page)
     await pickCard(page, 'No card')
@@ -304,6 +314,7 @@ test.describe('Add details — card and note', () => {
 
     for (const month of ['2026-04', '2026-06']) {
       await gotoMonth(page, month)
+      await unfoldCardGroup(page)
       await rowAction(page, 'Edit', 'Phone')
       await expect(form.getByTestId('entry-details-summary')).toHaveText('· Nubank')
       await page.keyboard.press('Escape')

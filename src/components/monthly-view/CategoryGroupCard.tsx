@@ -13,6 +13,8 @@ type CategoryGroupCardProps = {
   total: Cents
   /** The group's rows — dense `ListRow`s. */
   children: ReactNode
+  /** Whether the group starts expanded; the anchor opens every group but Cartão / Parcelas. */
+  defaultOpen?: boolean
   'data-testid'?: string
 }
 
@@ -38,10 +40,11 @@ export function CategoryGroupCard({
   count,
   total,
   children,
+  defaultOpen = true,
   'data-testid': testId,
 }: CategoryGroupCardProps) {
   const t = useTranslations('monthlyView')
-  const [open, setOpen] = useState(true)
+  const [open, setOpen] = useState(defaultOpen)
   const bodyId = useId()
 
   return (

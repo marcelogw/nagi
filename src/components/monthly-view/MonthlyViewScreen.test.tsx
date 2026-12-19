@@ -173,6 +173,29 @@ describe('MonthlyViewScreen', () => {
     expect(body).not.toHaveAttribute('inert')
   })
 
+  it('starts Cartão / Parcelas folded and the other groups open, as the anchor draws them', async () => {
+    useLedgerStore.setState({
+      expenses: {
+        [DECEMBER]: [
+          expense('e1', 'Groceries', 100, 'groceries'),
+          { ...expense('e2', 'Fridge', 64000, 'utilities'), cardId: NUBANK },
+        ],
+      },
+    })
+    const { user } = render(<MonthlyViewScreen month={DECEMBER} />)
+
+    const head = (kind: string) =>
+      within(screen.getByTestId(`month-group-${kind}`)).getAllByRole('button')[0]!
+    expect(head('variable')).toHaveAttribute('aria-expanded', 'true')
+    expect(head('card')).toHaveAttribute('aria-expanded', 'false')
+    expect(document.getElementById(head('card').getAttribute('aria-controls')!)).toHaveAttribute(
+      'inert',
+    )
+
+    await user.click(head('card'))
+    expect(head('card')).toHaveAttribute('aria-expanded', 'true')
+  })
+
   it('keeps every row of a dense group, which scrolls inside itself', () => {
     const many = Array.from({ length: 30 }, (_, index) =>
       expense(`e${index}`, `Item ${index}`, 100, 'groceries'),

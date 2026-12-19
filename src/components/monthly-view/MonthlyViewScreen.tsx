@@ -132,6 +132,8 @@ export function MonthlyViewScreen({ month }: MonthlyViewScreenProps) {
     label: expenseGroupLabel[group.kind],
     Icon: EXPENSE_GROUP_ICON[group.kind],
     total: group.total,
+    // The anchor draws Cartão / Parcelas folded: a statement is read by its total.
+    defaultOpen: group.kind !== 'card',
     rows: group.rows.map((row) => {
       if (group.kind === 'card') return { row, Icon: CreditCard, meta: cardName(row) }
       const { label, Icon } = display(rowFields(row).categoryId)
@@ -270,6 +272,7 @@ type ColumnGroup = {
   label: string
   Icon: LucideIcon | undefined
   total: Cents
+  defaultOpen?: boolean
   rows: { row: MonthRow<LedgerEntry>; Icon: LucideIcon | undefined; meta: string }[]
 }
 
@@ -301,6 +304,7 @@ function Column({ kind, groups, onInfo, onEdit, onDelete }: ColumnProps) {
           label={group.label}
           count={group.rows.length}
           total={group.total}
+          defaultOpen={group.defaultOpen}
           data-testid={`month-group-${group.key}`}
         >
           {group.rows.map(({ row, Icon, meta }) => {
