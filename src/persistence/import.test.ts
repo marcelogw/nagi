@@ -401,14 +401,14 @@ describe('a v3 snapshot', () => {
 
   it('refuses a malformed plan with errors instead of throwing', () => {
     const result = parseSnapshot(JSON.stringify(v3([null])))
-    const refused =
-      !result.ok ||
-      !commitSnapshot(result.snapshot, {
-        setLedger: () => {},
-        setCatalog: () => {},
-        setPlanning: () => {},
-      }).ok
+    // The upgrade fills the hole; the invariants are what refuse it.
+    if (!result.ok) throw new Error('v3 snapshot refused before the invariants')
+    const committed = commitSnapshot(result.snapshot, {
+      setLedger: () => {},
+      setCatalog: () => {},
+      setPlanning: () => {},
+    })
 
-    expect(refused).toBe(true)
+    expect(committed.ok).toBe(false)
   })
 })
