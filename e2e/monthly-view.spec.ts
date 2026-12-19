@@ -113,7 +113,7 @@ test('creates, edits and deletes a single entry', async ({ page }) => {
   await expect(page.getByTestId('entry-form')).toBeHidden()
   await expect(groceries.getByRole('button').first()).toContainText('600.00')
 
-  // It stays in December alone.
+  // A single entry stays in its own month.
   await gotoMonth(page, '2026-04')
   await expect(page.getByTestId('monthly-view-empty')).toBeVisible()
   await gotoMonth(page, '2026-03')

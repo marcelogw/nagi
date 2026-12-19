@@ -52,8 +52,6 @@ export function ModalSheet({
   children,
   'data-testid': testId,
 }: ModalSheetProps) {
-  const hasFooter = footer !== undefined || compactFooter !== undefined
-
   const t = useTranslations('dialog')
   // Same reason as `Sheet`: the opener is usually not a Radix trigger, so focus
   // goes back to it by hand.
@@ -103,19 +101,19 @@ export function ModalSheet({
           <div
             className={cn(
               '-mx-1 min-h-0 flex-1 overflow-y-auto px-1 wide:mx-0 wide:px-5',
-              hasFooter ? 'wide:pb-2' : 'wide:pb-5',
+              footer !== undefined ? 'wide:pb-2' : 'wide:pb-5',
             )}
           >
             {children}
           </div>
 
-          {hasFooter ? (
-            <>
-              <footer className="flex shrink-0 flex-col wide:hidden">{compactFooter}</footer>
-              <footer className="hidden shrink-0 justify-end gap-3 px-5 pt-4 pb-5 wide:flex">
-                {footer}
-              </footer>
-            </>
+          {compactFooter !== undefined ? (
+            <footer className="flex shrink-0 flex-col wide:hidden">{compactFooter}</footer>
+          ) : null}
+          {footer !== undefined ? (
+            <footer className="hidden shrink-0 justify-end gap-3 px-5 pt-4 pb-5 wide:flex">
+              {footer}
+            </footer>
           ) : null}
         </DialogPrimitive.Content>
       </DialogPrimitive.Portal>

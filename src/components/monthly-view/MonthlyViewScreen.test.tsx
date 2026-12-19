@@ -83,7 +83,7 @@ describe('MonthlyViewScreen', () => {
       },
       expenses: {
         [DECEMBER]: [
-          expense('e1', 'Groceries', 51230, 'groceries'),
+          expense('e1', 'Groceries', 51230, 'groceries', '01'),
           expense('e2', 'Market', 10000, 'groceries', '12'),
           expense('e3', 'Power', 18000, 'utilities'),
         ],
@@ -92,6 +92,7 @@ describe('MonthlyViewScreen', () => {
     })
     render(<MonthlyViewScreen month={DECEMBER} />, { locale: 'pt-BR' })
 
+    // Groceries comes first by date (the 1st, Rent the 5th), so only catalogue order puts housing first.
     const expenses = screen.getByTestId('monthly-view-expense')
     const ids = within(expenses)
       .getAllByTestId(/^month-group-/)
@@ -133,11 +134,20 @@ describe('MonthlyViewScreen', () => {
     const { user } = render(<MonthlyViewScreen month={DECEMBER} />)
 
     const head = within(screen.getByTestId('month-group-groceries')).getAllByRole('button')[0]!
+    const body = document.getElementById(head.getAttribute('aria-controls')!)!
     expect(head).toHaveAttribute('aria-expanded', 'true')
+    expect(body).not.toHaveAttribute('inert')
+    expect(body).toHaveClass('grid-rows-(--rows-expanded)')
+
     await user.click(head)
     expect(head).toHaveAttribute('aria-expanded', 'false')
+    // Collapsed, the rows leave the tab order and the body folds shut.
+    expect(body).toHaveAttribute('inert')
+    expect(body).toHaveClass('grid-rows-(--rows-collapsed)')
+
     await user.click(head)
     expect(head).toHaveAttribute('aria-expanded', 'true')
+    expect(body).not.toHaveAttribute('inert')
   })
 
   it('keeps every row of a dense group, which scrolls inside itself', () => {
@@ -149,7 +159,10 @@ describe('MonthlyViewScreen', () => {
 
     const group = screen.getByTestId('month-group-groceries')
     expect(within(group).getByText('(30)')).toBeInTheDocument()
-    expect(within(group).getByText('Item 29')).toBeInTheDocument()
+    const last = within(group).getByText('Item 29')
+    expect(last).toBeInTheDocument()
+    // The rows sit in a capped, scrolling box rather than stretching the page.
+    expect(last.closest('.overflow-y-auto')).toHaveClass('max-h-56')
   })
 
   it('opens the entry form from Novo lançamento', async () => {
