@@ -110,7 +110,8 @@ export function producesRowIn(rule: Recurrence, month: Month): boolean {
   return covers(rule, month) && !isSkipped(rule, month)
 }
 
-function effectiveTemplate(rule: Recurrence, month: Month): RecurrenceTemplate {
+/** The template in effect in `month`: the rule's own, with that month's override applied. */
+export function effectiveTemplate(rule: Recurrence, month: Month): RecurrenceTemplate {
   const exception = rule.exceptions[month]
   if (exception === undefined || 'skip' in exception) return rule.template
   // Defined keys only: `setException` and invariant 13 refuse an undefined

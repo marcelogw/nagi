@@ -1,0 +1,148 @@
+import { describe, expect, it } from 'vitest'
+import type { IsoDate } from './date'
+import type { Category, CategoryId, Expense, Recurrence } from './entities'
+import type { Uuid } from './ids'
+import type { MonthRow } from './ledger'
+import type { Cents } from './money'
+import type { Month } from './month'
+import { differingMonths, groupByCategory, rowFields } from './monthly-view'
+import { expandMonth } from './recurrence'
+import { makeExpense, makeRecurrence } from './testing/fixtures'
+
+const m = (value: string) => value as Month
+const cents = (value: number) => value as Cents
+const HOUSING = 'housing' as CategoryId
+const FOOD = 'food' as CategoryId
+const LEISURE = 'leisure' as CategoryId
+
+function category(id: CategoryId, order: number): Category {
+  return { id, type: 'expense', color: 'x', icon: null, isSystem: false, order }
+}
+
+function entryRow(entry: Expense): MonthRow<Expense> {
+  return { source: 'entry', date: entry.date, entry }
+}
+
+function ruleRow(rule: Recurrence, month: Month): MonthRow<Expense> {
+  const [occurrence] = expandMonth([rule], month, m('2027-12'))
+  if (occurrence === undefined) throw new Error('no occurrence')
+  return { source: 'rule', date: occurrence.date, occurrence }
+}
+
+const RENT = makeRecurrence({
+  id: 'rent' as Uuid,
+  startMonth: m('2026-07'),
+  template: { name: 'Rent', day: 5, amount: cents(240000), categoryId: HOUSING },
+})
+
+describe('rowFields', () => {
+  it("reads a stored entry's own fields", () => {
+    const entry = makeExpense({ name: 'Lunch', amount: cents(3500), categoryId: FOOD })
+    expect(rowFields(entryRow(entry))).toEqual({
+      name: 'Lunch',
+      amount: cents(3500),
+      categoryId: FOOD,
+    })
+  })
+
+  it("reads an occurrence's template in effect, override applied", () => {
+    const rule = {
+      ...RENT,
+      exceptions: { [m('2026-10')]: { override: { amount: cents(255000) } } },
+    }
+    expect(rowFields(ruleRow(rule, m('2026-10')))).toEqual({
+      name: 'Rent',
+      amount: cents(255000),
+      categoryId: HOUSING,
+    })
+  })
+})
+
+describe('groupByCategory', () => {
+  const categories = [category(HOUSING, 0), category(FOOD, 1), category(LEISURE, 2)]
+
+  it('groups by category in catalogue order, summing each group', () => {
+    const lunch = makeExpense({
+      id: 'lunch' as Uuid,
+      date: '2026-12-02' as IsoDate,
+      amount: cents(3500),
+      categoryId: FOOD,
+    })
+    const dinner = makeExpense({
+      id: 'dinner' as Uuid,
+      date: '2026-12-09' as IsoDate,
+      amount: cents(8000),
+      categoryId: FOOD,
+    })
+    const rows = [entryRow(lunch), ruleRow(RENT, m('2026-12')), entryRow(dinner)]
+
+    const groups = groupByCategory(rows, categories)
+
+    expect(groups.map((g) => g.categoryId)).toEqual([HOUSING, FOOD])
+    expect(groups.map((g) => g.total)).toEqual([cents(240000), cents(11500)])
+    expect(groups[1]?.rows).toEqual([entryRow(lunch), entryRow(dinner)])
+  })
+
+  it('follows the catalogue order, not the order rows arrive in', () => {
+    const fun = makeExpense({ id: 'fun' as Uuid, categoryId: LEISURE })
+    const food = makeExpense({ id: 'food' as Uuid, categoryId: FOOD })
+
+    const groups = groupByCategory(
+      [entryRow(fun), entryRow(food)],
+      [category(LEISURE, 1), category(FOOD, 0)],
+    )
+
+    expect(groups.map((g) => g.categoryId)).toEqual([FOOD, LEISURE])
+  })
+
+  it('puts a category the catalogue lacks last, by id', () => {
+    const zed = makeExpense({ id: 'z' as Uuid, categoryId: 'zed' as CategoryId })
+    const abc = makeExpense({ id: 'a' as Uuid, categoryId: 'abc' as CategoryId })
+    const food = makeExpense({ id: 'f' as Uuid, categoryId: FOOD })
+
+    const groups = groupByCategory([entryRow(zed), entryRow(abc), entryRow(food)], categories)
+
+    expect(groups.map((g) => g.categoryId)).toEqual([FOOD, 'abc', 'zed'])
+  })
+
+  it('has no group for an empty month', () => {
+    expect(groupByCategory([], categories)).toEqual([])
+  })
+})
+
+describe('differingMonths', () => {
+  it('lists nothing for a rule with no exception', () => {
+    expect(differingMonths(RENT)).toEqual([])
+  })
+
+  it('lists skips and overrides, oldest month first', () => {
+    const rule: Recurrence = {
+      ...RENT,
+      exceptions: {
+        [m('2026-12')]: { skip: true },
+        [m('2026-10')]: { override: { amount: cents(255000) } },
+      },
+    }
+
+    expect(differingMonths(rule)).toEqual([
+      {
+        month: m('2026-10'),
+        kind: 'override',
+        template: { ...RENT.template, amount: cents(255000) },
+        amountChanged: true,
+      },
+      { month: m('2026-12'), kind: 'skip' },
+    ])
+  })
+
+  it('tells an override that keeps the amount apart', () => {
+    const rule: Recurrence = {
+      ...RENT,
+      exceptions: { [m('2026-09')]: { override: { name: 'Rent + fee' } } },
+    }
+
+    const [month] = differingMonths(rule)
+    expect(month).toMatchObject({ kind: 'override', amountChanged: false })
+    expect(month?.kind === 'override' && month.template.name).toBe('Rent + fee')
+  })
+})
