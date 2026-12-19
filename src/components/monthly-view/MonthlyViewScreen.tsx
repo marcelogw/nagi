@@ -78,13 +78,13 @@ export function MonthlyViewRoute() {
  * Despesas as Fixas, Variáveis and Cartão / Parcelas (`docs/decisions.md`).
  *
  * What the anchor draws beyond that has a named owner and is not built here:
- * the Guardou column and "Resumo do mês" (EPIC-007), installments in Cartão /
- * Parcelas (EPIC-006), "Para onde foi o dinheiro" (charts), and the month
+ * the Guardou column and "Resumo do mês" (EPIC-007), "Para onde foi o dinheiro"
+ * (charts), and the month
  * selector (EPIC-009). With the summary rail gone, the two columns take the
  * width it held.
  *
- * Every row is derived — stored entries plus the rules' occurrences
- * (`useMonthRows`) — and grouped by `groupByCategory` and `groupExpenses`, so nothing is sorted or
+ * Every row is derived — stored entries, the rules' occurrences and the
+ * installment plans' months, `3/12` beside them (`useMonthRows`) — and grouped by `groupByCategory` and `groupExpenses`, so nothing is sorted or
  * summed here.
  */
 export function MonthlyViewScreen({ month }: MonthlyViewScreenProps) {
@@ -321,6 +321,14 @@ function Column({ kind, groups, onInfo, onEdit, onDelete }: ColumnProps) {
                 amount={fields.amount}
                 amountTone={kind === 'income' ? 'income' : 'expense'}
                 recurring={row.source === 'rule'}
+                installment={
+                  row.source === 'installment'
+                    ? {
+                        number: row.occurrence.number,
+                        total: row.occurrence.installment.totalInstallments,
+                      }
+                    : undefined
+                }
                 onInfo={() => onInfo(target)}
                 onEdit={() => onEdit(target)}
                 onDelete={() => onDelete(target)}
@@ -334,5 +342,7 @@ function Column({ kind, groups, onInfo, onEdit, onDelete }: ColumnProps) {
 }
 
 function rowKey(row: MonthRow<LedgerEntry>): string {
-  return row.source === 'entry' ? row.entry.id : `${row.occurrence.recurrence.id}:${row.date}`
+  if (row.source === 'entry') return row.entry.id
+  if (row.source === 'installment') return `${row.occurrence.installment.id}:${row.date}`
+  return `${row.occurrence.recurrence.id}:${row.date}`
 }

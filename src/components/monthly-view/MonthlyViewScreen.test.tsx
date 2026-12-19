@@ -5,10 +5,11 @@ import type { Uuid } from '@/domain/ids'
 import type { Cents } from '@/domain/money'
 import type { IsoDate } from '@/domain/date'
 import type { Month } from '@/domain/month'
-import { makeExpense, makeIncome, makeRecurrence } from '@/domain/testing/fixtures'
+import { makeExpense, makeIncome, makeInstallment, makeRecurrence } from '@/domain/testing/fixtures'
 import { render, screen, within } from '@/test/render'
 import { useCatalogStore } from '@/stores/catalog-store'
 import { useLedgerStore } from '@/stores/ledger-store'
+import { usePlanningStore } from '@/stores/planning-store'
 import { useSettingsStore } from '@/stores/settings-store'
 import { MonthlyViewScreen } from './MonthlyViewScreen'
 
@@ -53,6 +54,7 @@ describe('MonthlyViewScreen', () => {
       recurrences: [],
       horizon: m('2027-12'),
     })
+    usePlanningStore.setState({ installments: [], goals: [] })
   })
 
   afterEach(() => {
@@ -194,6 +196,27 @@ describe('MonthlyViewScreen', () => {
 
     await user.click(head('card'))
     expect(head('card')).toHaveAttribute('aria-expanded', 'true')
+  })
+
+  it('lists an installment plan’s month in Cartão / Parcelas with its 3/12 badge', async () => {
+    const plan = makeInstallment({
+      id: 'laptop' as Uuid,
+      name: 'Laptop',
+      cardId: NUBANK,
+      startMonth: m('2026-10'),
+      amountPerInstallment: 20000 as Cents,
+    })
+    usePlanningStore.setState({ installments: [plan] })
+    const { user } = render(<MonthlyViewScreen month={DECEMBER} />)
+
+    const group = screen.getByTestId('month-group-card')
+    expect(within(group).getByText('Laptop')).toBeInTheDocument()
+    expect(within(group).getByText('3/12')).toBeInTheDocument()
+
+    await user.click(within(group).getAllByRole('button')[0]!)
+    await user.click(screen.getByRole('button', { name: 'Delete Laptop' }))
+    await user.click(await screen.findByTestId('entry-delete-confirm'))
+    expect(usePlanningStore.getState().installments).toEqual([])
   })
 
   it('keeps every row of a dense group, which scrolls inside itself', () => {

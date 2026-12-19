@@ -29,7 +29,7 @@ import {
 import type { Cents } from './money'
 import type { Month } from './month'
 import { MonthOutsideRecurrenceError } from './recurrence'
-import { makeExpense, makeIncome, makeRecurrence } from './testing/fixtures'
+import { makeExpense, makeIncome, makeInstallment, makeRecurrence } from './testing/fixtures'
 
 const month = (value: string) => value as Month
 const date = (value: string) => value as IsoDate
@@ -269,7 +269,9 @@ describe('monthRows', () => {
   it('joins stored entries with the kind’s occurrences, each once, in date order', () => {
     const rows = monthRows<Expense>([late, early], [rent, salary], 'expense', m, horizon)
     expect(
-      rows.map((r) => (r.source === 'entry' ? r.entry.id : r.occurrence.recurrence.id)),
+      rows.map((r) =>
+        r.source === 'entry' ? r.entry.id : r.source === 'rule' ? r.occurrence.recurrence.id : '',
+      ),
     ).toEqual(['early', 'rent', 'late'])
   })
 
@@ -287,6 +289,20 @@ describe('monthRows', () => {
   it('never returns a skipped month’s occurrence', () => {
     const skipped = { ...rent, exceptions: { [m]: { skip: true as const } } }
     expect(monthRows<Expense>([], [skipped], 'expense', m, horizon)).toEqual([])
+  })
+
+  it('adds the installment plans’ months to an expense list, after entries and occurrences on a date', () => {
+    const plan = makeInstallment({ id: uuid('plan'), startMonth: month('2026-06'), day: 10 })
+    const same = makeExpense({ id: uuid('same'), date: date('2026-08-10') })
+    const rows = monthRows<Expense>([same, early], [rent], 'expense', m, horizon, [plan])
+    expect(rows.map((r) => r.source)).toEqual(['entry', 'entry', 'rule', 'installment'])
+    const last = rows.at(-1)
+    expect(last?.source === 'installment' && last.occurrence.number).toBe(3)
+  })
+
+  it('never puts an installment in an income list', () => {
+    const plan = makeInstallment({ startMonth: m })
+    expect(monthRows<Income>([], [], 'income', m, horizon, [plan])).toEqual([])
   })
 
   it('accepts an income list as well', () => {

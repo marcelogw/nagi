@@ -7,11 +7,12 @@ import {
   type EntryKind,
   type EntryOf,
 } from '@/stores/ledger-store'
+import { usePlanningStore } from '@/stores/planning-store'
 
 /**
- * A month's income or expense rows — stored entries and the rules' occurrences,
- * each once, in date order (`domain/ledger.ts`, `monthRows`). Derived state:
- * memoised on the three slices it reads, so a screen re-renders only when one
+ * A month's income or expense rows — stored entries, the rules' occurrences
+ * and, for expenses, the installment plans' months — each once, in date order (`domain/ledger.ts`, `monthRows`). Derived state:
+ * memoised on the slices it reads, so a screen re-renders only when one
  * of them changes, and nothing is sorted or joined in JSX.
  *
  * Read against the effective horizon, as the router's month guard is: the
@@ -22,8 +23,9 @@ export function useMonthRows<K extends EntryKind>(kind: K, month: Month): MonthR
     EntryOf<K>[] | undefined
   const rules = useLedgerStore((state) => state.recurrences)
   const horizon = useLedgerStore((state) => state.horizon)
+  const installments = usePlanningStore((state) => state.installments)
   return useMemo(
-    () => monthRows(entries, rules, kind, month, effectiveHorizon(horizon)),
-    [entries, rules, kind, month, horizon],
+    () => monthRows(entries, rules, kind, month, effectiveHorizon(horizon), installments),
+    [entries, rules, kind, month, horizon, installments],
   )
 }

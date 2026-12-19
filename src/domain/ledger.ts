@@ -4,11 +4,14 @@ import {
   MIN_DAY_OF_MONTH,
   type Expense,
   type Income,
+  type Installment,
+  type InstallmentOccurrence,
   type Recurrence,
   type RecurrenceTemplate,
   type SavingsEntry,
 } from './entities'
 import type { Uuid } from './ids'
+import { installmentsIn } from './installments'
 import { diffMonths, previousMonth, type Month } from './month'
 import {
   closeAt,
@@ -357,18 +360,24 @@ export function assertIncomeHasNoCard(
 
 // --------------------------------------------------------------------- read
 
-/** One row of a month's income or expense list: a stored entry, or a rule's occurrence. */
+/**
+ * One row of a month's income or expense list: a stored entry, a rule's
+ * occurrence, or — in an expense list only — an installment plan's month.
+ */
 export type MonthRow<T extends LedgerEntry> =
   | { source: 'entry'; date: IsoDate; entry: T }
   | { source: 'rule'; date: IsoDate; occurrence: RecurrenceOccurrence }
+  | { source: 'installment'; date: IsoDate; occurrence: InstallmentOccurrence }
 
 /**
- * A month's rows of one kind: its stored entries and the occurrences of the
- * rules of that kind, each once, in date order. Entries come before
- * occurrences on the same date, and each keeps its own order otherwise.
+ * A month's rows of one kind: its stored entries, the occurrences of the rules
+ * of that kind and, for expenses, the installment plans' months — each once,
+ * in date order. On the same date entries come first, then occurrences, then
+ * instalments, and each keeps its own order otherwise.
  *
  * Counting once is the invariant's job, not this function's: a stored entry
  * is never its rule's occurrence (invariant 15), so the two sets are disjoint.
+ * A plan is not a rule: its months are derived whatever the horizon.
  */
 export function monthRows<T extends LedgerEntry>(
   entries: readonly T[] | undefined,
@@ -376,6 +385,7 @@ export function monthRows<T extends LedgerEntry>(
   kind: Recurrence['kind'],
   month: Month,
   horizon: Month,
+  installments: readonly Installment[] = [],
 ): MonthRow<T>[] {
   const stored = (entries ?? []).map((entry): MonthRow<T> => ({
     source: 'entry',
@@ -387,5 +397,13 @@ export function monthRows<T extends LedgerEntry>(
     month,
     horizon,
   ).map((occurrence): MonthRow<T> => ({ source: 'rule', date: occurrence.date, occurrence }))
-  return [...stored, ...derived].toSorted((a, b) => a.date.localeCompare(b.date))
+  const planned =
+    kind === 'expense'
+      ? installmentsIn(installments, month).map((occurrence): MonthRow<T> => ({
+          source: 'installment',
+          date: occurrence.date,
+          occurrence,
+        }))
+      : []
+  return [...stored, ...derived, ...planned].toSorted((a, b) => a.date.localeCompare(b.date))
 }

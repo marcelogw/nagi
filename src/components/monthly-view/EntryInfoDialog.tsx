@@ -30,7 +30,8 @@ type EntryInfoDialogProps = {
  * at once. Valor is the rule's own amount, as the canvas draws it beside an
  * override that differs.
  *
- * A single entry's panel shows only what that frame defines for any entry —
+ * A single entry's panel, and an installment plan's month's (Valor is one
+ * instalment), shows only what that frame defines for any entry —
  * the tile, the name and Valor. Nothing draws the rest of it (date, category,
  * note, timestamps), so none of it is built.
  */
@@ -42,7 +43,13 @@ export function EntryInfoDialog({ open, onOpenChange, row, icon }: EntryInfoDial
   )
   // A rule deleted while its panel closes keeps showing what it was.
   const rule = row?.source === 'rule' ? (liveRule ?? row.occurrence.recurrence) : null
-  const name = rule ? rule.template.name : row?.source === 'entry' ? row.entry.name : ''
+  const name = rule
+    ? rule.template.name
+    : row?.source === 'entry'
+      ? row.entry.name
+      : row?.source === 'installment'
+        ? row.occurrence.installment.name
+        : ''
 
   return (
     <ModalSheet
@@ -62,13 +69,19 @@ export function EntryInfoDialog({ open, onOpenChange, row, icon }: EntryInfoDial
     >
       {row === null ? null : rule ? (
         <RuleInfo rule={rule} />
-      ) : row.source === 'entry' ? (
+      ) : row.source === 'rule' ? null : (
         <dl className="m-0 grid grid-cols-2 gap-x-4 gap-y-3">
           <Field label={t('amount')}>
-            <Amount value={row.entry.amount} />
+            <Amount
+              value={
+                row.source === 'entry'
+                  ? row.entry.amount
+                  : row.occurrence.installment.amountPerInstallment
+              }
+            />
           </Field>
         </dl>
-      ) : null}
+      )}
     </ModalSheet>
   )
 }

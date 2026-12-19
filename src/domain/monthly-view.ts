@@ -25,8 +25,15 @@ export type RowFields = {
   categoryId: CategoryId
 }
 
-/** A row's name, amount and category — the entry's own, or the template in effect that month. */
+/**
+ * A row's name, amount and category — the entry's own, the template in effect
+ * that month, or the installment plan's, at one instalment's amount.
+ */
 export function rowFields<T extends LedgerEntry>(row: MonthRow<T>): RowFields {
+  if (row.source === 'installment') {
+    const { name, amountPerInstallment, categoryId } = row.occurrence.installment
+    return { name, amount: amountPerInstallment, categoryId }
+  }
   const source = row.source === 'entry' ? row.entry : row.occurrence.template
   return { name: source.name, amount: source.amount, categoryId: source.categoryId }
 }
@@ -75,8 +82,9 @@ export function groupByCategory<T extends LedgerEntry>(
   })
 }
 
-/** The card a row is on — the expense's own, or the template's in effect that month. */
+/** The card a row is on — the expense's own, the template's in effect that month, or the plan's. */
 export function rowCardId(row: MonthRow<Expense>): CardId | undefined {
+  if (row.source === 'installment') return row.occurrence.installment.cardId
   return row.source === 'entry' ? row.entry.cardId : row.occurrence.template.cardId
 }
 

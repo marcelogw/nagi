@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { IsoDate } from './date'
-import type { CardId, Category, CategoryId, Expense, Recurrence } from './entities'
+import type { CardId, Category, CategoryId, Expense, Installment, Recurrence } from './entities'
+import { installmentOccurrence } from './installments'
 import type { Uuid } from './ids'
 import type { MonthRow } from './ledger'
 import type { Cents } from './money'
@@ -10,10 +11,11 @@ import {
   expenseGroupKind,
   groupByCategory,
   groupExpenses,
+  rowCardId,
   rowFields,
 } from './monthly-view'
 import { expandMonth } from './recurrence'
-import { makeExpense, makeRecurrence } from './testing/fixtures'
+import { makeExpense, makeInstallment, makeRecurrence } from './testing/fixtures'
 
 const m = (value: string) => value as Month
 const cents = (value: number) => value as Cents
@@ -28,6 +30,14 @@ function category(id: CategoryId, order: number): Category {
 function entryRow(entry: Expense): MonthRow<Expense> {
   return { source: 'entry', date: entry.date, entry }
 }
+
+function installmentRow(plan: Installment, month: Month): MonthRow<Expense> {
+  const occurrence = installmentOccurrence(plan, month)
+  if (occurrence === null) throw new Error('no occurrence')
+  return { source: 'installment', date: occurrence.date, occurrence }
+}
+
+const LAPTOP = makeInstallment({ startMonth: '2026-08' as Month })
 
 function ruleRow(rule: Recurrence, month: Month): MonthRow<Expense> {
   const [occurrence] = expandMonth([rule], month, m('2027-12'))
@@ -60,6 +70,14 @@ describe('rowFields', () => {
       name: 'Rent',
       amount: cents(255000),
       categoryId: HOUSING,
+    })
+  })
+
+  it("reads an installment plan's name, instalment and category", () => {
+    expect(rowFields(installmentRow(LAPTOP, m('2026-09')))).toEqual({
+      name: 'Laptop',
+      amount: cents(20000),
+      categoryId: LAPTOP.categoryId,
     })
   })
 })
@@ -184,6 +202,15 @@ describe('groupExpenses — Fixas, Variáveis, Cartão / Parcelas', () => {
     }
     expect(expenseGroupKind(ruleRow(cashInOctober, m('2026-10')))).toBe('fixed')
     expect(expenseGroupKind(ruleRow(cashInOctober, m('2026-11')))).toBe('card')
+  })
+
+  it('puts an installment plan’s month in Cartão, at its instalment’s amount', () => {
+    const groups = groupExpenses([entryRow(lunch), installmentRow(LAPTOP, m('2026-10'))])
+    expect(groups.map((g) => [g.kind, g.rows.length, g.total])).toEqual([
+      ['variable', 1, 3500],
+      ['card', 1, 20000],
+    ])
+    expect(rowCardId(installmentRow(LAPTOP, m('2026-10')))).toBe('card-1')
   })
 
   it('leaves out a group with no row', () => {

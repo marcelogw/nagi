@@ -6,6 +6,7 @@ import type { Month } from '@/domain/month'
 import { covers, type RecurrenceOccurrence } from '@/domain/recurrence'
 import { useFormatters } from '@/i18n/formatters'
 import { useLedgerStore } from '@/stores/ledger-store'
+import { usePlanningStore } from '@/stores/planning-store'
 import { useToastStore } from '@/stores/toast-store'
 
 type DeleteEntryDialogProps = {
@@ -31,7 +32,9 @@ type DeleteEntryDialogProps = {
  * card 147 canvas, "Escopo"): "Só <mês>" skips the month and shows a toast
  * whose Desfazer puts back whatever the month held before; "<mês> em diante"
  * ends the rule before the month — "Excluir todos" at its first month, where
- * that deletes the rule.
+ * that deletes the rule. A month of an installment plan asks the same
+ * "Excluir lançamento?" and deletes the whole plan — every month, as an edit
+ * of one changes every month.
  */
 export function DeleteEntryDialog({ open, onOpenChange, month, target }: DeleteEntryDialogProps) {
   if (target.kind !== 'savings' && target.row.source === 'rule') {
@@ -51,6 +54,29 @@ export function DeleteEntryDialog({ open, onOpenChange, month, target }: DeleteE
 function DeleteSingleDialog({ open, onOpenChange, target }: DeleteEntryDialogProps) {
   const t = useTranslations('entryDelete')
   const format = useFormatters()
+  if (target.kind === 'expense' && target.row.source === 'installment') {
+    const plan = target.row.occurrence.installment
+    return (
+      <ConfirmDialog
+        open={open}
+        onOpenChange={onOpenChange}
+        icon={Trash2}
+        tone="danger"
+        title={t('title')}
+        message={t('installmentMessage', { name: plan.name, count: plan.totalInstallments })}
+        cancel={{ placement: 'footer', label: t('cancel') }}
+        data-testid="entry-delete"
+      >
+        <ConfirmAction
+          variant="destructive"
+          data-testid="entry-delete-confirm"
+          onClick={() => usePlanningStore.getState().deleteInstallment(plan.id)}
+        >
+          {t('confirm')}
+        </ConfirmAction>
+      </ConfirmDialog>
+    )
+  }
   const entry =
     target.kind === 'savings'
       ? target.entry
