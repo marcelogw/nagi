@@ -1118,6 +1118,11 @@ category. The group is derived on read (`expenseGroupKind`), never stored.
   date order.
 - **Installments join Cartão / Parcelas** with Parcelado in the entry form,
   which is what first puts one in the ledger.
+- **Cartão / Parcelas starts folded**, as the anchor draws it: a card bill is
+  read by its total, the rows one click away. Fixas and Variáveis start open.
+  The fold is per visit, not remembered.
+- **Entradas keeps "date · category"** on the second line; only Despesas
+  drops the date, as the anchor draws each column.
 
 ### "Adicionar detalhes" — the closed summary is the link's suffix
 
