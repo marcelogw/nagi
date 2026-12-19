@@ -1,4 +1,11 @@
-import { overrideFor, type SavePlan } from '@/domain/entry-form'
+import {
+  overrideFor,
+  type KindedChanges,
+  type KindedDraft,
+  type SavePlan,
+} from '@/domain/entry-form'
+import type { Month } from '@/domain/month'
+import type { Uuid } from '@/domain/ids'
 import { requireRule } from '@/domain/ledger'
 import { useLedgerStore } from '@/stores/ledger-store'
 
@@ -17,7 +24,7 @@ export function runSavePlan(plan: SavePlan, scope?: EditScope): void {
 
   switch (plan.action) {
     case 'createEntry':
-      ledger.createEntry(plan.kind, plan.draft)
+      createEntry(plan)
       return
     case 'createRule':
       ledger.createRule(plan.draft)
@@ -30,7 +37,7 @@ export function runSavePlan(plan: SavePlan, scope?: EditScope): void {
       return
     case 'updateEntry':
       if (Object.keys(plan.changes).length > 0) {
-        ledger.updateEntry(plan.kind, plan.month, plan.id, plan.changes)
+        updateEntry(plan, plan.month, plan.id)
       }
       // The changes move the entry to its new date's month first, which is
       // where the rule then starts.
@@ -41,13 +48,27 @@ export function runSavePlan(plan: SavePlan, scope?: EditScope): void {
     case 'convertToEntry': {
       const entry = ledger.convertToEntry(plan.ruleId, plan.month)
       if (Object.keys(plan.changes).length > 0) {
-        ledger.updateEntry(plan.kind, plan.month, entry.id, plan.changes)
+        updateEntry(plan, plan.month, entry.id)
       }
       return
     }
     case 'editRule':
       editRule(plan, scope)
   }
+}
+
+/** The store's `createEntry`, with the kind narrowed so an income draft can carry no card. */
+function createEntry(kinded: KindedDraft) {
+  const ledger = useLedgerStore.getState()
+  if (kinded.kind === 'expense') ledger.createEntry('expense', kinded.draft)
+  else ledger.createEntry('income', kinded.draft)
+}
+
+/** The store's `updateEntry`, narrowed as in `createEntry`. */
+function updateEntry(kinded: KindedChanges, month: Month, id: Uuid) {
+  const ledger = useLedgerStore.getState()
+  if (kinded.kind === 'expense') ledger.updateEntry('expense', month, id, kinded.changes)
+  else ledger.updateEntry('income', month, id, kinded.changes)
 }
 
 function editRule(plan: Extract<SavePlan, { action: 'editRule' }>, scope: EditScope | undefined) {

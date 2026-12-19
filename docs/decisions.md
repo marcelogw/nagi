@@ -1076,6 +1076,44 @@ open. Closed, it summarises what was filled in ("Nubank · 12×").
 - **Entrada and Guardou:** Nota only.
 - **Nota** is the entry's optional `description`, with an example placeholder.
 
+### "Adicionar detalhes" — the smaller rules of card and note
+
+_2026-12-19 · #161 part A; the maintainer's answers of 2026-12-19, plus copy
+the artefact left undrawn_
+
+- **"Sem cartão" is the Cartão `Select`'s first option**, and its default: it
+  is how a card is taken away again.
+- **Cartão is hidden when no card exists.** A select with only "Sem cartão"
+  asks nothing.
+- **The link reads "· cartão, nota" for Despesa** until Parcelado ships, then
+  "· cartão, parcelas, nota"; **"· nota" for Entrada and Guardou**, where only
+  Nota applies.
+- **Closed, the summary** is the card's name, "com nota" after it when a note
+  is filled ("Nubank · com nota"), and "Com nota" alone without a card.
+- **Guardou's note placeholder** is "Ex.: reserva de emergência".
+- **On edit the section starts closed**, with the summary, after the
+  conversion notice.
+- **A card picked before switching to Entrada or Guardou is not saved**:
+  income is never on a card (invariant 16) and savings are not spent.
+
+### An override clears an optional field with null
+
+_2026-12-19 · the maintainer's call on #161_
+
+"Só <mês>" can take away a card or a note the rule's template holds — a
+phone bill paid in cash in March. The override says so with `null`
+(`{ cardId: null }`): that month expands with no card, and the month stays the
+rule's occurrence, ↻ included. Skipping the month and storing a single entry
+in its place was rejected: the row would stop being the rule's.
+
+- **Only optional fields can be cleared** — `cardId` and `description`
+  (`CLEARABLE_TEMPLATE_KEYS`). `null` on a required one (name, day, amount,
+  category, tags) is refused by `setException` (`NullOverrideKeyError`) and by
+  invariant 13.
+- **`null`, not `undefined`:** `undefined` does not survive the JSON round
+  trip, and an undefined key stays refused (`UndefinedOverrideKeyError`).
+- Additive: data stored before this holds no `null`, so it needs no migration.
+
 ---
 
 ## Open

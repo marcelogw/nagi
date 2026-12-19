@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { IsoDate } from './date'
-import { SYSTEM_CATEGORY_IDS, type CategoryId, type Recurrence } from './entities'
+import { SYSTEM_CATEGORY_IDS, type CardId, type CategoryId, type Recurrence } from './entities'
 import {
   conversionOf,
   defaultEntryDate,
@@ -44,6 +44,8 @@ function values(overrides: Partial<EntryFormValues> = {}): EntryFormValues {
     name: 'Groceries',
     repeat: 'once',
     endMonth: null,
+    cardId: null,
+    description: '',
     ...overrides,
   }
 }
@@ -539,6 +541,8 @@ describe('formValuesOf', () => {
       name: '',
       repeat: 'once',
       endMonth: null,
+      cardId: null,
+      description: '',
     })
     expect(formValuesOf(undefined, m('2026-09'), today).date).toBe('2026-09-01')
   })
@@ -559,6 +563,8 @@ describe('formValuesOf', () => {
       name: entry.name,
       repeat: 'once',
       endMonth: null,
+      cardId: null,
+      description: '',
     })
     const saved = makeSavingsEntry()
     expect(formValuesOf({ kind: 'savings', entry: saved }, saved.month, today)).toMatchObject({
@@ -581,6 +587,147 @@ describe('formValuesOf', () => {
       name: 'Rent',
       repeat: 'monthly',
       endMonth: '2026-12',
+      cardId: null,
+      description: '',
+    })
+  })
+})
+
+describe('"Adicionar detalhes" — card and note', () => {
+  const nubank = 'nubank' as CardId
+
+  it('keeps a card only on an expense, and a note trimmed only when filled', () => {
+    expect(valid({ cardId: nubank, description: '  Gift  ' })).toMatchObject({
+      cardId: nubank,
+      description: 'Gift',
+    })
+    const income = valid({ type: 'income', categoryId: incomeCategory, cardId: nubank })
+    expect('cardId' in income).toBe(false)
+    expect('description' in valid({ description: '   ' })).toBe(false)
+  })
+
+  it('creates a single expense, a rule and a savings entry with what applies to each', () => {
+    expect(planSave(undefined, valid({ cardId: nubank, description: 'Gift' }))).toMatchObject({
+      action: 'createEntry',
+      kind: 'expense',
+      draft: { cardId: nubank, description: 'Gift' },
+    })
+    expect(
+      planSave(undefined, valid({ repeat: 'monthly', cardId: nubank, description: 'Family' })),
+    ).toMatchObject({
+      action: 'createRule',
+      draft: { template: { cardId: nubank, description: 'Family' } },
+    })
+    const savings = planSave(
+      undefined,
+      valid({ type: 'savings', categoryId: SYSTEM_CATEGORY_IDS.savings, description: 'Fund' }),
+    )
+    expect(savings).toMatchObject({ draft: { description: 'Fund' } })
+  })
+
+  it('clears a stored entry’s card and note with undefined, and opens them back', () => {
+    const entry = makeExpense({ id: 'e1' as Uuid, cardId: nubank, description: 'Gift' })
+    const target: EditTarget = {
+      kind: 'expense',
+      row: { source: 'entry', date: entry.date, entry },
+    }
+    expect(formValuesOf(target, entry.month, d('2026-07-16'))).toMatchObject({
+      cardId: nubank,
+      description: 'Gift',
+    })
+    const plan = planSave(
+      target,
+      valid({
+        date: entry.date,
+        name: entry.name,
+        amount: { status: 'valid', cents: entry.amount },
+        categoryId: entry.categoryId,
+      }),
+    )
+    expect(plan).toMatchObject({ action: 'updateEntry' })
+    const changes = plan?.action === 'updateEntry' ? plan.changes : {}
+    expect(changes).toEqual({ cardId: undefined, description: undefined })
+    expect('cardId' in changes && 'description' in changes).toBe(true)
+  })
+
+  describe("a rule's month", () => {
+    const rule = makeRecurrence({
+      id: 'r1' as Uuid,
+      startMonth: m('2026-07'),
+      template: {
+        name: 'Phone',
+        day: 5,
+        amount: cents(9900),
+        categoryId: expenseCategory,
+        cardId: nubank,
+        description: 'Family plan',
+      },
+    })
+    const asIs = {
+      date: d('2026-12-05'),
+      name: 'Phone',
+      amount: { status: 'valid' as const, cents: cents(9900) },
+      repeat: 'monthly' as const,
+      cardId: nubank,
+      description: 'Family plan',
+    }
+
+    it('"Só <mês>" that takes the card and note away clears them with null', () => {
+      const plan = planSave(
+        occurrenceTarget(rule, m('2026-12')),
+        valid({ ...asIs, cardId: null, description: '' }, m('2026-12')),
+      )
+      if (plan?.action !== 'editRule' || plan.template === null) throw new Error('no edit')
+      expect('cardId' in plan.template).toBe(false)
+      expect('description' in plan.template).toBe(false)
+      expect(overrideFor(rule.template, plan.template)).toEqual({
+        override: { cardId: null, description: null },
+      })
+      expect(plan.onwards).toEqual({
+        name: 'Phone',
+        day: 5,
+        amount: 9900,
+        categoryId: expenseCategory,
+      })
+    })
+
+    it('changes the card of one month as a plain override', () => {
+      const plan = planSave(
+        occurrenceTarget(rule, m('2026-12')),
+        valid({ ...asIs, cardId: 'itau' as CardId }, m('2026-12')),
+      )
+      if (plan?.action !== 'editRule' || plan.template === null) throw new Error('no edit')
+      expect(overrideFor(rule.template, plan.template)).toEqual({ override: { cardId: 'itau' } })
+    })
+
+    it('opens a month whose override cleared the card with no card', () => {
+      const cleared: Recurrence = {
+        ...rule,
+        exceptions: { [m('2026-12')]: { override: { cardId: null } } },
+      }
+      expect(
+        formValuesOf(occurrenceTarget(cleared, m('2026-12')), m('2026-12'), d('2026-12-01')),
+      ).toMatchObject({ cardId: null, description: 'Family plan' })
+      expect(
+        planSave(
+          occurrenceTarget(cleared, m('2026-12')),
+          valid({ ...asIs, cardId: null }, m('2026-12')),
+        ),
+      ).toBeNull()
+    })
+
+    it('converts to a single entry carrying the card, unless the form took it away', () => {
+      const plan = planSave(
+        occurrenceTarget(rule, m('2026-12')),
+        valid({ ...asIs, repeat: 'once', cardId: null }, m('2026-12')),
+      )
+      expect(plan).toEqual({
+        action: 'convertToEntry',
+        kind: 'expense',
+        ruleId: 'r1',
+        month: '2026-12',
+        changes: { cardId: undefined },
+      })
     })
   })
 })

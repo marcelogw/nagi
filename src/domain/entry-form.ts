@@ -1,13 +1,16 @@
 import { dateInMonth, dayOfMonth, monthOfDate, type IsoDate } from './date'
-import type {
-  Category,
-  CategoryId,
-  CategoryType,
-  Expense,
-  Income,
-  RecurrenceException,
-  RecurrenceTemplate,
-  SavingsEntry,
+import {
+  CLEARABLE_TEMPLATE_KEYS,
+  type CardId,
+  type Category,
+  type CategoryId,
+  type CategoryType,
+  type Expense,
+  type Income,
+  type RecurrenceException,
+  type RecurrenceOverride,
+  type RecurrenceTemplate,
+  type SavingsEntry,
 } from './entities'
 import type { Uuid } from './ids'
 import type { EntryChanges, EntryDraft, MonthRow, RuleDraft } from './ledger'
@@ -51,6 +54,10 @@ export type EntryFormValues = {
   repeat: Repeat
   /** "Termina": `null` is "Não termina". Read only while repeating. */
   endMonth: Month | null
+  /** "Cartão", inside "Adicionar detalhes": `null` is no card. Read only for an expense. */
+  cardId: CardId | null
+  /** "Nota", inside "Adicionar detalhes" — the entry's optional `description`. */
+  description: string
 }
 
 /** Why a field cannot be saved. Each one is worded by the form's catalogue. */
@@ -71,6 +78,10 @@ export type ValidEntry = {
   name: string
   repeat: Repeat
   endMonth: Month | null
+  /** Absent: no card. Only an expense carries one (invariant 16). */
+  cardId?: CardId
+  /** The note, trimmed; absent when blank. */
+  description?: string
 }
 
 export type EntryFormResult =
@@ -125,6 +136,11 @@ export function validateEntryForm(
 
   // The three narrowings are implied by an empty `errors`; spelled out so the
   // compiler sees them too, without a cast.
+  // Income is never paid by card and savings are not spent (invariant 16): a
+  // card picked before switching segment is not carried over.
+  const cardId = values.type === 'expense' ? (values.cardId ?? undefined) : undefined
+  const description = values.description.trim()
+
   if (
     Object.keys(errors).length > 0 ||
     amount.status !== 'valid' ||
@@ -143,6 +159,8 @@ export function validateEntryForm(
       name,
       repeat,
       endMonth: repeat === 'monthly' ? values.endMonth : null,
+      ...(cardId !== undefined && { cardId }),
+      ...(description !== '' && { description }),
     },
   }
 }
@@ -174,20 +192,38 @@ export function monthsCovered(start: Month, end: Month): number {
 }
 
 /** The fields the form edits, as an entry holds them. */
-type FormFields = Pick<ValidEntry, 'date' | 'name' | 'amount' | 'categoryId'>
+type FormFields = Pick<
+  ValidEntry,
+  'date' | 'name' | 'amount' | 'categoryId' | 'cardId' | 'description'
+>
 
-/** The form's fields of `entry` that differ from `current` — the change an edit makes. */
+/** The optional fields "Adicionar detalhes" edits: a key set to `undefined` clears one. */
+const DETAIL_KEYS = CLEARABLE_TEMPLATE_KEYS
+
+/**
+ * The form's fields of `entry` that differ from `current` — the change an edit
+ * makes. A card or note taken away is the key set to `undefined`, which is how
+ * `updateEntry` clears an optional field.
+ */
 function changedFields(current: FormFields, entry: ValidEntry): Partial<FormFields> {
   const changes: Partial<FormFields> = {}
   if (entry.date !== current.date) changes.date = entry.date
   if (entry.name !== current.name) changes.name = entry.name
   if (entry.amount !== current.amount) changes.amount = entry.amount
   if (entry.categoryId !== current.categoryId) changes.categoryId = entry.categoryId
+  for (const key of DETAIL_KEYS) {
+    if (entry[key] !== current[key]) Object.assign(changes, { [key]: entry[key] })
+  }
   return changes
 }
 
-/** The template fields the form edits. */
-type TemplateEdits = Partial<Pick<RecurrenceTemplate, 'name' | 'day' | 'amount' | 'categoryId'>>
+/**
+ * The template fields the form edits. As in `changedFields`, a card or note
+ * taken away is its key set to `undefined`; `withEdits` drops it.
+ */
+type TemplateEdits = Partial<
+  Pick<RecurrenceTemplate, 'name' | 'day' | 'amount' | 'categoryId' | 'cardId' | 'description'>
+>
 
 /**
  * What an occurrence's edit changes in the template, and only that. The day is
@@ -202,7 +238,21 @@ export function templateEdits(occurrence: RecurrenceOccurrence, entry: ValidEntr
   if (entry.date !== occurrence.date) edits.day = dayOfMonth(entry.date)
   if (entry.amount !== template.amount) edits.amount = entry.amount
   if (entry.categoryId !== template.categoryId) edits.categoryId = entry.categoryId
+  for (const key of DETAIL_KEYS) {
+    if (entry[key] !== template[key]) Object.assign(edits, { [key]: entry[key] })
+  }
   return edits
+}
+
+/**
+ * `base` with `edits` over it. A key the edits clear is left out rather than
+ * stored as `undefined`, which a template never holds (it does not survive a
+ * reload, and an override refuses it).
+ */
+export function withEdits(base: RecurrenceTemplate, edits: TemplateEdits): RecurrenceTemplate {
+  const next: Partial<Record<keyof RecurrenceTemplate, unknown>> = { ...base, ...edits }
+  for (const key of DETAIL_KEYS) if (next[key] === undefined) delete next[key]
+  return next as RecurrenceTemplate
 }
 
 /** Whether a template key holds the same value in both. Tags compare by their ids, in order. */
@@ -222,16 +272,60 @@ export function overrideFor(
   const keys = (Object.keys(next) as (keyof RecurrenceTemplate)[]).filter(
     (key) => !sameValue(template, next, key),
   )
-  return { override: Object.fromEntries(keys.map((key) => [key, next[key]])) }
+  const override: Record<string, unknown> = Object.fromEntries(keys.map((key) => [key, next[key]]))
+  // A card or note the template holds and `next` does not is cleared for the
+  // month with `null` ("An override clears an optional field with null").
+  for (const key of CLEARABLE_TEMPLATE_KEYS) {
+    if (template[key] !== undefined && next[key] === undefined) override[key] = null
+  }
+  return { override: override as RecurrenceOverride }
 }
 
 /** The single entry a conversion to once leaves in month M, before the form's edits. */
 function occurrenceFields(occurrence: RecurrenceOccurrence): FormFields {
+  const { template } = occurrence
   return {
     date: occurrence.date,
-    name: occurrence.template.name,
-    amount: occurrence.template.amount,
-    categoryId: occurrence.template.categoryId,
+    name: template.name,
+    amount: template.amount,
+    categoryId: template.categoryId,
+    ...(template.cardId !== undefined && { cardId: template.cardId }),
+    ...(template.description !== undefined && { description: template.description }),
+  }
+}
+
+/**
+ * A new income or expense, with the kind and the draft's shape tied together:
+ * only an expense draft may carry a card, so the store's `createEntry` can
+ * refuse one on an income at compile time.
+ */
+export type KindedDraft =
+  { kind: 'income'; draft: EntryDraft<Income> } | { kind: 'expense'; draft: EntryDraft<Expense> }
+
+/** An edit of an income or expense, its kind tied to its changes as in `KindedDraft`. */
+export type KindedChanges =
+  | { kind: 'income'; changes: EntryChanges<Income> }
+  | { kind: 'expense'; changes: EntryChanges<Expense> }
+
+function kindedDraft(kind: RuleKind, draft: EntryDraft<Expense>): KindedDraft {
+  if (kind === 'expense') return { kind, draft }
+  const { cardId: _card, ...income } = draft
+  return { kind, draft: income }
+}
+
+function kindedChanges(kind: RuleKind, changes: EntryChanges<Expense>): KindedChanges {
+  if (kind === 'expense') return { kind, changes }
+  const { cardId: _card, ...income } = changes
+  return { kind, changes: income }
+}
+
+/** The entry fields of `fields`, with the card or note left out when absent. */
+function entryDraftOf(fields: FormFields): EntryDraft<Expense> {
+  const { cardId, description, ...rest } = fields
+  return {
+    ...rest,
+    ...(cardId !== undefined && { cardId }),
+    ...(description !== undefined && { description }),
   }
 }
 
@@ -240,27 +334,23 @@ function occurrenceFields(occurrence: RecurrenceOccurrence): FormFields {
  * only one that may stop to ask is `editRule` with `scope: 'ask'`.
  */
 export type SavePlan =
-  | { action: 'createEntry'; kind: RuleKind; draft: EntryDraft<Income> }
+  | ({ action: 'createEntry' } & KindedDraft)
   | { action: 'createRule'; draft: RuleDraft }
   | { action: 'createSavingsEntry'; draft: EntryDraft<SavingsEntry> }
-  | {
+  | ({
       action: 'updateEntry'
-      kind: RuleKind
       month: Month
       id: Uuid
-      changes: EntryChanges<Income>
       /** Once → every month: after the changes, the entry becomes the first month of a rule. */
       toRule: { month: Month; endMonth: Month | null } | null
-    }
+    } & KindedChanges)
   | { action: 'updateSavingsEntry'; month: Month; id: Uuid; changes: EntryChanges<SavingsEntry> }
-  | {
+  | ({
       /** Every month → once at M, then the form's changes on the entry M becomes. */
       action: 'convertToEntry'
-      kind: RuleKind
       ruleId: Uuid
       month: Month
-      changes: EntryChanges<Income>
-    }
+    } & KindedChanges)
   | {
       action: 'editRule'
       ruleId: Uuid
@@ -287,19 +377,13 @@ export type SavePlan =
 
 /** The plan for a new entry: single, rule or savings, by segment and "Repete". */
 function planCreate(entry: ValidEntry): SavePlan {
-  const fields = { date: entry.date, name: entry.name, amount: entry.amount }
+  const { type: _type, repeat: _repeat, endMonth: _end, ...fields } = entry
+  const { cardId: _card, ...savings } = entryDraftOf(fields)
   if (entry.type === 'savings') {
-    return {
-      action: 'createSavingsEntry',
-      draft: { ...fields, categoryId: entry.categoryId, confirmed: true },
-    }
+    return { action: 'createSavingsEntry', draft: { ...savings, confirmed: true } }
   }
   if (entry.repeat === 'once') {
-    return {
-      action: 'createEntry',
-      kind: entry.type,
-      draft: { ...fields, categoryId: entry.categoryId },
-    }
+    return { action: 'createEntry', ...kindedDraft(entry.type, entryDraftOf(fields)) }
   }
   return {
     action: 'createRule',
@@ -312,6 +396,8 @@ function planCreate(entry: ValidEntry): SavePlan {
         day: dayOfMonth(entry.date),
         amount: entry.amount,
         categoryId: entry.categoryId,
+        ...(entry.cardId !== undefined && { cardId: entry.cardId }),
+        ...(entry.description !== undefined && { description: entry.description }),
       },
     },
   }
@@ -327,16 +413,15 @@ function planRuleMonth(
   if (entry.repeat === 'once') {
     return {
       action: 'convertToEntry',
-      kind,
       ruleId: rule.id,
       month: occurrence.month,
-      changes: changedFields(occurrenceFields(occurrence), entry),
+      ...kindedChanges(kind, changedFields(occurrenceFields(occurrence), entry)),
     }
   }
   const edits = templateEdits(occurrence, entry)
   const edited = Object.keys(edits).length > 0
-  const template = edited ? { ...occurrence.template, ...edits } : null
-  const onwards = edited ? { ...rule.template, ...edits } : null
+  const template = edited ? withEdits(occurrence.template, edits) : null
+  const onwards = edited ? withEdits(rule.template, edits) : null
   const endMonth = entry.endMonth === rule.endMonth ? undefined : entry.endMonth
   if (template === null && endMonth === undefined) return null
   const scope = template === null ? 'none' : occurrence.month === rule.startMonth ? 'whole' : 'ask'
@@ -359,7 +444,7 @@ export function planSave(target: EditTarget | undefined, entry: ValidEntry): Sav
   if (target === undefined) return planCreate(entry)
 
   if (target.kind === 'savings') {
-    const changes = changedFields(target.entry, entry)
+    const { cardId: _card, ...changes } = changedFields(target.entry, entry)
     if (Object.keys(changes).length === 0) return null
     return { action: 'updateSavingsEntry', month: target.entry.month, id: target.entry.id, changes }
   }
@@ -373,11 +458,10 @@ export function planSave(target: EditTarget | undefined, entry: ValidEntry): Sav
   if (toRule === null && Object.keys(changes).length === 0) return null
   return {
     action: 'updateEntry',
-    kind: target.kind,
     month: row.entry.month,
     id: row.entry.id,
-    changes,
     toRule,
+    ...kindedChanges(target.kind, changes),
   }
 }
 
@@ -410,6 +494,8 @@ export function formValuesOf(
       name: '',
       repeat: 'once',
       endMonth: null,
+      cardId: null,
+      description: '',
     }
   }
   const once = { repeat: 'once' as const, endMonth: null }
@@ -434,5 +520,7 @@ function valuesOfFields(fields: FormFields) {
     categoryId: fields.categoryId,
     date: fields.date,
     name: fields.name,
+    cardId: fields.cardId ?? null,
+    description: fields.description ?? '',
   }
 }
