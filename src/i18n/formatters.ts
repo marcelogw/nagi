@@ -52,6 +52,11 @@ export function useFormatters() {
         '.') as DecimalSeparator,
       currencySymbol:
         unsigned.formatToParts(1).find((part) => part.type === 'currency')?.value ?? currency,
+      dayShort: new Intl.DateTimeFormat(locale, {
+        day: '2-digit',
+        month: 'short',
+        timeZone: APP_TIME_ZONE,
+      }),
       monthShort: new Intl.DateTimeFormat(locale, {
         month: 'short',
         year: 'numeric',
@@ -139,6 +144,18 @@ export function useFormatters() {
      */
     date: (date: IsoDate) =>
       format.dateTime(isoDateToDate(date), { day: '2-digit', month: 'short', year: 'numeric' }),
+
+    /**
+     * A day within its month, as a row's meta line draws it — `05 dez`,
+     * `Jul 01`. The day and month parts only, in the locale's order, without
+     * the joining `de` or the abbreviation dot, as `monthShort` does.
+     */
+    dayShort: (date: IsoDate) =>
+      intl.dayShort
+        .formatToParts(isoDateToDate(date))
+        .filter((part) => part.type === 'day' || part.type === 'month')
+        .map((part) => part.value.replace('.', ''))
+        .join(' '),
 
     /** A calendar day in full — weekday included — for a screen reader naming one day of many. */
     dateFull: (date: IsoDate) => format.dateTime(isoDateToDate(date), { dateStyle: 'full' }),

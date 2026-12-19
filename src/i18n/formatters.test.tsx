@@ -172,6 +172,25 @@ describe('format.date / dateFull / weekdayShort / weekdayLong', () => {
   })
 })
 
+describe('format.dayShort', () => {
+  function DayShort({ date }: { date: IsoDate }) {
+    const format = useFormatters()
+    return <output>{format.dayShort(date)}</output>
+  }
+
+  it('gives the day and the abbreviated month, as a row’s meta line draws it', () => {
+    render(<DayShort date={'2026-12-05' as IsoDate} />, { locale: 'pt-BR' })
+
+    expect(formatted()).toHaveTextContent(/^05 dez$/)
+  })
+
+  it('keeps the locale’s order, in English', () => {
+    render(<DayShort date={'2026-07-01' as IsoDate} />)
+
+    expect(formatted()).toHaveTextContent(/^Jul 01$/)
+  })
+})
+
 describe('the module surface', () => {
   it('exports nothing that formats outside a bound context', async () => {
     // A `formatCurrency(value, locale = 'pt-BR')` is what made the predecessor
