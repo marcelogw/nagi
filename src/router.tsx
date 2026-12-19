@@ -7,6 +7,7 @@ import {
 } from '@tanstack/react-router'
 import { CardsScreen } from './components/cards/CardsScreen'
 import { CategoriesScreen } from './components/categories/CategoriesScreen'
+import { MonthlyViewRoute } from './components/monthly-view/MonthlyViewScreen'
 import { currentMonth, diffMonths, effectiveHorizon, isMonth } from './domain/month'
 import { RootErrorRoute } from './routes/root-error'
 import { RoutePlaceholder } from './routes/placeholder'
@@ -88,7 +89,7 @@ const monthRoute = createRoute({
       throw redirect({ to: '/months/$month', params: { month: horizon } })
     }
   },
-  component: () => <RoutePlaceholder route="month" />,
+  component: MonthlyViewRoute,
 })
 
 const categoriesRoute = createRoute({

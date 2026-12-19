@@ -1,0 +1,273 @@
+import { ArrowDownLeft, ArrowUpRight, Plus, ReceiptText, type LucideIcon } from 'lucide-react'
+import { useParams } from '@tanstack/react-router'
+import { useMemo, useRef, useState } from 'react'
+import { useTranslations } from 'use-intl'
+import { useDefaultCategoryLabels, categoryLabel } from '@/components/categories/categoryLabels'
+import { ListRow } from '@/components/data-display/ListRow'
+import { DeleteEntryDialog } from '@/components/entries/DeleteEntryDialog'
+import { EntryFormDialog } from '@/components/entries/EntryFormDialog'
+import { EmptyState } from '@/components/states/EmptyState'
+import { Button } from '@/components/ui/button'
+import type { CategoryId } from '@/domain/entities'
+import type { EditTarget } from '@/domain/entry-form'
+import type { LedgerEntry, MonthRow } from '@/domain/ledger'
+import type { Month } from '@/domain/month'
+import { groupByCategory, rowFields, type CategoryGroup } from '@/domain/monthly-view'
+import { useMonthRows } from '@/hooks/use-month-rows'
+import { useFormatters } from '@/i18n/formatters'
+import { resolveIcon } from '@/lib/resolve-icon'
+import { cn } from '@/lib/utils'
+import { useCatalogStore } from '@/stores/catalog-store'
+import type { EntryKind } from '@/stores/ledger-store'
+import { CategoryGroupCard } from './CategoryGroupCard'
+import { EntryInfoDialog } from './EntryInfoDialog'
+
+type MonthlyViewScreenProps = {
+  /** The month on screen — the route's param, never store state. */
+  month: Month
+}
+
+type RowTarget = Extract<EditTarget, { kind: EntryKind }>
+
+/** How a category reads on screen: its label and, when it has one, its icon. */
+type CategoryDisplay = (id: CategoryId) => { label: string; Icon: LucideIcon | undefined }
+
+function useCategoryDisplay(): CategoryDisplay {
+  const categories = useCatalogStore((state) => state.categories)
+  const defaults = useDefaultCategoryLabels()
+  const byId = useMemo(
+    () => new Map(categories.map((category) => [category.id, category])),
+    [categories],
+  )
+  return (id) => {
+    const category = byId.get(id)
+    return {
+      label: category ? categoryLabel(category, defaults) : id,
+      Icon: category?.icon ? resolveIcon(category.icon) : undefined,
+    }
+  }
+}
+
+/** The route's component. `beforeLoad` already refused anything that is not a `Month`. */
+export function MonthlyViewRoute() {
+  const { month } = useParams({ from: '/months/$month' })
+  return <MonthlyViewScreen month={month as Month} />
+}
+
+/**
+ * `/months/$month` — the monthly view, as far as the ledger reaches: the
+ * Entradas and Despesas columns of the approved anchor
+ * (`ui-kit/visao-mensal.card.html`), each grouped by category in collapsible
+ * cards with the group's total, every row carrying info → edit → delete.
+ *
+ * What the anchor draws beyond that has a named owner and is not built here:
+ * the Guardou column and "Resumo do mês" (EPIC-007), the Cartão / Parcelas
+ * group (EPIC-006), "Para onde foi o dinheiro" (charts), and the month
+ * selector (EPIC-009). With the summary rail gone, the two columns take the
+ * width it held.
+ *
+ * Every row is derived — stored entries plus the rules' occurrences
+ * (`useMonthRows`) — and grouped by `groupByCategory`, so nothing is sorted or
+ * summed here.
+ */
+export function MonthlyViewScreen({ month }: MonthlyViewScreenProps) {
+  const t = useTranslations('monthlyView')
+  const format = useFormatters()
+  const categories = useCatalogStore((state) => state.categories)
+  const display = useCategoryDisplay()
+
+  const incomeRows = useMonthRows('income', month)
+  const expenseRows = useMonthRows('expense', month)
+  const incomeGroups = useMemo(
+    () => groupByCategory(incomeRows, categories),
+    [incomeRows, categories],
+  )
+  const expenseGroups = useMemo(
+    () => groupByCategory(expenseRows, categories),
+    [expenseRows, categories],
+  )
+  const isEmpty = incomeRows.length === 0 && expenseRows.length === 0
+
+  const [formTarget, setFormTarget] = useState<RowTarget | 'new' | null>(null)
+  const [deleteTarget, setDeleteTarget] = useState<RowTarget | null>(null)
+  const [infoTarget, setInfoTarget] = useState<RowTarget | null>(null)
+
+  // A closing dialog stays mounted for its exit animation, so each one reads
+  // its last target rather than the null that closing it set — otherwise the
+  // panel empties, or flips from edit to create, while it fades out.
+  const lastForm = useRef<RowTarget | 'new' | null>(null)
+  if (formTarget) lastForm.current = formTarget
+  const formShown = formTarget ?? lastForm.current
+  const lastDelete = useRef<RowTarget | null>(null)
+  if (deleteTarget) lastDelete.current = deleteTarget
+  const deleteShown = deleteTarget ?? lastDelete.current
+  const lastInfo = useRef<RowTarget | null>(null)
+  if (infoTarget) lastInfo.current = infoTarget
+  const infoShown = infoTarget ?? lastInfo.current
+
+  const newEntryButton = (testId: string) => (
+    <Button type="button" data-testid={testId} onClick={() => setFormTarget('new')}>
+      <Plus aria-hidden className="size-icon-sm" />
+      {t('new')}
+    </Button>
+  )
+
+  const InfoIcon = infoShown ? display(rowFields(infoShown.row).categoryId).Icon : undefined
+
+  return (
+    <div className="flex flex-col gap-5" data-testid="monthly-view" data-month={month}>
+      <div className="flex items-start justify-between gap-4">
+        <div className="flex flex-col gap-1">
+          <h2 className="font-heading text-title font-extrabold tracking-tight text-foreground">
+            {t('title')}
+          </h2>
+          <p className="text-body text-foreground-muted">{t('subtitle')}</p>
+        </div>
+        {newEntryButton('entry-new')}
+      </div>
+
+      {isEmpty ? (
+        <EmptyState
+          accent="coral"
+          icon={<ReceiptText aria-hidden className="size-icon-xl" />}
+          title={t('empty.title', { month: format.monthName(month, { sentenceStart: true }) })}
+          message={t('empty.message')}
+          testId="monthly-view-empty"
+          action={newEntryButton('entry-new-empty')}
+        />
+      ) : (
+        <div className="grid grid-cols-1 items-start gap-4 wide:grid-cols-(--month-columns)">
+          <Column
+            kind="income"
+            groups={incomeGroups}
+            display={display}
+            onInfo={setInfoTarget}
+            onEdit={setFormTarget}
+            onDelete={setDeleteTarget}
+          />
+          <Column
+            kind="expense"
+            groups={expenseGroups}
+            display={display}
+            onInfo={setInfoTarget}
+            onEdit={setFormTarget}
+            onDelete={setDeleteTarget}
+          />
+        </div>
+      )}
+
+      <EntryFormDialog
+        open={formTarget !== null}
+        onOpenChange={(open) => {
+          if (!open) setFormTarget(null)
+        }}
+        month={month}
+        target={formShown === 'new' || formShown === null ? undefined : formShown}
+      />
+
+      {deleteShown ? (
+        <DeleteEntryDialog
+          open={deleteTarget !== null}
+          onOpenChange={(open) => {
+            if (!open) setDeleteTarget(null)
+          }}
+          month={month}
+          target={deleteShown}
+        />
+      ) : null}
+
+      <EntryInfoDialog
+        open={infoTarget !== null}
+        onOpenChange={(open) => {
+          if (!open) setInfoTarget(null)
+        }}
+        row={infoShown?.row ?? null}
+        icon={InfoIcon ? <InfoIcon aria-hidden className="size-icon-md" /> : null}
+      />
+    </div>
+  )
+}
+
+/** Each column's head, as the anchor colours it: income in its teal tint, expense neutral. */
+const COLUMN_HEAD: Record<
+  EntryKind,
+  { Icon: LucideIcon; head: string; icon: string; label: string }
+> = {
+  income: {
+    Icon: ArrowDownLeft,
+    head: 'bg-success-tint',
+    icon: 'text-success-text',
+    label: 'text-success-text',
+  },
+  expense: {
+    Icon: ArrowUpRight,
+    head: 'bg-surface-muted',
+    icon: 'text-foreground-muted',
+    label: 'text-foreground',
+  },
+}
+
+type ColumnProps = {
+  kind: EntryKind
+  groups: CategoryGroup<LedgerEntry>[]
+  display: CategoryDisplay
+  onInfo: (target: RowTarget) => void
+  onEdit: (target: RowTarget) => void
+  onDelete: (target: RowTarget) => void
+}
+
+function Column({ kind, groups, display, onInfo, onEdit, onDelete }: ColumnProps) {
+  const t = useTranslations('monthlyView')
+  const format = useFormatters()
+  const head = COLUMN_HEAD[kind]
+
+  return (
+    <section className="flex min-w-0 flex-col gap-3" data-testid={`monthly-view-${kind}`}>
+      <div className={cn('flex items-center gap-2 rounded-md px-3 py-3', head.head)}>
+        <head.Icon aria-hidden className={cn('size-icon-md shrink-0', head.icon)} />
+        <h3 className={cn('font-heading text-subhead font-extrabold', head.label)}>
+          {kind === 'income' ? t('columns.income') : t('columns.expense')}
+        </h3>
+      </div>
+
+      {groups.map((group) => {
+        const { label, Icon } = display(group.categoryId)
+        return (
+          <CategoryGroupCard
+            key={group.categoryId}
+            icon={Icon ? <Icon className="size-icon-sm" /> : null}
+            label={label}
+            count={group.rows.length}
+            total={group.total}
+            data-testid={`month-group-${group.categoryId}`}
+          >
+            {group.rows.map((row) => {
+              const fields = rowFields(row)
+              // The union is per kind; the column knows which one it holds.
+              const target = { kind, row } as RowTarget
+              return (
+                <ListRow
+                  key={rowKey(row)}
+                  dense
+                  icon={Icon ? <Icon className="size-icon-md" /> : null}
+                  title={fields.name}
+                  meta={t('rowMeta', { date: format.dayShort(row.date), category: label })}
+                  amount={fields.amount}
+                  signed={kind === 'income'}
+                  recurring={row.source === 'rule'}
+                  onInfo={() => onInfo(target)}
+                  onEdit={() => onEdit(target)}
+                  onDelete={() => onDelete(target)}
+                />
+              )
+            })}
+          </CategoryGroupCard>
+        )
+      })}
+    </section>
+  )
+}
+
+function rowKey(row: MonthRow<LedgerEntry>): string {
+  return row.source === 'entry' ? row.entry.id : `${row.occurrence.recurrence.id}:${row.date}`
+}

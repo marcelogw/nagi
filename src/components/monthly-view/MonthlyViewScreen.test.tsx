@@ -1,0 +1,218 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { DEFAULT_CATEGORIES } from '@/domain/categories'
+import type { CategoryId, Recurrence } from '@/domain/entities'
+import type { Uuid } from '@/domain/ids'
+import type { Cents } from '@/domain/money'
+import type { IsoDate } from '@/domain/date'
+import type { Month } from '@/domain/month'
+import { makeExpense, makeIncome, makeRecurrence } from '@/domain/testing/fixtures'
+import { render, screen, within } from '@/test/render'
+import { useCatalogStore } from '@/stores/catalog-store'
+import { useLedgerStore } from '@/stores/ledger-store'
+import { useSettingsStore } from '@/stores/settings-store'
+import { MonthlyViewScreen } from './MonthlyViewScreen'
+
+const m = (value: string) => value as Month
+const DECEMBER = m('2026-12')
+const cat = (id: string) => id as CategoryId
+
+const RENT: Recurrence = makeRecurrence({
+  id: 'rent' as Uuid,
+  startMonth: m('2026-07'),
+  template: { name: 'Rent', day: 5, amount: 240000 as Cents, categoryId: cat('housing') },
+  exceptions: {
+    [m('2026-10')]: { override: { amount: 255000 as Cents } },
+    [m('2026-11')]: { skip: true },
+  },
+})
+
+function expense(id: string, name: string, amount: number, categoryId: string, day = '10') {
+  return makeExpense({
+    id: id as Uuid,
+    month: DECEMBER,
+    date: `2026-12-${day}` as IsoDate,
+    name,
+    amount: amount as Cents,
+    categoryId: cat(categoryId),
+  })
+}
+
+const ledger = () => useLedgerStore.getState()
+
+describe('MonthlyViewScreen', () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date(2026, 11, 16, 12, 0))
+    useSettingsStore.setState({ currency: 'BRL' })
+    useCatalogStore.setState({ categories: [...DEFAULT_CATEGORIES] })
+    useLedgerStore.setState({
+      incomes: {},
+      expenses: {},
+      savingsEntries: {},
+      recurrences: [],
+      horizon: m('2027-12'),
+    })
+  })
+
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  it('shows the empty state, naming the month, when nothing was entered', () => {
+    render(<MonthlyViewScreen month={DECEMBER} />, { locale: 'pt-BR' })
+
+    const empty = screen.getByTestId('monthly-view-empty')
+    expect(within(empty).getByRole('heading')).toHaveTextContent('Dezembro ainda está vazio')
+    expect(within(empty).getByRole('button', { name: 'Novo lançamento' })).toBeInTheDocument()
+    expect(screen.queryByTestId('monthly-view-income')).toBeNull()
+  })
+
+  it('groups each column by category in catalogue order, each with its count and total', () => {
+    useLedgerStore.setState({
+      incomes: {
+        [DECEMBER]: [
+          makeIncome({
+            id: 'i1' as Uuid,
+            month: DECEMBER,
+            date: '2026-12-05' as IsoDate,
+            name: 'Salary',
+            amount: 850000 as Cents,
+            categoryId: cat('salary'),
+          }),
+        ],
+      },
+      expenses: {
+        [DECEMBER]: [
+          expense('e1', 'Groceries', 51230, 'groceries'),
+          expense('e2', 'Market', 10000, 'groceries', '12'),
+          expense('e3', 'Power', 18000, 'utilities'),
+        ],
+      },
+      recurrences: [RENT],
+    })
+    render(<MonthlyViewScreen month={DECEMBER} />, { locale: 'pt-BR' })
+
+    const expenses = screen.getByTestId('monthly-view-expense')
+    const ids = within(expenses)
+      .getAllByTestId(/^month-group-/)
+      .map((group) => group.dataset.testid)
+    expect(ids.indexOf('month-group-housing')).toBeLessThan(ids.indexOf('month-group-groceries'))
+
+    const groceriesHead = within(screen.getByTestId('month-group-groceries')).getAllByRole(
+      'button',
+    )[0]
+    expect(groceriesHead).toHaveTextContent('(2)')
+    expect(groceriesHead).toHaveTextContent(/R\$\s?612,30/)
+
+    const income = screen.getByTestId('monthly-view-income')
+    expect(within(income).getByTestId('month-group-salary')).toHaveTextContent('Salary')
+    expect(within(income).queryByTestId('month-group-groceries')).toBeNull()
+  })
+
+  it('gives every row info, edit and delete, a rule’s row included', () => {
+    useLedgerStore.setState({ recurrences: [RENT] })
+    render(<MonthlyViewScreen month={DECEMBER} />)
+
+    const group = screen.getByTestId('month-group-housing')
+    expect(within(group).getByText('Rent')).toBeInTheDocument()
+    expect(within(group).getByRole('button', { name: 'Details of Rent' })).toBeInTheDocument()
+    expect(within(group).getByRole('button', { name: 'Edit Rent' })).toBeInTheDocument()
+    expect(within(group).getByRole('button', { name: 'Delete Rent' })).toBeInTheDocument()
+  })
+
+  it('collapses a group from its head, and expands it again', async () => {
+    useLedgerStore.setState({
+      expenses: { [DECEMBER]: [expense('e1', 'Groceries', 100, 'groceries')] },
+    })
+    const { user } = render(<MonthlyViewScreen month={DECEMBER} />)
+
+    const head = within(screen.getByTestId('month-group-groceries')).getAllByRole('button')[0]!
+    expect(head).toHaveAttribute('aria-expanded', 'true')
+    await user.click(head)
+    expect(head).toHaveAttribute('aria-expanded', 'false')
+    await user.click(head)
+    expect(head).toHaveAttribute('aria-expanded', 'true')
+  })
+
+  it('keeps every row of a dense group, which scrolls inside itself', () => {
+    const many = Array.from({ length: 30 }, (_, index) =>
+      expense(`e${index}`, `Item ${index}`, 100, 'groceries'),
+    )
+    useLedgerStore.setState({ expenses: { [DECEMBER]: many } })
+    render(<MonthlyViewScreen month={DECEMBER} />)
+
+    const group = screen.getByTestId('month-group-groceries')
+    expect(within(group).getByText('(30)')).toBeInTheDocument()
+    expect(within(group).getByText('Item 29')).toBeInTheDocument()
+  })
+
+  it('opens the entry form from Novo lançamento', async () => {
+    useLedgerStore.setState({ recurrences: [RENT] })
+    const { user } = render(<MonthlyViewScreen month={DECEMBER} />)
+
+    await user.click(screen.getByTestId('entry-new'))
+    expect(await screen.findByTestId('entry-form')).toBeInTheDocument()
+  })
+
+  it('deletes a row through its confirmation', async () => {
+    useLedgerStore.setState({
+      expenses: { [DECEMBER]: [expense('e1', 'Groceries', 100, 'groceries')] },
+    })
+    const { user } = render(<MonthlyViewScreen month={DECEMBER} />)
+
+    await user.click(screen.getByRole('button', { name: 'Delete Groceries' }))
+    await user.click(await screen.findByTestId('entry-delete-confirm'))
+    expect(ledger().expenses[DECEMBER] ?? []).toEqual([])
+  })
+
+  describe('the info panel', () => {
+    it('shows a rule’s amount, schedule and the months that differ', async () => {
+      useLedgerStore.setState({ recurrences: [RENT] })
+      const { user } = render(<MonthlyViewScreen month={DECEMBER} />, { locale: 'pt-BR' })
+
+      await user.click(screen.getByRole('button', { name: 'Detalhes de Rent' }))
+      const panel = await screen.findByTestId('entry-info')
+      expect(within(panel).getByRole('heading', { name: 'Rent' })).toBeInTheDocument()
+      expect(panel).toHaveTextContent(/Valor\s*R\$\s?2\.400,00/)
+      expect(panel).toHaveTextContent('Todo dia 5')
+      expect(panel).toHaveTextContent('jul 2026')
+      expect(panel).toHaveTextContent('Não termina')
+
+      const october = within(panel).getByTestId('entry-info-month-2026-10')
+      expect(october).toHaveTextContent(/out 2026 · R\$\s?2\.550,00/)
+      expect(october).toHaveTextContent(/A regra diz R\$\s?2\.400,00/)
+      expect(within(panel).getByTestId('entry-info-month-2026-11')).toHaveTextContent(
+        'nov 2026 · Pulado',
+      )
+    })
+
+    it('restores a differing month, which leaves the list', async () => {
+      useLedgerStore.setState({ recurrences: [RENT] })
+      const { user } = render(<MonthlyViewScreen month={DECEMBER} />, { locale: 'pt-BR' })
+
+      await user.click(screen.getByRole('button', { name: 'Detalhes de Rent' }))
+      const panel = await screen.findByTestId('entry-info')
+      await user.click(within(panel).getByRole('button', { name: 'Restaurar out 2026' }))
+
+      expect(ledger().recurrences[0]?.exceptions[m('2026-10')]).toBeUndefined()
+      expect(within(panel).queryByTestId('entry-info-month-2026-10')).toBeNull()
+      expect(within(panel).getByTestId('entry-info-month-2026-11')).toBeInTheDocument()
+
+      await user.click(within(panel).getByRole('button', { name: 'Restaurar nov 2026' }))
+      expect(within(panel).queryByTestId('entry-info-differing')).toBeNull()
+    })
+
+    it('shows only the amount for a single entry, and draws no footer', async () => {
+      useLedgerStore.setState({
+        expenses: { [DECEMBER]: [expense('e1', 'Groceries', 51230, 'groceries')] },
+      })
+      const { user } = render(<MonthlyViewScreen month={DECEMBER} />)
+
+      await user.click(screen.getByRole('button', { name: 'Details of Groceries' }))
+      const panel = await screen.findByTestId('entry-info')
+      expect(panel).toHaveTextContent(/Amount\s*R\$\s?512\.30/)
+      expect(panel).not.toHaveTextContent('Repeats')
+      expect(panel.querySelector('footer')).toBeNull()
+    })
+  })
+})

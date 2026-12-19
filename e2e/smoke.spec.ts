@@ -15,6 +15,11 @@ import { expect, test, type Page } from '@playwright/test'
 
 /** Which screen the router settled on, independent of copy and of the URL. */
 async function expectRoute(page: Page, route: string) {
+  // The monthly view is a real screen (#154); the rest are still placeholders.
+  if (route === 'month') {
+    await expect(page.getByTestId('monthly-view')).toBeVisible()
+    return
+  }
   await expect(page.getByTestId('route-placeholder')).toHaveAttribute('data-route', route)
 }
 
