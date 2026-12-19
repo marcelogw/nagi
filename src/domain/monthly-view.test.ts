@@ -1,11 +1,17 @@
 import { describe, expect, it } from 'vitest'
 import type { IsoDate } from './date'
-import type { Category, CategoryId, Expense, Recurrence } from './entities'
+import type { CardId, Category, CategoryId, Expense, Recurrence } from './entities'
 import type { Uuid } from './ids'
 import type { MonthRow } from './ledger'
 import type { Cents } from './money'
 import type { Month } from './month'
-import { differingMonths, groupByCategory, rowFields } from './monthly-view'
+import {
+  differingMonths,
+  expenseGroupKind,
+  groupByCategory,
+  groupExpenses,
+  rowFields,
+} from './monthly-view'
 import { expandMonth } from './recurrence'
 import { makeExpense, makeRecurrence } from './testing/fixtures'
 
@@ -144,5 +150,44 @@ describe('differingMonths', () => {
     const [month] = differingMonths(rule)
     expect(month).toMatchObject({ kind: 'override', amountChanged: false })
     expect(month?.kind === 'override' && month.template.name).toBe('Rent + fee')
+  })
+})
+
+describe('groupExpenses — Fixas, Variáveis, Cartão / Parcelas', () => {
+  const NUBANK = 'nubank' as CardId
+  const lunch = makeExpense({ id: 'lunch' as Uuid, amount: cents(3500), categoryId: FOOD })
+  const fridge = makeExpense({ id: 'fridge' as Uuid, amount: cents(64000), cardId: NUBANK })
+  const phone = makeRecurrence({
+    id: 'phone' as Uuid,
+    startMonth: m('2026-07'),
+    template: { name: 'Phone', day: 9, amount: cents(9900), categoryId: HOUSING, cardId: NUBANK },
+  })
+
+  it('puts a rule’s month in Fixas, a single entry in Variáveis, a card in Cartão', () => {
+    const groups = groupExpenses([
+      entryRow(lunch),
+      ruleRow(RENT, m('2026-10')),
+      entryRow(fridge),
+      ruleRow(phone, m('2026-10')),
+    ])
+    expect(groups.map((g) => [g.kind, g.rows.length, g.total])).toEqual([
+      ['fixed', 1, 240000],
+      ['variable', 1, 3500],
+      ['card', 2, 64000 + 9900],
+    ])
+  })
+
+  it('follows a one-month override that takes the card away', () => {
+    const cashInOctober: Recurrence = {
+      ...phone,
+      exceptions: { [m('2026-10')]: { override: { cardId: null } } },
+    }
+    expect(expenseGroupKind(ruleRow(cashInOctober, m('2026-10')))).toBe('fixed')
+    expect(expenseGroupKind(ruleRow(cashInOctober, m('2026-11')))).toBe('card')
+  })
+
+  it('leaves out a group with no row', () => {
+    expect(groupExpenses([entryRow(lunch)]).map((g) => g.kind)).toEqual(['variable'])
+    expect(groupExpenses([])).toEqual([])
   })
 })

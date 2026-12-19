@@ -1,4 +1,11 @@
-import type { Category, CategoryId, Recurrence, RecurrenceTemplate } from './entities'
+import type {
+  CardId,
+  Category,
+  CategoryId,
+  Expense,
+  Recurrence,
+  RecurrenceTemplate,
+} from './entities'
 import type { LedgerEntry, MonthRow } from './ledger'
 import type { Cents } from './money'
 import type { Month } from './month'
@@ -66,6 +73,50 @@ export function groupByCategory<T extends LedgerEntry>(
     if (right !== undefined) return 1
     return a.categoryId.localeCompare(b.categoryId)
   })
+}
+
+/** The card a row is on — the expense's own, or the template's in effect that month. */
+export function rowCardId(row: MonthRow<Expense>): CardId | undefined {
+  return row.source === 'entry' ? row.entry.cardId : row.occurrence.template.cardId
+}
+
+/**
+ * The anchor's three Despesas groups (`docs/decisions.md`, "Despesas group as
+ * Fixas, Variáveis and Cartão / Parcelas"), in the order it draws them.
+ */
+export const EXPENSE_GROUP_KINDS = ['fixed', 'variable', 'card'] as const
+
+export type ExpenseGroupKind = (typeof EXPENSE_GROUP_KINDS)[number]
+
+/** One group of the Despesas column: its kind, its rows and their sum. */
+export type ExpenseGroup = {
+  kind: ExpenseGroupKind
+  rows: MonthRow<Expense>[]
+  total: Cents
+}
+
+/**
+ * Which Despesas group a row falls in, all derived: on a card — the card
+ * bill's breakdown, a rule's month included — is Cartão / Parcelas; otherwise
+ * a rule's occurrence is Fixas ("An expense is fixed when a rule produced it")
+ * and a single entry Variáveis.
+ */
+export function expenseGroupKind(row: MonthRow<Expense>): ExpenseGroupKind {
+  if (rowCardId(row) !== undefined) return 'card'
+  return row.source === 'rule' ? 'fixed' : 'variable'
+}
+
+/**
+ * A month's expense rows in the anchor's three groups, in its order. Inside a
+ * group the rows keep the order they came in (`monthRows` sorts by date); a
+ * group with no row in the month is left out.
+ */
+export function groupExpenses(rows: readonly MonthRow<Expense>[]): ExpenseGroup[] {
+  return EXPENSE_GROUP_KINDS.map((kind) => {
+    const inGroup = rows.filter((row) => expenseGroupKind(row) === kind)
+    const total = inGroup.reduce((sum, row) => sum + rowFields(row).amount, 0) as Cents
+    return { kind, rows: inGroup, total }
+  }).filter((group) => group.rows.length > 0)
 }
 
 /**
