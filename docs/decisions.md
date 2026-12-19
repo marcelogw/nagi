@@ -538,10 +538,11 @@ a category of that bucket, and `CategorySelect` groups on the same axis. Without
 the field a category list is one flat pool, and the income form offers
 "Moradia".
 
-No `subtype`. The design's `subtipo` on expenses splits fixed from variable,
-which is already `Expense.kind`; its third value, "cartão", is derived — an
-expense with a `cardId`, or an installment occurrence. Storing it would give the
-same fact two homes.
+No `subtype`. The design's `subtipo` on expenses — fixed, variable, cartão — is
+derived, not stored: a rule's occurrence is fixed, a single entry variable, and
+an expense on a card or an installment's occurrence is cartão. Storing it would
+give the same fact two homes. The Despesas column groups on that axis, not on
+category ("Despesas group as Fixas, Variáveis and Cartão / Parcelas").
 
 The consequence is a seeding change. Every current default in
 `src/domain/categories.ts` (`housing`…`courses`) is an expense, so a typed list
@@ -1095,6 +1096,35 @@ the artefact left undrawn_
   conversion notice.
 - **A card picked before switching to Entrada or Guardou is not saved**:
   income is never on a card (invariant 16) and savings are not spent.
+
+### Despesas group as Fixas, Variáveis and Cartão / Parcelas
+
+_2026-12-19 · the maintainer's call on #168_
+
+The monthly view's Despesas column draws the anchor's three groups, in its
+order, instead of one group per category. Entradas and Guardou still group by
+category. The group is derived on read (`expenseGroupKind`), never stored.
+
+- **Cartão / Parcelas:** any expense on a card — a single entry with a
+  `cardId`, or a rule's month whose template (after that month's override)
+  holds one — and every installment occurrence. The card bill wins over the
+  rule: a phone bill paid on Nubank is Cartão, and the month "Só <mês>" takes
+  the card away is Fixas again.
+- **Fixas:** a rule's occurrence with no card.
+- **Variáveis:** a single entry with no card.
+- **The second line** names the category in Fixas and Variáveis, and the card
+  in Cartão / Parcelas, with the credit-card icon, as the anchor draws it.
+- A group with no row in the month is left out; inside a group, rows keep the
+  date order.
+- **Installments join Cartão / Parcelas** with Parcelado in the entry form,
+  which is what first puts one in the ledger.
+
+### "Adicionar detalhes" — the closed summary is the link's suffix
+
+_2026-12-19 · the maintainer's call on #161_
+
+Closed, the section's summary renders as the link's muted suffix
+("+ Adicionar detalhes · Nubank · com nota"), not as a line of its own.
 
 ### No "Leave site?" guard on a pending write
 
