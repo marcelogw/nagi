@@ -552,6 +552,19 @@ describe('invariant 13 — an override clears only an optional field', () => {
     })
   })
 
+  it('reads a null card on an income rule as no card (invariant 16)', () => {
+    const state = emptyState()
+    state.recurrences = [
+      makeRecurrence({
+        id: uuid('r1'),
+        kind: 'income',
+        startMonth: month('2026-03'),
+        exceptions: { [month('2026-04')]: { override: { cardId: null } } },
+      }),
+    ]
+    expect(validate(state)).toEqual({ ok: true })
+  })
+
   it('rejects a month that clears a required field', () => {
     for (const key of ['name', 'day', 'amount', 'categoryId', 'tagIds']) {
       const override = { [key]: null } as unknown as RecurrenceException

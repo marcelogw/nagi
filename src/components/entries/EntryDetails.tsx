@@ -48,9 +48,12 @@ export function EntryDetails({
   const hasNote = description.trim() !== ''
 
   function closedSuffix(): string {
-    if (card !== undefined)
-      return `· ${hasNote ? t('summaryCardNote', { card: card.name }) : card.name}`
-    if (hasNote) return `· ${t('summaryNote')}`
+    if (card !== undefined) {
+      return hasNote
+        ? t('summaryCardNote', { card: card.name })
+        : t('summaryCard', { card: card.name })
+    }
+    if (hasNote) return t('summaryNote')
     return showCard ? t('fieldsCard') : t('fieldsNote')
   }
 

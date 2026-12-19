@@ -335,7 +335,7 @@ export class IncomeCardError extends Error {
 
 /** Whether a value typed as an income carries a `cardId` anyway — a cast or an import put it there. */
 function namesCard(value: object): boolean {
-  return (value as { cardId?: unknown }).cardId !== undefined
+  return (value as { cardId?: unknown }).cardId != null
 }
 
 /** Throws `IncomeCardError` for the first income, income template or income override invariant 16 rejects. */

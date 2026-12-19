@@ -49,7 +49,7 @@ const ledger = () => useLedgerStore.getState()
 const NUBANK: CreditCard = {
   id: 'nubank' as CardId,
   name: 'Nubank',
-  color: '#8a2be2',
+  color: 'brand-ink',
   limit: null,
   order: 0,
 }

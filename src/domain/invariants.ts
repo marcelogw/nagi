@@ -262,7 +262,7 @@ export function validate(state: DomainState): ValidationResult {
       const overrides = Object.values(recurrence.exceptions).flatMap((e) =>
         'override' in e ? [e.override] : [],
       )
-      if ([recurrence.template, ...overrides].some((t) => t.cardId !== undefined)) {
+      if ([recurrence.template, ...overrides].some((t) => t.cardId != null)) {
         report('Recurrence', recurrence.id, 'income rule names a card')
       }
     }
