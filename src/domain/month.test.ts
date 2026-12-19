@@ -8,6 +8,7 @@ import {
   diffMonths,
   InvalidMonthError,
   isMonth,
+  laterMonth,
   effectiveHorizon,
   lastMonthOfYear,
   type Month,
@@ -293,5 +294,13 @@ describe('properties', () => {
         expect(isMonth(month)).toBe(true)
       }),
     )
+  })
+})
+
+describe('laterMonth', () => {
+  it('is whichever of the two comes later', () => {
+    expect(laterMonth('2026-12' as never, '2027-11' as never)).toBe('2027-11')
+    expect(laterMonth('2027-11' as never, '2026-12' as never)).toBe('2027-11')
+    expect(laterMonth('2026-12' as never, '2026-12' as never)).toBe('2026-12')
   })
 })

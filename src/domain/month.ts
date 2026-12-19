@@ -156,3 +156,8 @@ export function range(start: Month, end: Month): Month[] {
   const count = diffMonths(start, end)
   return Array.from({ length: Math.max(count + 1, 0) }, (_, i) => offset(start, i))
 }
+
+/** Whichever of `a` and `b` comes later. */
+export function laterMonth(a: Month, b: Month): Month {
+  return diffMonths(a, b) > 0 ? b : a
+}

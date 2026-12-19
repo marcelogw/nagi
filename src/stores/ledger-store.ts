@@ -34,7 +34,7 @@ import {
   type EntryDraft,
   type RuleDraft,
 } from '@/domain/ledger'
-import { lastMonthOfYear, type Month } from '@/domain/month'
+import { laterMonth, lastMonthOfYear, type Month } from '@/domain/month'
 import { setException, toRecurring, toSingle } from '@/domain/recurrence'
 import { indexedDbAdapter } from '@/persistence/db'
 import { migrate } from '@/persistence/migrate'
@@ -152,6 +152,12 @@ export type LedgerState = LedgerData & {
   reassignCategory: (fromId: CategoryId, toId: CategoryId) => void
   /** The same, for a card — used when a credit card is deleted, alongside `planning-store.reassignCard`. */
   reassignCard: (fromId: CardId, toId: CardId) => void
+  /**
+   * Pushes the horizon out to `month` when it falls short of it — what saving
+   * an installment plan that ends past the horizon does ("The horizon is
+   * ledger state, not a setting"). Never pulls it back.
+   */
+  coverHorizon: (month: Month) => void
 }
 
 export const useLedgerStore = create<LedgerState>()(
@@ -179,6 +185,11 @@ export const useLedgerStore = create<LedgerState>()(
         // A fresh install looks to the end of the current year; the user moves it
         // forward deliberately from there.
         horizon: lastMonthOfYear(),
+
+        coverHorizon: (month) => {
+          const horizon = laterMonth(get().horizon, month)
+          if (horizon !== get().horizon) set({ horizon })
+        },
 
         // Every action computes from `get()` through `domain/ledger.ts` and only
         // then writes: a domain error throws before `set`, so a refused change

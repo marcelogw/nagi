@@ -81,6 +81,14 @@ describe('useLedgerStore', () => {
     expect(parsed.state.horizon).toBe('2027-06')
   })
 
+  it('pushes the horizon out to a later month, and never pulls it back', () => {
+    useLedgerStore.setState({ horizon: '2026-12' as Month })
+    useLedgerStore.getState().coverHorizon('2027-11' as Month)
+    expect(useLedgerStore.getState().horizon).toBe('2027-11')
+    useLedgerStore.getState().coverHorizon('2027-03' as Month)
+    expect(useLedgerStore.getState().horizon).toBe('2027-11')
+  })
+
   it('updates state via setState correctly and persists to IndexedDB', async () => {
     const sampleIncome: Income = makeIncome({
       id: '11111111-1111-4111-8111-111111111111' as Uuid,
