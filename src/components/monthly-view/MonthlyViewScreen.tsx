@@ -73,17 +73,18 @@ export function MonthlyViewRoute() {
 /**
  * `/months/$month` — the monthly view, as far as the ledger reaches: the
  * Entradas and Despesas columns of the approved anchor
- * (`ui-kit/visao-mensal.card.html`), each grouped by category in collapsible
- * cards with the group's total, every row carrying info → edit → delete.
+ * (`ui-kit/visao-mensal.card.html`) in collapsible cards with the group's
+ * total, every row carrying info → edit → delete. Entradas groups by category;
+ * Despesas as Fixas, Variáveis and Cartão / Parcelas (`docs/decisions.md`).
  *
  * What the anchor draws beyond that has a named owner and is not built here:
- * the Guardou column and "Resumo do mês" (EPIC-007), the Cartão / Parcelas
- * group (EPIC-006), "Para onde foi o dinheiro" (charts), and the month
+ * the Guardou column and "Resumo do mês" (EPIC-007), installments in Cartão /
+ * Parcelas (EPIC-006), "Para onde foi o dinheiro" (charts), and the month
  * selector (EPIC-009). With the summary rail gone, the two columns take the
  * width it held.
  *
  * Every row is derived — stored entries plus the rules' occurrences
- * (`useMonthRows`) — and grouped by `groupByCategory`, so nothing is sorted or
+ * (`useMonthRows`) — and grouped by `groupByCategory` and `groupExpenses`, so nothing is sorted or
  * summed here.
  */
 export function MonthlyViewScreen({ month }: MonthlyViewScreenProps) {
