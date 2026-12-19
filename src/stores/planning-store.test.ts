@@ -95,6 +95,37 @@ describe('usePlanningStore', () => {
     expect(usePlanningStore.getState().goals).toEqual([sampleGoal])
   })
 
+  describe('installment plans', () => {
+    const draft = {
+      name: 'Laptop',
+      cardId: 'nubank' as CardId,
+      categoryId: SYSTEM_CATEGORY_IDS.expense,
+      day: 10,
+      totalInstallments: 12,
+      amountPerInstallment: 20000 as Cents,
+      startMonth: '2026-12' as Month,
+      description: 'gift',
+    }
+
+    it('creates a plan with a fresh id, then edits and deletes it as a whole', () => {
+      const store = usePlanningStore.getState()
+      const created = store.createInstallment(draft)
+      expect(usePlanningStore.getState().installments).toEqual([created])
+      expect(created).toEqual({ ...draft, id: created.id })
+
+      usePlanningStore.getState().updateInstallment(created.id, {
+        totalInstallments: 10,
+        description: undefined,
+      })
+      const [edited] = usePlanningStore.getState().installments
+      expect(edited?.totalInstallments).toBe(10)
+      expect(edited && 'description' in edited).toBe(false)
+
+      usePlanningStore.getState().deleteInstallment(created.id)
+      expect(usePlanningStore.getState().installments).toEqual([])
+    })
+  })
+
   describe('reassignCard', () => {
     it('reassigns every installment on fromId to toId', () => {
       const installment: Installment = {

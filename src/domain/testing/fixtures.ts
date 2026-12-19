@@ -1,5 +1,13 @@
 import type { IsoDate, Timestamp } from '../date'
-import type { Category, Expense, Income, Recurrence, SavingsEntry } from '../entities'
+import type {
+  CardId,
+  Category,
+  Expense,
+  Income,
+  Installment,
+  Recurrence,
+  SavingsEntry,
+} from '../entities'
 import { SYSTEM_CATEGORY_IDS } from '../entities'
 import type { Uuid } from '../ids'
 import type { Cents } from '../money'
@@ -95,6 +103,20 @@ export function makeRecurrence(overrides: Partial<Recurrence> = {}): Recurrence 
       categoryId: kind === 'income' ? SYSTEM_CATEGORY_IDS.income : SYSTEM_CATEGORY_IDS.expense,
     },
     exceptions: {},
+    ...overrides,
+  }
+}
+
+export function makeInstallment(overrides: Partial<Installment> = {}): Installment {
+  return {
+    id: 'installment-1' as Uuid,
+    name: 'Laptop',
+    cardId: 'card-1' as CardId,
+    categoryId: SYSTEM_CATEGORY_IDS.expense,
+    day: 10,
+    totalInstallments: 12,
+    amountPerInstallment: 20000 as Cents,
+    startMonth: MONTH,
     ...overrides,
   }
 }

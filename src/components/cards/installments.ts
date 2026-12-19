@@ -1,4 +1,5 @@
-import { diffMonths, offset, type Month } from '@/domain/month'
+import { lastInstallmentMonth } from '@/domain/installments'
+import { diffMonths, type Month } from '@/domain/month'
 import type { Installment } from '@/domain/entities'
 
 /**
@@ -25,5 +26,5 @@ export function isInstallmentCompletedBy(installment: Installment, month: Month)
 
 /** The month an installment's last occurrence falls in — for "ends {month}" copy. */
 export function installmentEndsIn(installment: Installment): Month {
-  return offset(installment.startMonth, installment.totalInstallments - 1)
+  return lastInstallmentMonth(installment.startMonth, installment.totalInstallments)
 }

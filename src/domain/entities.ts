@@ -245,6 +245,8 @@ export type InstallmentOccurrence = {
   /** 1-based. */
   number: number
   month: Month
+  /** The plan's day in this month, clamped to its last day, as a rule's is. */
+  date: IsoDate
 }
 
 /**
