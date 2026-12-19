@@ -224,3 +224,83 @@ test.describe('a monthly rule', () => {
     await expect(group(page, 'housing')).toContainText('Rent')
   })
 })
+
+test.describe('Add details — card and note', () => {
+  test.beforeEach(async ({ page }) => {
+    await page.goto('/cards')
+    await page.getByTestId('card-new').click()
+    await page.getByTestId('card-name').fill('Nubank')
+    await page.getByTestId('card-form-submit').click()
+    await expect(page.getByTestId('cards-screen')).toContainText('Nubank')
+    await gotoMonth(page, '2026-03')
+  })
+
+  async function openDetails(page: Page) {
+    await page.getByTestId('entry-details-toggle').click()
+    await expect(page.getByTestId('entry-details-toggle')).toHaveText('Hide details')
+  }
+
+  async function pickCard(page: Page, card: string) {
+    await page.getByTestId('entry-form').getByRole('combobox', { name: 'Card' }).click()
+    await page.getByRole('option', { name: card, exact: true }).click()
+  }
+
+  test('saves an expense on a card with a note, and opens it back after a reload', async ({
+    page,
+  }) => {
+    await page.getByTestId('entry-new').click()
+    const form = page.getByTestId('entry-form')
+    await form.getByTestId('entry-amount').fill('200')
+    await form.getByRole('combobox', { name: 'Category' }).click()
+    await page.getByRole('option', { name: 'Groceries', exact: true }).click()
+    await form.getByTestId('entry-name').fill('Gift')
+    await expect(form.getByTestId('entry-details-summary')).toHaveText('· card, note')
+    await openDetails(page)
+    await pickCard(page, 'Nubank')
+    await form.getByTestId('entry-note').fill('For Ana')
+    await form.getByTestId('entry-form-save').click()
+    await expect(form).toBeHidden()
+
+    await gotoMonth(page, '2026-03')
+    await rowAction(page, 'Edit', 'Gift')
+    await expect(form.getByTestId('entry-details-summary')).toHaveText('· Nubank · with a note')
+    await openDetails(page)
+    await expect(form.getByTestId('entry-note')).toHaveValue('For Ana')
+  })
+
+  test('“Only <month>” takes a rule’s card away in that month alone', async ({ page }) => {
+    await createEntry(page, {
+      type: 'Expense',
+      amount: '99',
+      category: 'Housing',
+      name: 'Phone',
+      monthly: true,
+    })
+    await rowAction(page, 'Edit', 'Phone')
+    const form = page.getByTestId('entry-form')
+    await openDetails(page)
+    await pickCard(page, 'Nubank')
+    await form.getByTestId('entry-form-save').click()
+    await expect(form).toBeHidden()
+
+    await gotoMonth(page, '2026-05')
+    await rowAction(page, 'Edit', 'Phone')
+    await openDetails(page)
+    await pickCard(page, 'No card')
+    await form.getByTestId('entry-form-save').click()
+    await page.getByTestId('entry-scope').getByRole('button', { name: 'Only May' }).click()
+    await expect(form).toBeHidden()
+
+    await gotoMonth(page, '2026-05')
+    await rowAction(page, 'Edit', 'Phone')
+    await expect(form.getByTestId('entry-details-summary')).toHaveText('· card, note')
+    await page.keyboard.press('Escape')
+
+    for (const month of ['2026-04', '2026-06']) {
+      await gotoMonth(page, month)
+      await rowAction(page, 'Edit', 'Phone')
+      await expect(form.getByTestId('entry-details-summary')).toHaveText('· Nubank')
+      await page.keyboard.press('Escape')
+    }
+  })
+})

@@ -191,6 +191,24 @@
     "toEntry": "Ao salvar, “{name}” fica só em {month} e some de {next} em diante.",
     "toEntryLast": "Ao salvar, “{name}” fica em {month} como um lançamento único.",
     "monthsBefore": "Os meses antes de {month} ficam como estão.",
+    "details": {
+      "show": "Adicionar detalhes",
+      "hide": "Ocultar detalhes",
+      "fieldsCard": "· cartão, nota",
+      "fieldsNote": "· nota",
+      "summaryCardNote": "{card} · com nota",
+      "summaryNote": "Com nota",
+      "cardLabel": "Cartão",
+      "noCard": "Sem cartão",
+      "noteLabel": "Nota",
+      "noteOptional": "· opcional",
+      "notePlaceholder": {
+        "expense": "Ex.: presente da Ana",
+        "expenseRule": "Ex.: plano família",
+        "income": "Ex.: inclui o vale-alimentação",
+        "savings": "Ex.: reserva de emergência"
+      }
+    },
     "errors": {
       "amountRequired": "Digite um valor.",
       "amountUnreadable": "Digite um valor, como {example}.",

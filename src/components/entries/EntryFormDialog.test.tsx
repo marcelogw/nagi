@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { DEFAULT_CATEGORIES } from '@/domain/categories'
 import type { IsoDate } from '@/domain/date'
-import type { CategoryId, Expense, Recurrence } from '@/domain/entities'
+import type { CardId, CategoryId, CreditCard, Expense, Recurrence } from '@/domain/entities'
 import type { EditTarget } from '@/domain/entry-form'
 import type { Uuid } from '@/domain/ids'
 import type { Cents } from '@/domain/money'
@@ -45,6 +45,14 @@ function renderForm(target?: EditTarget, month: Month = DECEMBER) {
 }
 
 const ledger = () => useLedgerStore.getState()
+
+const NUBANK: CreditCard = {
+  id: 'nubank' as CardId,
+  name: 'Nubank',
+  color: '#8a2be2',
+  limit: null,
+  order: 0,
+}
 
 describe('EntryFormDialog', () => {
   beforeEach(() => {
@@ -370,6 +378,123 @@ describe('EntryFormDialog', () => {
 
       expect(screen.getByText('While it repeats, keep the date in December.')).toBeInTheDocument()
       expect(ledger().recurrences).toEqual([RENT])
+    })
+  })
+
+  describe('Add details — card and note', () => {
+    beforeEach(() => {
+      useCatalogStore.setState({ creditCards: [NUBANK] })
+    })
+
+    async function fillExpense(user: ReturnType<typeof render>['user']) {
+      await user.type(screen.getByTestId('entry-amount'), '200')
+      await pick(user, 'Category', 'Groceries')
+      await user.type(screen.getByTestId('entry-name'), 'Gift')
+    }
+
+    it('starts closed, listing what it holds, with its fields out of reach', () => {
+      renderForm()
+
+      const toggle = screen.getByTestId('entry-details-toggle')
+      expect(toggle).toHaveAttribute('aria-expanded', 'false')
+      expect(toggle).toHaveTextContent('Add details · card, note')
+      // `inert` takes the closed section's fields out of the tab order.
+      expect(screen.getByLabelText('Note · optional').closest('[inert]')).not.toBeNull()
+    })
+
+    it('saves an expense on a card with a note, and summarises them once closed', async () => {
+      const { user } = renderForm()
+      await fillExpense(user)
+
+      await user.click(screen.getByTestId('entry-details-toggle'))
+      expect(screen.getByTestId('entry-details-toggle')).toHaveTextContent('Hide details')
+      expect(screen.getByRole('combobox', { name: 'Card' })).toHaveTextContent('No card')
+      await pick(user, 'Card', 'Nubank')
+      await user.type(screen.getByLabelText('Note · optional'), '  For Ana  ')
+      await user.click(screen.getByTestId('entry-details-toggle'))
+      expect(screen.getByTestId('entry-details-summary')).toHaveTextContent(
+        '· Nubank · with a note',
+      )
+      await save(user)
+
+      expect(ledger().expenses[DECEMBER]).toEqual([
+        expect.objectContaining({ name: 'Gift', cardId: 'nubank', description: 'For Ana' }),
+      ])
+    })
+
+    it('offers only the note for income, and hides Card when no card exists', async () => {
+      const { user } = renderForm()
+      await user.click(screen.getByText('Income'))
+      expect(screen.getByTestId('entry-details-toggle')).toHaveTextContent('Add details · note')
+
+      useCatalogStore.setState({ creditCards: [] })
+      await user.click(screen.getByText('Expense'))
+      expect(screen.getByTestId('entry-details-toggle')).toHaveTextContent('Add details · note')
+    })
+
+    it('does not save a card picked before switching to income', async () => {
+      const { user } = renderForm()
+      await user.click(screen.getByTestId('entry-details-toggle'))
+      await pick(user, 'Card', 'Nubank')
+      await user.click(screen.getByText('Income'))
+      await user.type(screen.getByTestId('entry-amount'), '9800')
+      await pick(user, 'Category', 'Salary')
+      await user.type(screen.getByTestId('entry-name'), 'Salary')
+      await save(user)
+
+      const [income] = ledger().incomes[DECEMBER] ?? []
+      expect(income).toBeDefined()
+      expect(income).not.toHaveProperty('cardId')
+    })
+
+    it('opens a stored entry with its card and note, and "No card" takes the card away', async () => {
+      const entry = makeExpense({
+        id: 'gift' as Uuid,
+        month: DECEMBER,
+        date: '2026-12-10' as IsoDate,
+        cardId: NUBANK.id,
+        description: 'For Ana',
+      })
+      useLedgerStore.setState({ expenses: { [DECEMBER]: [entry] } })
+      const { user } = renderForm(entryTarget(entry))
+
+      expect(screen.getByTestId('entry-details-summary')).toHaveTextContent(
+        '· Nubank · with a note',
+      )
+      await user.click(screen.getByTestId('entry-details-toggle'))
+      await pick(user, 'Card', 'No card')
+      await save(user)
+
+      const [saved] = ledger().expenses[DECEMBER] ?? []
+      expect(saved).not.toHaveProperty('cardId')
+      expect(saved).toMatchObject({ description: 'For Ana' })
+    })
+
+    it('"Only <month>" that drops a rule’s card clears it with null, keeping the row the rule’s', async () => {
+      const phone = makeRecurrence({
+        id: 'phone' as Uuid,
+        startMonth: m('2026-07'),
+        template: {
+          name: 'Phone',
+          day: 5,
+          amount: cents(9900),
+          categoryId: HOUSING,
+          cardId: NUBANK.id,
+        },
+      })
+      useLedgerStore.setState({ recurrences: [phone] })
+      const { user } = renderForm(ruleTarget(phone, DECEMBER))
+
+      await user.click(screen.getByTestId('entry-details-toggle'))
+      await pick(user, 'Card', 'No card')
+      await save(user)
+      const scope = screen.getByRole('alertdialog')
+      await user.click(within(scope).getByRole('button', { name: 'Only December' }))
+
+      expect(ledger().recurrences).toEqual([
+        { ...phone, exceptions: { [DECEMBER]: { override: { cardId: null } } } },
+      ])
+      expect(ledger().expenses[DECEMBER] ?? []).toEqual([])
     })
   })
 })

@@ -191,6 +191,24 @@
     "toEntry": "When saved, “{name}” stays only in {month} and leaves {next} onwards.",
     "toEntryLast": "When saved, “{name}” stays in {month} as a single entry.",
     "monthsBefore": "The months before {month} stay as they are.",
+    "details": {
+      "show": "Add details",
+      "hide": "Hide details",
+      "fieldsCard": "· card, note",
+      "fieldsNote": "· note",
+      "summaryCardNote": "{card} · with a note",
+      "summaryNote": "With a note",
+      "cardLabel": "Card",
+      "noCard": "No card",
+      "noteLabel": "Note",
+      "noteOptional": "· optional",
+      "notePlaceholder": {
+        "expense": "e.g. Ana's birthday gift",
+        "expenseRule": "e.g. family plan",
+        "income": "e.g. includes the meal allowance",
+        "savings": "e.g. emergency fund"
+      }
+    },
     "errors": {
       "amountRequired": "Enter an amount.",
       "amountUnreadable": "Enter an amount, like {example}.",

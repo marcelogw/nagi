@@ -40,6 +40,7 @@ import { useFormatters } from '@/i18n/formatters'
 import { cn } from '@/lib/utils'
 import { useCatalogStore } from '@/stores/catalog-store'
 import { useLedgerStore } from '@/stores/ledger-store'
+import { EntryDetails } from './EntryDetails'
 import { runSavePlan, type EditScope } from './run-save-plan'
 
 export type { EditTarget } from '@/domain/entry-form'
@@ -151,6 +152,7 @@ function EntryForm({ formId, month, target, onSaved }: EntryFormProps) {
   const t = useTranslations('entryForm')
   const format = useFormatters()
   const categories = useCatalogStore((state) => state.categories)
+  const cards = useCatalogStore((state) => state.creditCards)
   const storedHorizon = useLedgerStore((state) => state.horizon)
 
   const [values, setValues] = useState<EntryFormValues>(() => formValuesOf(target, month, today()))
@@ -370,6 +372,16 @@ function EntryForm({ formId, month, target, onSaved }: EntryFormProps) {
           <span>{conversionText()}</span>
         </p>
       ) : null}
+
+      <EntryDetails
+        type={values.type}
+        repeat={values.repeat}
+        cards={cards}
+        cardId={values.cardId}
+        description={values.description}
+        onCardChange={(cardId) => update({ cardId })}
+        onDescriptionChange={(description) => update({ description })}
+      />
 
       {scopePlan !== null && occurrence !== undefined ? (
         <EditScopeDialog
