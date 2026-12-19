@@ -1087,8 +1087,8 @@ the artefact left undrawn_
 - **Cartão is hidden when no card exists.** A select with only "Sem cartão"
   asks nothing.
 - **The link reads "· cartão, nota" for Despesa** until Parcelado ships, then
-  "· cartão, parcelas, nota"; **"· nota" for Entrada and Guardou**, where only
-  Nota applies.
+  "· cartão, parcelas, nota" (shipped: see "Parcelado in the entry form");
+  **"· nota" for Entrada and Guardou**, where only Nota applies.
 - **Closed, the summary** is the card's name, "com nota" after it when a note
   is filled ("Nubank · com nota"), and "Com nota" alone without a card.
 - **Guardou's note placeholder** is "Ex.: reserva de emergência".
@@ -1140,6 +1140,49 @@ months can be grouped, charted and dated like any other expense:
 - **Migration:** planning store v1 → v2 and snapshot v3 → v4 file an existing
   plan under the expense system category, on the 1st. No shipped screen ever
   created a plan, so this only reaches imports and hand-made data.
+
+### Parcelado in the entry form, and a plan's months in the ledger
+
+_2026-12-19 · builds frame 5 of the #147 design review; the edit warning's copy
+is the maintainer's (2026-12-19). Calls marked "flag" are mine, made where the
+design drew nothing — confirm or overrule._
+
+- **Pagamento shows** for a Despesa entered once, with a card picked. "Todo
+  mês" hides it, and taking the card away drops Parcelado: the entry saves as
+  an `Expense` again.
+- **Parcelas opens on 12×**, as the frame draws it, and offers 2× to 48×
+  (invariant 7).
+- **Parcelado relabels** the amount "Valor da parcela" and shows the hint
+  under it once there is an amount and a date: "12 × R$ 200,00 = R$ 2.400,00.
+  Última em nov 2027."
+- **Saving writes an `Installment`**: Categoria, the date's day and month as
+  `day` and `startMonth`, the amount as one instalment's, and Nota.
+- **Closed, the summary** adds the count: "Nubank · 12×", "Nubank · 12× · com
+  nota". The link reads "· cartão, parcelas, nota" for a Despesa entered once,
+  and "· cartão, nota" while it repeats.
+- **A plan's month is a row of its own** (`MonthRow` source `installment`),
+  derived like a rule's occurrence and never stored, in Cartão / Parcelas with
+  the neutral `3/12` badge. Its info panel shows Valor — one instalment — as a
+  single entry's does.
+- **Editing a plan's month edits the plan** ("An installment plan is edited as
+  a whole"). Moving the date moves the first month by as many months, and the
+  new day becomes the plan's.
+- **The past-months warning** is the existing `ConfirmDialog`, primary tone,
+  Cancelar / Salvar: "Mudar as 12 parcelas?" — the plan's count before the edit
+  — "Isso muda também as parcelas de meses que já passaram." It shows only when
+  the amount, count, first month or day changes and the plan, before or after
+  the edit, starts before the current month. Name, category, card and note save
+  with no warning. Its icon is the credit card of the Cartão group (flag).
+- **A plan stays a plan when edited** (flag): the form shows no "Repete" and no
+  Pagamento for it, and its Cartão offers no "Sem cartão". Converting a plan to
+  a rule or a single expense is undrawn and not offered.
+- **Deleting a plan's month deletes the plan** (flag), every month, through
+  "Excluir lançamento?" with its own line: "Isso remove “Notebook” e as suas 12
+  parcelas, em todos os meses. Não dá para desfazer depois." It follows from
+  the edit applying to the whole plan; a one-month skip, as a rule has, is not
+  designed.
+- **A plan that ends past the horizon pushes it out** to its last month, on
+  create and on edit, as "The horizon is ledger state, not a setting" says.
 
 ### "Adicionar detalhes" — the closed summary is the link's suffix
 

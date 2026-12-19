@@ -30,6 +30,7 @@ a new catalogue plus a registry entry and changes nothing in this file.
 | expense group | `ExpenseGroupKind` — `fixed` (a rule's occurrence), `variable` (a single entry), `card` (on a card, or an installment). Derived, never stored: how the Despesas column groups |
 | split | `splitAt(rule, month)` — closes the rule at M−1 and opens a new one at M. How "this and future" is stored; history is never rewritten |
 | horizon | `horizon` — the last month the app derives and navigates to |
+| payment | `Payment` — `upfront` or `installments`: whether an expense on a card is paid at once or becomes an installment plan. A form value, never stored: the plan is |
 | repeat | `repeat` — the entry form's choice between `once` (a single entry) and `monthly` (a recurrence) |
 | scope | `scope` — which months an edit or a delete of one month of a recurrence covers: that `month` alone (an exception) or that month `onwards` (a split, or a close) |
 | name | `name` — what an entry is. Required on every entry |
@@ -74,6 +75,7 @@ is not a translation table and does not grow when the app gains a language.
 | Sobrou | net balance |
 | Meta | goal |
 | Parcelamento | installment plan |
+| Pagamento · À vista · Parcelado · Parcelas | payment — `upfront`, `installments`; the plan's `totalInstallments` |
 | Fixas · Variáveis · Cartão / Parcelas | expense group — `fixed`, `variable`, `card` |
 | Cartão | credit card |
 | Categoria | category |
