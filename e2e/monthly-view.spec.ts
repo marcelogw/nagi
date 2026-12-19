@@ -268,7 +268,7 @@ test.describe('Add details — card and note', () => {
     await form.getByRole('combobox', { name: 'Category' }).click()
     await page.getByRole('option', { name: 'Groceries', exact: true }).click()
     await form.getByTestId('entry-name').fill('Gift')
-    await expect(form.getByTestId('entry-details-summary')).toHaveText('· card, note')
+    await expect(form.getByTestId('entry-details-summary')).toHaveText('· card, installments, note')
     await openDetails(page)
     await pickCard(page, 'Nubank')
     await form.getByTestId('entry-note').fill('For Ana')
@@ -325,6 +325,68 @@ test.describe('Add details — card and note', () => {
       await expect(form.getByTestId('entry-details-summary')).toHaveText('· Nubank')
       await page.keyboard.press('Escape')
       await expect(group(page, 'card')).toContainText('Phone')
+    }
+  })
+  test('Parcelado saves a plan whose months are rows, edited and deleted as a whole', async ({
+    page,
+  }) => {
+    // February is already past on 16 March: the plan starts there.
+    await gotoMonth(page, '2026-02')
+    await page.getByTestId('entry-new').click()
+    const form = page.getByTestId('entry-form')
+    await form.getByTestId('entry-amount').fill('300')
+    await form.getByRole('combobox', { name: 'Category' }).click()
+    await page.getByRole('option', { name: 'Groceries', exact: true }).click()
+    await form.getByTestId('entry-name').fill('Laptop')
+    await openDetails(page)
+    await pickCard(page, 'Nubank')
+    await form.getByTestId('entry-payment').getByText('In installments', { exact: true }).click()
+    await form.getByRole('combobox', { name: 'Installments' }).click()
+    await page.getByRole('option', { name: '3×', exact: true }).click()
+    await expect(form.getByLabel('Installment amount')).toBeVisible()
+    await expect(form.getByTestId('entry-installment-hint')).toHaveText(
+      '3 × R$300.00 = R$900.00. Last in Apr 2026.',
+    )
+    await form.getByTestId('entry-form-save').click()
+    await expect(form).toBeHidden()
+
+    for (const [month, badge] of [
+      ['2026-02', '1/3'],
+      ['2026-03', '2/3'],
+      ['2026-04', '3/3'],
+    ] as const) {
+      await gotoMonth(page, month)
+      await unfoldCardGroup(page)
+      await expect(group(page, 'card')).toContainText('Laptop')
+      await expect(group(page, 'card')).toContainText(badge)
+    }
+    await gotoMonth(page, '2026-05')
+    await expect(page.getByTestId('monthly-view-empty')).toBeVisible()
+
+    // A new name saves straight away; a new amount warns about February first.
+    await gotoMonth(page, '2026-03')
+    await unfoldCardGroup(page)
+    await rowAction(page, 'Edit', 'Laptop')
+    await form.getByTestId('entry-name').fill('Notebook')
+    await form.getByTestId('entry-form-save').click()
+    await expect(form).toBeHidden()
+    await rowAction(page, 'Edit', 'Notebook')
+    await form.getByTestId('entry-amount').fill('250')
+    await form.getByTestId('entry-form-save').click()
+    const warning = page.getByTestId('entry-installment-past')
+    await expect(warning).toContainText('Change all 3 installments?')
+    await warning.getByTestId('entry-installment-past-save').click()
+    await expect(form).toBeHidden()
+
+    await gotoMonth(page, '2026-02')
+    await unfoldCardGroup(page)
+    await expect(group(page, 'card')).toContainText('R$250.00')
+
+    await rowAction(page, 'Delete', 'Notebook')
+    await page.getByTestId('entry-delete-confirm').click()
+    for (const month of ['2026-02', '2026-04']) {
+      await gotoMonth(page, month)
+      await expect(page.getByTestId('monthly-view-empty')).toBeVisible()
     }
   })
 })
