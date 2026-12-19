@@ -1,3 +1,4 @@
+/// <reference lib="dom" />
 import { expect, test, type Page } from '@playwright/test'
 
 /**
@@ -7,9 +8,9 @@ import { expect, test, type Page } from '@playwright/test'
  *
  * The clock is pinned to 16 March 2026: the router serves months up to the
  * horizon, December of the current year, so every month below stays
- * reachable whatever day the suite runs on. Months are reached by URL: the month
- * selector belongs to EPIC-009, and every mutation is in IndexedDB before
- * the next load reads it, which is what these tests lean on.
+ * reachable whatever day the suite runs on. Months are reached by URL — the
+ * month selector belongs to EPIC-009 — so each load first waits for the
+ * ledger's last write to land in IndexedDB.
  */
 
 const TODAY = new Date(2026, 2, 16, 10, 0)
@@ -18,7 +19,34 @@ test.beforeEach(async ({ page }) => {
   await page.clock.setFixedTime(TODAY)
 })
 
+/**
+ * Waits for the ledger's pending write. idb-keyval keeps everything in one
+ * object store, and a read transaction on it queues behind any write already
+ * open, so when the read completes the write has landed.
+ */
+async function settleWrites(page: Page) {
+  if (!page.url().startsWith('http')) return
+  await page.evaluate(
+    () =>
+      new Promise<void>((resolve, reject) => {
+        const request = indexedDB.open('keyval-store')
+        request.onerror = () => reject(request.error)
+        request.onsuccess = () => {
+          const db = request.result
+          const tx = db.transaction('keyval', 'readonly')
+          tx.objectStore('keyval').count()
+          tx.oncomplete = () => {
+            db.close()
+            resolve()
+          }
+          tx.onerror = () => reject(tx.error)
+        }
+      }),
+  )
+}
+
 async function gotoMonth(page: Page, month: string) {
+  await settleWrites(page)
   await page.goto(`/months/${month}`)
   await expect(page.getByTestId('monthly-view')).toHaveAttribute('data-month', month)
 }
@@ -129,6 +157,12 @@ test.describe('a monthly rule', () => {
       await expect(group(page, 'housing')).toContainText('2,400.00')
     }
 
+    // Listed under the rule's differing months from any month of it.
+    await rowAction(page, 'Details of', 'Rent')
+    await expect(page.getByTestId('entry-info-month-2026-05')).toContainText('May 2026')
+    await page.keyboard.press('Escape')
+
+    await gotoMonth(page, '2026-05')
     await rowAction(page, 'Details of', 'Rent')
     const panel = page.getByTestId('entry-info')
     const may = panel.getByTestId('entry-info-month-2026-05')
@@ -139,6 +173,7 @@ test.describe('a monthly rule', () => {
     await panel.getByRole('button', { name: 'Restore May 2026' }).click()
     await expect(panel.getByTestId('entry-info-differing')).toBeHidden()
     await page.keyboard.press('Escape')
+    await expect(group(page, 'housing')).toContainText('2,400.00')
 
     await gotoMonth(page, '2026-05')
     await expect(group(page, 'housing')).toContainText('2,400.00')
