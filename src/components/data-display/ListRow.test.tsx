@@ -155,6 +155,14 @@ describe('ListRow', () => {
     expect(screen.getByText('+R$6,500', { exact: false })).toHaveClass('text-success-text')
   })
 
+  it('colours an unsigned amount as income when told to', () => {
+    render(<ListRow {...rent} amount={650000 as Cents} amountTone="income" />)
+
+    const amount = screen.getByText('R$6,500', { exact: false })
+    expect(amount).toHaveClass('text-success-text')
+    expect(amount).not.toHaveTextContent('+')
+  })
+
   it.each([
     [false, 'text-body'],
     [true, 'text-caption'],

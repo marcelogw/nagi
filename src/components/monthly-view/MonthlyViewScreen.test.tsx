@@ -107,6 +107,12 @@ describe('MonthlyViewScreen', () => {
     const income = screen.getByTestId('monthly-view-income')
     expect(within(income).getByTestId('month-group-salary')).toHaveTextContent('Salary')
     expect(within(income).queryByTestId('month-group-groceries')).toBeNull()
+
+    // The anchor draws an income unsigned, in the income colour.
+    const salaryAmounts = within(income).getAllByText(/8\.500/)
+    const rowAmount = salaryAmounts.at(-1)
+    expect(rowAmount).toHaveClass('text-success-text')
+    expect(rowAmount).not.toHaveTextContent('+')
   })
 
   it('gives every row info, edit and delete, a rule’s row included', () => {

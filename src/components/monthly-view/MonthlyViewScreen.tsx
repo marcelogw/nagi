@@ -253,7 +253,7 @@ function Column({ kind, groups, display, onInfo, onEdit, onDelete }: ColumnProps
                   title={fields.name}
                   meta={t('rowMeta', { date: format.dayShort(row.date), category: label })}
                   amount={fields.amount}
-                  signed={kind === 'income'}
+                  amountTone={kind === 'income' ? 'income' : 'expense'}
                   recurring={row.source === 'rule'}
                   onInfo={() => onInfo(target)}
                   onEdit={() => onEdit(target)}

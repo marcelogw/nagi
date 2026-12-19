@@ -71,6 +71,12 @@ type ListRowProps = {
   /** Always show the sign, so an income reads `+` rather than merely lacking a `−`. */
   signed?: boolean
   /**
+   * The amount's colour, when it must not follow the sign — the Visão Mensal
+   * draws income unsigned and still in the income colour. Defaults to income
+   * for a signed non-negative amount, the body colour otherwise.
+   */
+  amountTone?: 'income' | 'expense'
+  /**
    * The Visão Mensal treatment, for a long grouped list: block padding drops
    * to `--space-2`, the meta line to `--text-xs`, and the row is inset on all
    * sides so its rounded hover fill has room to sit. The default is the
@@ -128,6 +134,7 @@ export function ListRow({
   meta,
   amount,
   signed = false,
+  amountTone,
   dense = false,
   recurring = false,
   installment,
@@ -241,7 +248,7 @@ export function ListRow({
           <MoneyText
             value={amount}
             signed={signed}
-            tone={amount >= 0 && signed ? 'income' : 'expense'}
+            tone={amountTone ?? (amount >= 0 && signed ? 'income' : 'expense')}
           />
         </span>
 
