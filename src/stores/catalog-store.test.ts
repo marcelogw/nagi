@@ -275,6 +275,26 @@ describe('useCatalogStore', () => {
         expect(useCatalogStore.getState().categories).toBe(before)
         useLedgerStore.setState({ expenses: {} })
       })
+
+      it('refuses to retype a category an installment plan still uses', () => {
+        useLedgerStore.setState({ expenses: {}, recurrences: [] })
+        const installment: Installment = {
+          id: 'i1' as Uuid,
+          name: 'Laptop',
+          cardId: 'nubank' as CardId,
+          categoryId: 'groceries' as CategoryId,
+          day: 10,
+          totalInstallments: 6,
+          amountPerInstallment: 50000 as Cents,
+          startMonth: '2026-01' as Month,
+        }
+        usePlanningStore.setState({ installments: [installment], goals: [] })
+
+        expect(() =>
+          useCatalogStore.getState().updateCategory('groceries' as CategoryId, { type: 'income' }),
+        ).toThrow(CategoryInUseError)
+        usePlanningStore.setState({ installments: [], goals: [] })
+      })
     })
 
     describe('deleteCategory', () => {
@@ -305,6 +325,27 @@ describe('useCatalogStore', () => {
         expect(useLedgerStore.getState().expenses['2026-08' as Month]?.[0]?.categoryId).toBe(
           SYSTEM_CATEGORY_IDS.expense,
         )
+      })
+
+      it('reassigns installment plans on the deleted category to the expense system category', () => {
+        const installment: Installment = {
+          id: 'i1' as Uuid,
+          name: 'Laptop',
+          cardId: 'nubank' as CardId,
+          categoryId: 'groceries' as CategoryId,
+          day: 10,
+          totalInstallments: 6,
+          amountPerInstallment: 50000 as Cents,
+          startMonth: '2026-01' as Month,
+        }
+        usePlanningStore.setState({ installments: [installment], goals: [] })
+
+        useCatalogStore.getState().deleteCategory('groceries' as CategoryId)
+
+        expect(usePlanningStore.getState().installments[0]?.categoryId).toBe(
+          SYSTEM_CATEGORY_IDS.expense,
+        )
+        usePlanningStore.setState({ installments: [], goals: [] })
       })
 
       // The whole reason there are three system categories: with one global
@@ -418,6 +459,8 @@ describe('useCatalogStore', () => {
           id: 'i1' as Uuid,
           name: 'Laptop',
           cardId: 'nubank' as CardId,
+          categoryId: SYSTEM_CATEGORY_IDS.expense,
+          day: 1,
           totalInstallments: 6,
           amountPerInstallment: 50000 as Cents,
           startMonth: '2026-01' as Month,

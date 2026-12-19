@@ -11,7 +11,7 @@ describe('persistence/migrate', () => {
   it('each store has its own registry', () => {
     expect(CATALOG_MIGRATIONS).not.toBe(LEDGER_MIGRATIONS)
     expect(LEDGER_MIGRATIONS).not.toBe(PLANNING_MIGRATIONS)
-    expect(PLANNING_MIGRATIONS).toEqual({})
+    expect(Object.keys(PLANNING_MIGRATIONS)).toEqual(['1'])
   })
 
   it('MissingMigrationError has correct name and version properties', () => {

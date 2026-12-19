@@ -3,20 +3,37 @@ import type { CatalogData } from '@/stores/catalog-store'
 import type { LedgerData } from '@/stores/ledger-store'
 import type { PlanningData } from '@/stores/planning-store'
 import { SNAPSHOT_VERSION, type Snapshot } from './export'
-import { migrateLedgerV2ToV3 } from './migrations'
+import { migrateLedgerV2ToV3, migratePlanningV1ToV2 } from './migrations'
 
 /**
- * The one older snapshot version still read: v2 differs from v3 only in the
- * ledger, so it is upgraded through the store's own v2 -> v3 migration rather
- * than a second copy of it. Anything older is refused by name.
+ * Each older snapshot version still read, and the step that lifts it one
+ * version up. A step reuses the store's own migration for the half that
+ * changed, never a second copy of it: v2 differs from v3 only in the ledger,
+ * v3 from v4 only in the planning half. Anything older is refused by name.
  */
-const UPGRADABLE_SNAPSHOT_VERSION = 2
+const SNAPSHOT_UPGRADES: Record<number, (snapshot: Snapshot) => Snapshot> = {
+  2: (snapshot) => ({
+    ...snapshot,
+    ...migrateLedgerV2ToV3(snapshot as unknown as Parameters<typeof migrateLedgerV2ToV3>[0]),
+    version: 3,
+  }),
+  3: (snapshot) => ({
+    ...snapshot,
+    ...migratePlanningV1ToV2(snapshot as unknown as Parameters<typeof migratePlanningV1ToV2>[0]),
+    version: 4,
+  }),
+}
 
-function upgradeV2(snapshot: Snapshot): Snapshot {
-  const ledger = migrateLedgerV2ToV3(
-    snapshot as unknown as Parameters<typeof migrateLedgerV2ToV3>[0],
-  )
-  return { ...snapshot, ...ledger, version: SNAPSHOT_VERSION }
+const READABLE_VERSIONS = [...Object.keys(SNAPSHOT_UPGRADES).map(Number), SNAPSHOT_VERSION]
+
+function upgrade(snapshot: Snapshot): Snapshot {
+  let current = snapshot
+  while (current.version !== SNAPSHOT_VERSION) {
+    const step = SNAPSHOT_UPGRADES[current.version]
+    if (!step) throw new Error(`No snapshot upgrade from version ${current.version}`)
+    current = step(current)
+  }
+  return current
 }
 
 export type ImportResult = { ok: true } | { ok: false; errors: string[] }
@@ -43,14 +60,11 @@ export function parseSnapshot(
 
   if (typeof parsed['version'] !== 'number') {
     errors.push('Snapshot missing or invalid "version" field')
-  } else if (
-    parsed['version'] !== SNAPSHOT_VERSION &&
-    parsed['version'] !== UPGRADABLE_SNAPSHOT_VERSION
-  ) {
+  } else if (!READABLE_VERSIONS.includes(parsed['version'])) {
     // Named as a version mismatch rather than left to fail as a dozen invariant
     // violations further down, which is one root cause reported a dozen times.
     errors.push(
-      `Snapshot version ${parsed['version']} is not supported — this app reads versions ${UPGRADABLE_SNAPSHOT_VERSION} and ${SNAPSHOT_VERSION}`,
+      `Snapshot version ${parsed['version']} is not supported — this app reads versions ${READABLE_VERSIONS.join(', ')}`,
     )
   }
   if (typeof parsed['exportedAt'] !== 'string') {
@@ -98,13 +112,16 @@ export function parseSnapshot(
   }
 
   const snapshot = parsed as Snapshot
-  if (snapshot.version !== UPGRADABLE_SNAPSHOT_VERSION) return { ok: true, snapshot }
+  if (snapshot.version === SNAPSHOT_VERSION) return { ok: true, snapshot }
   // The upgrade runs over rows nothing has checked yet; a malformed one (a
   // `null` expense) is reported as an error, never thrown out of the import.
   try {
-    return { ok: true, snapshot: upgradeV2(snapshot) }
+    return { ok: true, snapshot: upgrade(snapshot) }
   } catch {
-    return { ok: false, errors: ['Snapshot version 2 could not be upgraded: a row is malformed'] }
+    return {
+      ok: false,
+      errors: [`Snapshot version ${snapshot.version} could not be upgraded: a row is malformed`],
+    }
   }
 }
 

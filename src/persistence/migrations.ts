@@ -7,6 +7,7 @@ import type {
   CategoryType,
   Expense,
   Income,
+  Installment,
   Recurrence,
   RecurrenceException,
   RecurrenceTemplate,
@@ -18,6 +19,7 @@ import type { Cents } from '@/domain/money'
 import { lastMonthOfYear, type Month } from '@/domain/month'
 import type { CatalogData } from '@/stores/catalog-store'
 import type { LedgerData } from '@/stores/ledger-store'
+import type { PlanningData } from '@/stores/planning-store'
 import type { MigrationRegistry } from './migrate'
 
 /**
@@ -277,6 +279,35 @@ export function migrateLedgerV2ToV3(state: LedgerV2): LedgerData {
   }
 }
 
+// ----------------------------------------------------------------- planning
+
+type PlanningV1 = Omit<PlanningData, 'installments'> & {
+  installments: Omit<Installment, 'categoryId' | 'day'>[]
+}
+
+/**
+ * The day a v1 installment plan gets — the first of the month, as a v2 rule
+ * got (`docs/decisions.md`, "An installment plan carries a category and a
+ * day").
+ */
+const V1_INSTALLMENT_DAY = 1
+
+/**
+ * v2 gives every installment plan an expense category and a day of the month.
+ * No shipped screen created a plan, so a v1 one comes from an import or a
+ * hand-made payload: it lands in the expense system category, on the 1st.
+ */
+export function migratePlanningV1ToV2(state: PlanningV1): PlanningData {
+  return {
+    ...state,
+    installments: state.installments.map((installment): Installment => ({
+      ...installment,
+      categoryId: SYSTEM_CATEGORY_IDS.expense,
+      day: V1_INSTALLMENT_DAY,
+    })),
+  }
+}
+
 // ---------------------------------------------------------------- registries
 
 export const CATALOG_MIGRATIONS: MigrationRegistry = {
@@ -288,4 +319,6 @@ export const LEDGER_MIGRATIONS: MigrationRegistry = {
   2: migrateLedgerV2ToV3 as MigrationRegistry[number],
 }
 
-export const PLANNING_MIGRATIONS: MigrationRegistry = {}
+export const PLANNING_MIGRATIONS: MigrationRegistry = {
+  1: migratePlanningV1ToV2 as MigrationRegistry[number],
+}

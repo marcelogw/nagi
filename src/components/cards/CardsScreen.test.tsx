@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest'
+import { SYSTEM_CATEGORY_IDS } from '@/domain/entities'
 import { render, screen, waitFor } from '@/test/render'
 import { messagesFor } from '@/i18n/locales'
 import type { CardId, CreditCard, Installment } from '@/domain/entities'
@@ -118,6 +119,8 @@ describe('CardsScreen', () => {
       id: 'i1' as Uuid,
       name: 'Laptop',
       cardId: 'nubank' as CardId,
+      categoryId: SYSTEM_CATEGORY_IDS.expense,
+      day: 1,
       totalInstallments: 6,
       amountPerInstallment: 50000 as Cents,
       startMonth: '2026-01' as never,

@@ -8,7 +8,7 @@ import {
   reorderCards,
   requireCard,
 } from './creditCards'
-import type { CardId, CreditCard, Installment } from './entities'
+import { SYSTEM_CATEGORY_IDS, type CardId, type CreditCard, type Installment } from './entities'
 import type { Cents } from './money'
 import type { Month } from './month'
 import type { Uuid } from './ids'
@@ -28,6 +28,8 @@ function makeInstallment(
     id: id as Uuid,
     name: id,
     cardId: cardId as CardId,
+    categoryId: SYSTEM_CATEGORY_IDS.expense,
+    day: 1,
     totalInstallments,
     amountPerInstallment,
     startMonth,

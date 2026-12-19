@@ -225,6 +225,13 @@ export type Installment = {
   description?: string
   /** Required — never empty. An installment with no card is P-11 in the predecessor. */
   cardId: CardId
+  /** An expense category (invariant 3), as every expense has — it groups and charts the same way. */
+  categoryId: CategoryId
+  /**
+   * The day of the month each instalment falls on, 1–31, clamped to a shorter
+   * month the way a rule's is (invariant 14).
+   */
+  day: number
   totalInstallments: number
   amountPerInstallment: Cents
   startMonth: Month

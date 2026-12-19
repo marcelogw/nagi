@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { SYSTEM_CATEGORY_IDS } from '@/domain/entities'
 import type { Timestamp } from '@/domain/date'
 import type { CardId, CategoryId } from '@/domain/entities'
 import {
@@ -77,7 +78,7 @@ describe('persistence/import', () => {
     const stale = parseSnapshot(JSON.stringify({ ...validBase, version: 1 }))
     expect(stale.ok).toBe(false)
     if (!stale.ok) expect(stale.errors[0]).toContain('version 1 is not supported')
-    if (!stale.ok) expect(stale.errors[0]).toContain('reads versions 2 and 3')
+    if (!stale.ok) expect(stale.errors[0]).toContain('reads versions 2, 3, 4')
     expect(parseSnapshot(JSON.stringify({ ...validBase, version: 99 })).ok).toBe(false)
     expect(parseSnapshot(JSON.stringify({ ...validBase, horizon: 12 })).ok).toBe(false)
     expect(parseSnapshot(JSON.stringify({ ...validBase, exportedAt: 123 })).ok).toBe(false)
@@ -197,6 +198,8 @@ describe('persistence/import', () => {
           id: 'inst-1' as Uuid,
           name: 'Laptop',
           cardId: 'card-1' as CardId,
+          categoryId: SYSTEM_CATEGORY_IDS.expense,
+          day: 1,
           totalInstallments: 12,
           amountPerInstallment: 30000 as Cents,
           startMonth: '2026-01' as Month,
@@ -344,5 +347,68 @@ describe('a v2 snapshot', () => {
     })
 
     expect(committed).toEqual({ ok: true })
+  })
+})
+
+describe('a v3 snapshot', () => {
+  // The shape a v3 export wrote: an installment plan with no category and no day.
+  const card = {
+    id: 'nubank' as CardId,
+    name: 'Nubank',
+    color: 'oklch(0.62 0.10 250)',
+    limit: null,
+    order: 0,
+  }
+  const v3 = (installments: unknown[]) => ({
+    version: 3,
+    exportedAt: '2026-12-01T12:00:00.000Z',
+    categories: systemCategories(),
+    creditCards: [card],
+    incomes: {},
+    expenses: {},
+    savingsEntries: {},
+    recurrences: [],
+    installments,
+    goals: [],
+    horizon: '2026-12',
+  })
+  const plan = {
+    id: 'p1' as Uuid,
+    name: 'Sofa',
+    cardId: card.id,
+    totalInstallments: 10,
+    amountPerInstallment: 5000 as Cents,
+    startMonth: '2026-07' as Month,
+  }
+
+  it('is upgraded to the current version, each plan in the expense system category on the 1st', () => {
+    const result = parseSnapshot(JSON.stringify(v3([plan])))
+
+    expect(result.ok).toBe(true)
+    if (!result.ok) return
+    expect(result.snapshot.version).toBe(SNAPSHOT_VERSION)
+    expect(result.snapshot.installments).toEqual([
+      { ...plan, categoryId: SYSTEM_CATEGORY_IDS.expense, day: 1 },
+    ])
+    expect(
+      commitSnapshot(result.snapshot, {
+        setLedger: () => {},
+        setCatalog: () => {},
+        setPlanning: () => {},
+      }),
+    ).toEqual({ ok: true })
+  })
+
+  it('refuses a malformed plan with errors instead of throwing', () => {
+    const result = parseSnapshot(JSON.stringify(v3([null])))
+    const refused =
+      !result.ok ||
+      !commitSnapshot(result.snapshot, {
+        setLedger: () => {},
+        setCatalog: () => {},
+        setPlanning: () => {},
+      }).ok
+
+    expect(refused).toBe(true)
   })
 })

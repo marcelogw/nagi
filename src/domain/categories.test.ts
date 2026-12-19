@@ -14,11 +14,20 @@ import {
   normalizeCategoryId,
   ProtectedCategoryError,
   reassignEntriesCategory,
+  reassignInstallmentsCategory,
   reassignRecurrencesCategory,
   reorderCategories,
   requireCategory,
 } from './categories'
-import type { Category, CategoryId, CategoryType, Expense, Income, Recurrence } from './entities'
+import type {
+  Category,
+  CategoryId,
+  CategoryType,
+  Expense,
+  Income,
+  Installment,
+  Recurrence,
+} from './entities'
 import { SYSTEM_CATEGORY_IDS } from './entities'
 import type { Cents } from './money'
 import type { Month } from './month'
@@ -251,6 +260,25 @@ describe('reassignEntriesCategory', () => {
   })
 })
 
+describe('reassignInstallmentsCategory', () => {
+  const plan = (id: string, categoryId: string) =>
+    ({ id, categoryId: categoryId as CategoryId }) as unknown as Installment
+
+  it('moves only the plans on fromId, leaving the input untouched', () => {
+    const installments = [plan('p1', 'groceries'), plan('p2', 'health')]
+
+    const result = reassignInstallmentsCategory(
+      installments,
+      'groceries' as CategoryId,
+      SYSTEM_CATEGORY_IDS.expense,
+    )
+
+    expect(result.map((p) => p.categoryId)).toEqual([SYSTEM_CATEGORY_IDS.expense, 'health'])
+    expect(result[1]).toBe(installments[1])
+    expect(installments[0]?.categoryId).toBe('groceries')
+  })
+})
+
 describe('reassignRecurrencesCategory', () => {
   it("reassigns a recurrence's template.categoryId when it matches fromId", () => {
     const recurrences = [makeRecurrence('r1', 'lazer')]
@@ -385,7 +413,13 @@ describe('assertMutableCategory', () => {
 describe('assertCanRetypeCategory', () => {
   const groceries = makeCategory('groceries', 1)
   const m = '2026-08' as Month
-  const empty = { incomes: {}, expenses: {}, savingsEntries: {}, recurrences: [] }
+  const empty = {
+    incomes: {},
+    expenses: {},
+    savingsEntries: {},
+    recurrences: [],
+    installments: [],
+  }
 
   it('allows a type change on a category nothing references', () => {
     expect(() => assertCanRetypeCategory(groceries, 'income', empty)).not.toThrow()
@@ -400,6 +434,10 @@ describe('assertCanRetypeCategory', () => {
   it.each([
     ['an entry', { ...empty, expenses: { [m]: [makeExpense('e1', 'groceries', m)] } }],
     ['a recurrence template', { ...empty, recurrences: [makeRecurrence('r1', 'groceries')] }],
+    [
+      'an installment plan',
+      { ...empty, installments: [{ categoryId: 'groceries' as CategoryId }] },
+    ],
     [
       'an exception override',
       {

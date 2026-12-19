@@ -1,4 +1,5 @@
 import { del, get, keys, set } from 'idb-keyval'
+import { SYSTEM_CATEGORY_IDS } from '@/domain/entities'
 import { beforeEach, describe, expect, it } from 'vitest'
 import type { Timestamp } from '@/domain/date'
 import type { CardId, Goal, Installment } from '@/domain/entities'
@@ -30,6 +31,8 @@ describe('usePlanningStore', () => {
       id: '33333333-3333-4333-8333-333333333333' as Uuid,
       name: 'Laptop',
       cardId: 'card-1' as CardId,
+      categoryId: SYSTEM_CATEGORY_IDS.expense,
+      day: 1,
       totalInstallments: 10,
       amountPerInstallment: 50000 as Cents,
       startMonth: '2026-01' as Month,
@@ -61,7 +64,7 @@ describe('usePlanningStore', () => {
     const rawStored = await get(PLANNING_STORAGE_KEY)
     expect(rawStored).toBeDefined()
     const parsed = typeof rawStored === 'string' ? JSON.parse(rawStored) : rawStored
-    expect(parsed.version).toBe(1)
+    expect(parsed.version).toBe(2)
     expect(parsed.state.goals).toEqual([sampleGoal])
   })
 
@@ -98,6 +101,8 @@ describe('usePlanningStore', () => {
         id: '66666666-6666-4666-8666-666666666666' as Uuid,
         name: 'Laptop',
         cardId: 'nubank' as CardId,
+        categoryId: SYSTEM_CATEGORY_IDS.expense,
+        day: 1,
         totalInstallments: 6,
         amountPerInstallment: 50000 as Cents,
         startMonth: '2026-01' as Month,

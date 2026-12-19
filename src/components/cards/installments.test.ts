@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { SYSTEM_CATEGORY_IDS } from '@/domain/entities'
 import type { CardId, Installment } from '@/domain/entities'
 import type { Month } from '@/domain/month'
 import type { Uuid } from '@/domain/ids'
@@ -10,6 +11,8 @@ function makeInstallment(startMonth: Month, totalInstallments: number): Installm
     id: 'i1' as Uuid,
     name: 'Laptop',
     cardId: 'nubank' as CardId,
+    categoryId: SYSTEM_CATEGORY_IDS.expense,
+    day: 1,
     totalInstallments,
     amountPerInstallment: 5000 as Cents,
     startMonth,

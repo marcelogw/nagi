@@ -347,6 +347,8 @@ describe('invariant 6 — a cardId resolves to an existing card', () => {
       id: uuid('p1'),
       name: 'Sofa',
       cardId: 'ghost' as CardId,
+      categoryId: SYSTEM_CATEGORY_IDS.expense,
+      day: 1,
       totalInstallments: 10,
       amountPerInstallment: cents(5000),
       startMonth: month('2026-07'),
@@ -366,6 +368,8 @@ describe('invariant 7 — totalInstallments is between 2 and 48', () => {
         id: uuid('p1'),
         name: 'Sofa',
         cardId: card.id,
+        categoryId: SYSTEM_CATEGORY_IDS.expense,
+        day: 1,
         totalInstallments,
         amountPerInstallment: cents(5000),
         startMonth: month('2026-07'),
@@ -383,6 +387,8 @@ describe('invariant 7 — totalInstallments is between 2 and 48', () => {
         id: uuid('p1'),
         name: 'Sofa',
         cardId: card.id,
+        categoryId: SYSTEM_CATEGORY_IDS.expense,
+        day: 1,
         totalInstallments,
         amountPerInstallment: cents(5000),
         startMonth: month('2026-07'),
@@ -390,6 +396,51 @@ describe('invariant 7 — totalInstallments is between 2 and 48', () => {
     ]
 
     expect(validate(state)).toEqual({ ok: true })
+  })
+})
+
+describe('invariants 3 and 14 over an installment plan — an expense category and a day', () => {
+  const plan = (overrides: Partial<Installment>): Installment => ({
+    id: uuid('p1'),
+    name: 'Sofa',
+    cardId: card.id,
+    categoryId: SYSTEM_CATEGORY_IDS.expense,
+    day: 10,
+    totalInstallments: 10,
+    amountPerInstallment: cents(5000),
+    startMonth: month('2026-07'),
+    ...overrides,
+  })
+  const withPlan = (installment: Installment) => {
+    const state = emptyState()
+    state.creditCards = [card]
+    state.installments = [installment]
+    return state
+  }
+
+  it('accepts an expense category and a day from 1 to 31', () => {
+    expect(validate(withPlan(plan({ day: 1 })))).toEqual({ ok: true })
+    expect(validate(withPlan(plan({ day: 31 })))).toEqual({ ok: true })
+  })
+
+  it('rejects a category that does not exist', () => {
+    expect(validate(withPlan(plan({ categoryId: 'ghost' as CategoryId }))).ok).toBe(false)
+  })
+
+  it('rejects an income category', () => {
+    expect(validate(withPlan(plan({ categoryId: SYSTEM_CATEGORY_IDS.income }))).ok).toBe(false)
+  })
+
+  it.each([0, 32, 1.5, -1])('rejects day %s', (day) => {
+    expect(validate(withPlan(plan({ day })))).toMatchObject({
+      ok: false,
+      violations: [expect.objectContaining({ entity: 'Installment' })],
+    })
+  })
+
+  it('rejects a plan with no day', () => {
+    const { day: _day, ...noDay } = plan({})
+    expect(validate(withPlan(noDay as Installment)).ok).toBe(false)
   })
 })
 

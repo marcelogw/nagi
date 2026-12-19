@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { IsoDate } from '@/domain/date'
-import { SYSTEM_CATEGORY_IDS, type CategoryId } from '@/domain/entities'
+import { SYSTEM_CATEGORY_IDS, type CardId, type CategoryId } from '@/domain/entities'
 import type { Uuid } from '@/domain/ids'
 import { validate, type DomainState } from '@/domain/invariants'
 import type { Cents } from '@/domain/money'
@@ -11,6 +11,8 @@ import {
   makeLedgerV1ToV2,
   migrateCatalogV1ToV2,
   migrateLedgerV2ToV3,
+  migratePlanningV1ToV2,
+  PLANNING_MIGRATIONS,
 } from './migrations'
 
 // The two halves are one migration: the catalogue alone leaves every stored
@@ -342,12 +344,57 @@ describe('ledger v2 -> v3', () => {
   })
 })
 
+describe('planning v1 -> v2', () => {
+  const planV1 = {
+    id: 'p1' as Uuid,
+    name: 'Sofa',
+    cardId: 'nubank' as CardId,
+    totalInstallments: 10,
+    amountPerInstallment: 5000 as Cents,
+    startMonth: '2026-07' as Month,
+  }
+
+  it('gives every installment plan the expense system category and the 1st', () => {
+    const { installments } = migratePlanningV1ToV2({ installments: [planV1], goals: [] })
+
+    expect(installments).toEqual([{ ...planV1, categoryId: SYSTEM_CATEGORY_IDS.expense, day: 1 }])
+  })
+
+  it('leaves the goals alone', () => {
+    const goals = [{ id: 'g1' }] as never
+    expect(migratePlanningV1ToV2({ installments: [], goals }).goals).toBe(goals)
+  })
+
+  it('yields a plan the invariants accept', () => {
+    const catalog = migrateCatalogV1ToV2(catalogV1())
+    const card = {
+      id: planV1.cardId,
+      name: 'Nubank',
+      color: 'oklch(0.62 0.10 250)',
+      limit: null,
+      order: 0,
+    }
+    const state: DomainState = {
+      ...catalog,
+      creditCards: [card],
+      ...migrateLedgerToCurrent(ledgerV1()),
+      ...migratePlanningV1ToV2({ installments: [planV1], goals: [] }),
+    }
+
+    expect(validate(state)).toEqual({ ok: true })
+  })
+})
+
 // The registries are what the stores actually reach for; a migration exported
 // but never registered is the same as no migration at all.
 describe('registry wiring', () => {
   it('registers a v1 migration for both stores that reached v2', () => {
     expect(typeof CATALOG_MIGRATIONS[1]).toBe('function')
     expect(typeof LEDGER_MIGRATIONS[1]).toBe('function')
+  })
+
+  it('registers the planning v1 migration', () => {
+    expect(PLANNING_MIGRATIONS[1]).toBe(migratePlanningV1ToV2)
   })
 
   it('registers the ledger v2 migration', () => {

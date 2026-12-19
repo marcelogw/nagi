@@ -2,6 +2,7 @@ import type {
   Category,
   CategoryId,
   CategoryType,
+  Installment,
   Recurrence,
   RecurrenceException,
 } from './entities'
@@ -189,12 +190,13 @@ export function assertMutableCategory(category: Category): void {
   }
 }
 
-/** Everything in the ledger that can point at a category. */
-type CategoryReferences = {
+/** Everything that can point at a category: the ledger, and the installment plans. */
+export type CategoryReferences = {
   incomes: Readonly<Record<Month, readonly { categoryId: CategoryId }[]>>
   expenses: Readonly<Record<Month, readonly { categoryId: CategoryId }[]>>
   savingsEntries: Readonly<Record<Month, readonly { categoryId: CategoryId }[]>>
   recurrences: readonly Recurrence[]
+  installments: readonly { categoryId: CategoryId }[]
 }
 
 function isCategoryInUse(id: CategoryId, ledger: CategoryReferences): boolean {
@@ -203,6 +205,7 @@ function isCategoryInUse(id: CategoryId, ledger: CategoryReferences): boolean {
   )
   return (
     entries.some((entry) => entry.categoryId === id) ||
+    ledger.installments.some((installment) => installment.categoryId === id) ||
     ledger.recurrences.some(
       (recurrence) =>
         recurrence.template.categoryId === id ||
@@ -298,6 +301,20 @@ export function reassignRecurrencesCategory(
 
     return { ...recurrence, template, exceptions }
   })
+}
+
+/**
+ * Reassigns every installment plan on `fromId` to `toId` — used when a
+ * category is deleted, alongside the ledger's own reassignment.
+ */
+export function reassignInstallmentsCategory(
+  installments: readonly Installment[],
+  fromId: CategoryId,
+  toId: CategoryId,
+): Installment[] {
+  return installments.map((installment) =>
+    installment.categoryId === fromId ? { ...installment, categoryId: toId } : installment,
+  )
 }
 
 function reassignExceptionCategory(

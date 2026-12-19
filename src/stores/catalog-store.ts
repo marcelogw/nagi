@@ -97,7 +97,10 @@ export const useCatalogStore = create<CatalogState>()(
         const category = requireCategory(get().categories, id)
         if (changes.customLabel !== undefined) assertMutableCategory(category)
         if (changes.type !== undefined) {
-          assertCanRetypeCategory(category, changes.type, useLedgerStore.getState())
+          assertCanRetypeCategory(category, changes.type, {
+            ...useLedgerStore.getState(),
+            installments: usePlanningStore.getState().installments,
+          })
         }
 
         set((state) => {
@@ -122,7 +125,10 @@ export const useCatalogStore = create<CatalogState>()(
 
         // The target is the system category of the *deleted* category's own
         // type: a global one would file every income under an expense category.
-        useLedgerStore.getState().reassignCategory(id, SYSTEM_CATEGORY_IDS[category.type])
+        // Installment plans hold an expense category too, so they move with it.
+        const fallback = SYSTEM_CATEGORY_IDS[category.type]
+        useLedgerStore.getState().reassignCategory(id, fallback)
+        usePlanningStore.getState().reassignCategory(id, fallback)
       },
 
       reorderCategories: (orderedIds) => {
