@@ -2,9 +2,16 @@ import { useId, useMemo, useState } from 'react'
 import { Check, ChevronDown, ChevronUp, Plus } from 'lucide-react'
 import { Select as SelectPrimitive } from 'radix-ui'
 import { useTranslations } from 'use-intl'
+import { SegmentedControl, type SegmentedOption } from '@/components/forms/SegmentedControl'
 import { Textarea } from '@/components/forms/Textarea'
-import type { CardId, CategoryType, CreditCard } from '@/domain/entities'
-import type { Repeat } from '@/domain/entry-form'
+import {
+  MAX_TOTAL_INSTALLMENTS,
+  MIN_TOTAL_INSTALLMENTS,
+  type CardId,
+  type CategoryType,
+  type CreditCard,
+} from '@/domain/entities'
+import type { Payment, Repeat } from '@/domain/entry-form'
 import { cn } from '@/lib/utils'
 
 /** The value the Cartão select uses for "Sem cartão" — no card id collides with it. */
@@ -16,8 +23,17 @@ type EntryDetailsProps = {
   cards: readonly CreditCard[]
   cardId: CardId | null
   description: string
+  payment: Payment
+  installmentCount: number
+  /**
+   * Set when the form edits an installment plan: it stays one, so Pagamento is
+   * not offered and the card cannot be taken away — "Sem cartão" is left out.
+   */
+  plan: boolean
   onCardChange: (cardId: CardId | null) => void
   onDescriptionChange: (description: string) => void
+  onPaymentChange: (payment: Payment) => void
+  onInstallmentCountChange: (count: number) => void
 }
 
 /**
@@ -27,7 +43,8 @@ type EntryDetailsProps = {
  * detalhes" while open, and closed it summarises what was filled in.
  *
  * Cartão shows only for an expense, and only when a card exists; Nota for
- * every type. A collapsed section is `inert`, so its fields leave the tab
+ * every type. With a card on an expense entered once, Pagamento (À vista ·
+ * Parcelado) follows it, and Parcelado shows Parcelas, 2× to 48×. A collapsed section is `inert`, so its fields leave the tab
  * order with it, and it keeps what was typed.
  */
 export function EntryDetails({
@@ -36,8 +53,13 @@ export function EntryDetails({
   cards,
   cardId,
   description,
+  payment,
+  installmentCount,
+  plan,
   onCardChange,
   onDescriptionChange,
+  onPaymentChange,
+  onInstallmentCountChange,
 }: EntryDetailsProps) {
   const t = useTranslations('entryForm.details')
   const bodyId = useId()
@@ -46,16 +68,32 @@ export function EntryDetails({
   const showCard = type === 'expense' && cards.length > 0
   const card = showCard ? cards.find((c) => c.id === cardId) : undefined
   const hasNote = description.trim() !== ''
+  // A rule and an installment plan are two schedules: Pagamento is for once.
+  const canSplit = type === 'expense' && repeat === 'once'
+  const showPayment = canSplit && card !== undefined && !plan
+  const split = canSplit && card !== undefined && (plan || payment === 'installments')
 
   function closedSuffix(): string {
     if (card !== undefined) {
+      const count = split ? installmentCount : undefined
+      if (count !== undefined) {
+        return hasNote
+          ? t('summaryCardCountNote', { card: card.name, count })
+          : t('summaryCardCount', { card: card.name, count })
+      }
       return hasNote
         ? t('summaryCardNote', { card: card.name })
         : t('summaryCard', { card: card.name })
     }
     if (hasNote) return t('summaryNote')
-    return showCard ? t('fieldsCard') : t('fieldsNote')
+    if (!showCard) return t('fieldsNote')
+    return canSplit ? t('fieldsCardInstallments') : t('fieldsCard')
   }
+
+  const paymentOptions: SegmentedOption<Payment>[] = [
+    { value: 'upfront', label: t('paymentUpfront') },
+    { value: 'installments', label: t('paymentInstallments') },
+  ]
 
   const placeholders: Record<CategoryType, string> = {
     expense: repeat === 'monthly' ? t('notePlaceholder.expenseRule') : t('notePlaceholder.expense'),
@@ -105,7 +143,27 @@ export function EntryDetails({
         <div className="min-h-0 overflow-hidden">
           {/* The gap sits inside the clipped box, so a closed section takes no room. */}
           <div className="flex flex-col gap-4 pt-4">
-            {showCard ? <CardSelect cards={cards} value={cardId} onChange={onCardChange} /> : null}
+            {showCard ? (
+              <CardSelect cards={cards} value={cardId} allowNone={!plan} onChange={onCardChange} />
+            ) : null}
+            {showPayment ? (
+              <div className="flex flex-col gap-2">
+                {/* The group is named by its aria-label; this is the same word, drawn. */}
+                <span aria-hidden className="text-body font-medium text-foreground">
+                  {t('paymentLabel')}
+                </span>
+                <SegmentedControl
+                  options={paymentOptions}
+                  value={payment}
+                  onChange={onPaymentChange}
+                  label={t('paymentLabel')}
+                  data-testid="entry-payment"
+                />
+              </div>
+            ) : null}
+            {split ? (
+              <CountSelect value={installmentCount} onChange={onInstallmentCountChange} />
+            ) : null}
             <Textarea
               label={t('noteLabel')}
               labelSuffix={t('noteOptional')}
@@ -124,6 +182,8 @@ export function EntryDetails({
 type CardSelectProps = {
   cards: readonly CreditCard[]
   value: CardId | null
+  /** Whether "Sem cartão" is offered — not for an installment plan, which needs a card. */
+  allowNone: boolean
   onChange: (cardId: CardId | null) => void
 }
 
@@ -140,7 +200,7 @@ function CardDot({ color }: { color: string }) {
 }
 
 /** "Cartão": "Sem cartão" first, then the cards in their own order. */
-function CardSelect({ cards, value, onChange }: CardSelectProps) {
+function CardSelect({ cards, value, allowNone, onChange }: CardSelectProps) {
   const t = useTranslations('entryForm.details')
   const triggerId = useId()
   const ordered = useMemo(() => cards.toSorted((a, b) => a.order - b.order), [cards])
@@ -181,7 +241,7 @@ function CardSelect({ cards, value, onChange }: CardSelectProps) {
             className="z-50 max-h-80 min-w-(--radix-select-trigger-width) overflow-hidden rounded-md border border-border bg-surface shadow-lg state-open:animate-fade-in state-closed:animate-fade-out motion-reduce:state-open:animate-fade-in-fast motion-reduce:state-closed:animate-fade-out-fast"
           >
             <SelectPrimitive.Viewport className="p-1">
-              {[undefined, ...ordered].map((card) => (
+              {[...(allowNone ? [undefined] : []), ...ordered].map((card) => (
                 <SelectPrimitive.Item
                   key={card?.id ?? NO_CARD}
                   value={card?.id ?? NO_CARD}
@@ -190,6 +250,70 @@ function CardSelect({ cards, value, onChange }: CardSelectProps) {
                   {card ? <CardDot color={card.color} /> : null}
                   <SelectPrimitive.ItemText>
                     {card ? card.name : t('noCard')}
+                  </SelectPrimitive.ItemText>
+                  <SelectPrimitive.ItemIndicator className="ml-auto">
+                    <Check aria-hidden className="size-icon-sm text-primary-text" />
+                  </SelectPrimitive.ItemIndicator>
+                </SelectPrimitive.Item>
+              ))}
+            </SelectPrimitive.Viewport>
+          </SelectPrimitive.Content>
+        </SelectPrimitive.Portal>
+      </SelectPrimitive.Root>
+    </div>
+  )
+}
+
+/** Every count "Parcelas" offers, 2× to 48× (invariant 7). */
+const INSTALLMENT_COUNTS = Array.from(
+  { length: MAX_TOTAL_INSTALLMENTS - MIN_TOTAL_INSTALLMENTS + 1 },
+  (_, index) => MIN_TOTAL_INSTALLMENTS + index,
+)
+
+type CountSelectProps = {
+  value: number
+  onChange: (count: number) => void
+}
+
+/** "Parcelas": the plan's number of instalments, as the frame draws it — a narrow select. */
+function CountSelect({ value, onChange }: CountSelectProps) {
+  const t = useTranslations('entryForm.details')
+  const triggerId = useId()
+
+  return (
+    <div className="flex flex-col gap-2">
+      <label className="text-body font-medium text-foreground" htmlFor={triggerId}>
+        {t('installmentsLabel')}
+      </label>
+      <SelectPrimitive.Root value={String(value)} onValueChange={(next) => onChange(Number(next))}>
+        <SelectPrimitive.Trigger
+          id={triggerId}
+          data-testid="entry-installments"
+          className="flex w-40 items-center gap-2.5 rounded-md border border-input bg-surface px-2.5 py-1.5 text-left transition-colors duration-fast ease-settle hover:border-border-strong focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring motion-reduce:transition-none"
+        >
+          <span className="numeric min-w-0 flex-1 truncate py-0.5 text-body text-foreground">
+            <SelectPrimitive.Value>{t('installmentCount', { count: value })}</SelectPrimitive.Value>
+          </span>
+          <SelectPrimitive.Icon asChild>
+            <ChevronDown aria-hidden className="size-icon-sm shrink-0 text-foreground-muted" />
+          </SelectPrimitive.Icon>
+        </SelectPrimitive.Trigger>
+
+        <SelectPrimitive.Portal>
+          <SelectPrimitive.Content
+            position="popper"
+            sideOffset={8}
+            className="z-50 max-h-80 min-w-(--radix-select-trigger-width) overflow-hidden rounded-md border border-border bg-surface shadow-lg state-open:animate-fade-in state-closed:animate-fade-out motion-reduce:state-open:animate-fade-in-fast motion-reduce:state-closed:animate-fade-out-fast"
+          >
+            <SelectPrimitive.Viewport className="p-1">
+              {INSTALLMENT_COUNTS.map((count) => (
+                <SelectPrimitive.Item
+                  key={count}
+                  value={String(count)}
+                  className="numeric flex cursor-pointer items-center gap-2 rounded-sm px-2.5 py-2 text-body text-foreground outline-none transition-colors duration-fast ease-settle select-none data-highlighted:bg-surface-muted state-checked:bg-surface-muted motion-reduce:transition-none"
+                >
+                  <SelectPrimitive.ItemText>
+                    {t('installmentCount', { count })}
                   </SelectPrimitive.ItemText>
                   <SelectPrimitive.ItemIndicator className="ml-auto">
                     <Check aria-hidden className="size-icon-sm text-primary-text" />

@@ -5,6 +5,7 @@ import {
   Calendar,
   Check,
   ChevronDown,
+  CreditCard,
   Info,
   PiggyBank,
   Repeat,
@@ -26,6 +27,7 @@ import {
   endMonthOptions,
   formValuesOf,
   monthsCovered,
+  paysInInstallments,
   planSave,
   validateEntryForm,
   type EditTarget,
@@ -34,7 +36,13 @@ import {
   type Repeat as RepeatValue,
   type SavePlan,
 } from '@/domain/entry-form'
-import { effectiveHorizon, nextMonth, type Month } from '@/domain/month'
+import {
+  editedStartMonth,
+  installmentTotal,
+  lastInstallmentMonth,
+  rewritesPastMonths,
+} from '@/domain/installments'
+import { currentMonth, effectiveHorizon, nextMonth, type Month } from '@/domain/month'
 import type { RecurrenceOccurrence } from '@/domain/recurrence'
 import { useFormatters } from '@/i18n/formatters'
 import { cn } from '@/lib/utils'
@@ -141,6 +149,7 @@ type EntryFormProps = {
 }
 
 type RuleEditPlan = Extract<SavePlan, { action: 'editRule' }>
+type InstallmentEditPlan = Extract<SavePlan, { action: 'updateInstallment' }>
 
 /** The month's occurrence, when the target is one of a rule's rows. */
 function occurrenceOf(target: EditTarget | undefined): RecurrenceOccurrence | undefined {
@@ -159,6 +168,7 @@ function EntryForm({ formId, month, target, onSaved }: EntryFormProps) {
   // Errors show after the first save attempt, then follow every change.
   const [submitted, setSubmitted] = useState(false)
   const [scopePlan, setScopePlan] = useState<RuleEditPlan | null>(null)
+  const [pastPlan, setPastPlan] = useState<InstallmentEditPlan | null>(null)
 
   const occurrence = occurrenceOf(target)
   const ruleMonth = occurrence?.month
@@ -168,6 +178,9 @@ function EntryForm({ formId, month, target, onSaved }: EntryFormProps) {
   )
   const errors: EntryFormErrors = submitted && !result.ok ? result.errors : {}
   const conversion = conversionOf(target, values.repeat)
+  // Editing a month of an installment plan edits the plan, which stays one.
+  const editsPlan = target?.kind === 'expense' && target.row.source === 'installment'
+  const split = paysInInstallments(values)
 
   // Where a rule starts: its own first month when one of its months is being
   // edited, the date's month otherwise. The hint names the rule's start; the
@@ -201,9 +214,42 @@ function EntryForm({ formId, month, target, onSaved }: EntryFormProps) {
     const plan = planSave(target, result.entry)
     if (plan === null) return onSaved()
     if (plan.action === 'editRule' && plan.scope === 'ask') return setScopePlan(plan)
+    if (
+      plan.action === 'updateInstallment' &&
+      rewritesPastMonths(plan.installment, plan.changes, currentMonth())
+    ) {
+      return setPastPlan(plan)
+    }
     runSavePlan(plan)
     onSaved()
   }
+
+  function confirmPast() {
+    if (pastPlan === null) return
+    runSavePlan(pastPlan)
+    setPastPlan(null)
+    onSaved()
+  }
+
+  /** "12 × R$ 200,00 = R$ 2.400,00. Última em nov 2027." — once there is an amount and a date. */
+  function installmentHint(): string | undefined {
+    if (!split || values.amount.status !== 'valid' || values.date === null) return undefined
+    const { cents } = values.amount
+    const count = values.installmentCount
+    const month = monthOfDate(values.date)
+    // Editing from a later instalment: the plan starts where that month puts it.
+    const start =
+      target?.kind === 'expense' && target.row.source === 'installment'
+        ? editedStartMonth(target.row.occurrence, month)
+        : month
+    return t('installmentHint', {
+      count,
+      amount: format.currency(cents),
+      total: format.currency(installmentTotal(cents, count)),
+      last: format.monthShort(lastInstallmentMonth(start, count)),
+    })
+  }
+  const hint = installmentHint()
 
   function answerScope(scope: EditScope) {
     if (scopePlan === null) return
@@ -293,13 +339,25 @@ function EntryForm({ formId, month, target, onSaved }: EntryFormProps) {
         />
       ) : null}
 
-      <AmountField
-        label={t('amountLabel')}
-        value={values.amount.status === 'valid' ? values.amount.cents : null}
-        onChange={(amount) => update({ amount })}
-        error={amountError(errors.amount)}
-        testId="entry-amount"
-      />
+      {/* Parcelado relabels the amount as one instalment's and sums the plan
+          under it, as frame 5 draws it. */}
+      <div className="flex flex-col gap-2">
+        <AmountField
+          label={split ? t('amountInstallmentLabel') : t('amountLabel')}
+          value={values.amount.status === 'valid' ? values.amount.cents : null}
+          onChange={(amount) => update({ amount })}
+          error={amountError(errors.amount)}
+          testId="entry-amount"
+        />
+        {hint !== undefined && errors.amount === undefined ? (
+          <p
+            data-testid="entry-installment-hint"
+            className="m-0 text-caption text-foreground-muted"
+          >
+            {hint}
+          </p>
+        ) : null}
+      </div>
 
       {/* Side by side in the modal; stacked in the sheet, as the phone draws
           Categoria at full width. */}
@@ -330,8 +388,9 @@ function EntryForm({ formId, month, target, onSaved }: EntryFormProps) {
         hint={errors.name ? t('errors.nameRequired') : undefined}
       />
 
-      {/* Savings never repeat ("Recurring savings are out of v1"). */}
-      {values.type === 'savings' ? null : (
+      {/* Savings never repeat ("Recurring savings are out of v1"), and a plan
+          stays a plan: converting one to a rule is not offered. */}
+      {values.type === 'savings' || editsPlan ? null : (
         <div className="flex flex-col gap-3">
           <div className="flex flex-col gap-2">
             {/* The group is named by its aria-label; this is the same word, drawn. */}
@@ -379,8 +438,13 @@ function EntryForm({ formId, month, target, onSaved }: EntryFormProps) {
         cards={cards}
         cardId={values.cardId}
         description={values.description}
+        payment={values.payment}
+        installmentCount={values.installmentCount}
+        plan={editsPlan}
         onCardChange={(cardId) => update({ cardId })}
         onDescriptionChange={(description) => update({ description })}
+        onPaymentChange={(payment) => update({ payment })}
+        onInstallmentCountChange={(installmentCount) => update({ installmentCount })}
       />
 
       {scopePlan !== null && occurrence !== undefined ? (
@@ -390,6 +454,25 @@ function EntryForm({ formId, month, target, onSaved }: EntryFormProps) {
           onCancel={() => setScopePlan(null)}
           onAnswer={answerScope}
         />
+      ) : null}
+
+      {pastPlan !== null ? (
+        <ConfirmDialog
+          open
+          onOpenChange={(open) => {
+            if (!open) setPastPlan(null)
+          }}
+          icon={CreditCard}
+          tone="primary"
+          title={t('installmentPast.title', { count: pastPlan.installment.totalInstallments })}
+          message={t('installmentPast.message')}
+          cancel={{ placement: 'footer', label: t('cancel') }}
+          data-testid="entry-installment-past"
+        >
+          <ConfirmAction data-testid="entry-installment-past-save" onClick={confirmPast}>
+            {t('save')}
+          </ConfirmAction>
+        </ConfirmDialog>
       ) : null}
     </form>
   )

@@ -4,10 +4,12 @@ import {
   type KindedDraft,
   type SavePlan,
 } from '@/domain/entry-form'
+import { applyInstallmentChanges, lastInstallmentMonth } from '@/domain/installments'
 import type { Month } from '@/domain/month'
 import type { Uuid } from '@/domain/ids'
 import { requireRule } from '@/domain/ledger'
 import { useLedgerStore } from '@/stores/ledger-store'
+import { usePlanningStore } from '@/stores/planning-store'
 
 /** The scope question's answer: "Só <mês>" or "<mês> em diante". */
 export type EditScope = 'month' | 'onwards'
@@ -29,6 +31,17 @@ export function runSavePlan(plan: SavePlan, scope?: EditScope): void {
     case 'createRule':
       ledger.createRule(plan.draft)
       return
+    case 'createInstallment': {
+      const created = usePlanningStore.getState().createInstallment(plan.draft)
+      ledger.coverHorizon(lastInstallmentMonth(created.startMonth, created.totalInstallments))
+      return
+    }
+    case 'updateInstallment': {
+      usePlanningStore.getState().updateInstallment(plan.installment.id, plan.changes)
+      const edited = applyInstallmentChanges(plan.installment, plan.changes)
+      ledger.coverHorizon(lastInstallmentMonth(edited.startMonth, edited.totalInstallments))
+      return
+    }
     case 'createSavingsEntry':
       ledger.createSavingsEntry(plan.draft)
       return

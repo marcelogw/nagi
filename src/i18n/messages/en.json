@@ -173,6 +173,8 @@
       "savings": "Saved"
     },
     "amountLabel": "Amount",
+    "amountInstallmentLabel": "Installment amount",
+    "installmentHint": "{count} × {amount} = {total}. Last in {last}.",
     "categoryLabel": "Category",
     "dateLabel": "Date",
     "nameLabel": "Name",
@@ -191,16 +193,28 @@
     "toEntry": "When saved, “{name}” stays only in {month} and leaves {next} onwards.",
     "toEntryLast": "When saved, “{name}” stays in {month} as a single entry.",
     "monthsBefore": "The months before {month} stay as they are.",
+    "installmentPast": {
+      "title": "Change all {count} installments?",
+      "message": "This also changes the installments of months already past."
+    },
     "details": {
       "show": "Add details",
       "hide": "Hide details",
       "fieldsCard": "· card, note",
+      "fieldsCardInstallments": "· card, installments, note",
       "fieldsNote": "· note",
       "summaryCard": "· {card}",
       "summaryCardNote": "· {card} · with a note",
+      "summaryCardCount": "· {card} · {count}×",
+      "summaryCardCountNote": "· {card} · {count}× · with a note",
       "summaryNote": "· With a note",
       "cardLabel": "Card",
       "noCard": "No card",
+      "paymentLabel": "Payment",
+      "paymentUpfront": "Paid in full",
+      "paymentInstallments": "In installments",
+      "installmentsLabel": "Installments",
+      "installmentCount": "{count}×",
       "noteLabel": "Note",
       "noteOptional": "· optional",
       "notePlaceholder": {
@@ -241,6 +255,7 @@
   "entryDelete": {
     "title": "Delete entry?",
     "message": "This removes “{name}” ({amount}). It can't be undone afterwards.",
+    "installmentMessage": "This removes “{name}” and all {count} of its installments, in every month. It can't be undone afterwards.",
     "cancel": "Cancel",
     "confirm": "Delete"
   },

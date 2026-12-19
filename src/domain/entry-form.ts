@@ -6,6 +6,8 @@ import {
   type CategoryId,
   type CategoryType,
   type Expense,
+  type Installment,
+  type InstallmentOccurrence,
   type Income,
   type RecurrenceException,
   type RecurrenceOverride,
@@ -13,6 +15,7 @@ import {
   type SavingsEntry,
 } from './entities'
 import type { Uuid } from './ids'
+import { editedStartMonth, type InstallmentChanges, type InstallmentDraft } from './installments'
 import type { EntryChanges, EntryDraft, MonthRow, RuleDraft } from './ledger'
 import type { Cents, ParsedAmount } from './money'
 import { diffMonths, range, type Month } from './month'
@@ -31,6 +34,15 @@ import type { RecurrenceOccurrence } from './recurrence'
 
 /** The form's "Repete": once, or every month — a rule. */
 export type Repeat = 'once' | 'monthly'
+
+/** "Pagamento", for an expense on a card: paid at once, or an installment plan. */
+export type Payment = 'upfront' | 'installments'
+
+/** The count "Parcelas" opens on — the one the approved frame draws ("12×"). */
+export const DEFAULT_INSTALLMENT_COUNT = 12
+
+/** A form not on Parcelado, with "Parcelas" ready on its default. */
+const upfront = { payment: 'upfront', installmentCount: DEFAULT_INSTALLMENT_COUNT } as const
 
 /** The entry kinds a rule can produce — the two the "Repete" field exists for. */
 type RuleKind = 'income' | 'expense'
@@ -58,6 +70,24 @@ export type EntryFormValues = {
   cardId: CardId | null
   /** "Nota", inside "Adicionar detalhes" — the entry's optional `description`. */
   description: string
+  /** "Pagamento". Read only while `paysInInstallments` holds. */
+  payment: Payment
+  /** "Parcelas", 2–48. Read only while `paysInInstallments` holds. */
+  installmentCount: number
+}
+
+/**
+ * Whether the values save an installment plan: Parcelado, on a card, for an
+ * expense entered once. A rule and a plan are two schedules, so "Todo mês"
+ * hides Pagamento and the count with it.
+ */
+export function paysInInstallments(values: EntryFormValues): boolean {
+  return (
+    values.type === 'expense' &&
+    values.repeat === 'once' &&
+    values.cardId !== null &&
+    values.payment === 'installments'
+  )
 }
 
 /** Why a field cannot be saved. Each one is worded by the form's catalogue. */
@@ -82,6 +112,8 @@ export type ValidEntry = {
   cardId?: CardId
   /** The note, trimmed; absent when blank. */
   description?: string
+  /** Present when the values save an installment plan: its number of instalments. */
+  installmentCount?: number
 }
 
 export type EntryFormResult =
@@ -140,6 +172,7 @@ export function validateEntryForm(
   // card picked before switching segment is not carried over.
   const cardId = values.type === 'expense' ? (values.cardId ?? undefined) : undefined
   const description = values.description.trim()
+  const installmentCount = paysInInstallments(values) ? values.installmentCount : undefined
 
   if (
     Object.keys(errors).length > 0 ||
@@ -161,6 +194,7 @@ export function validateEntryForm(
       endMonth: repeat === 'monthly' ? values.endMonth : null,
       ...(cardId !== undefined && { cardId }),
       ...(description !== '' && { description }),
+      ...(installmentCount !== undefined && { installmentCount }),
     },
   }
 }
@@ -337,6 +371,14 @@ export type SavePlan =
   | ({ action: 'createEntry' } & KindedDraft)
   | { action: 'createRule'; draft: RuleDraft }
   | { action: 'createSavingsEntry'; draft: EntryDraft<SavingsEntry> }
+  | { action: 'createInstallment'; draft: InstallmentDraft }
+  | {
+      /** An edit of a plan applies to the whole plan ("An installment plan is edited as a whole"). */
+      action: 'updateInstallment'
+      /** The plan as it was, for the form's warning about months already past. */
+      installment: Installment
+      changes: InstallmentChanges
+    }
   | ({
       action: 'updateEntry'
       month: Month
@@ -381,6 +423,21 @@ function planCreate(entry: ValidEntry): SavePlan {
   const { cardId: _card, ...savings } = entryDraftOf(fields)
   if (entry.type === 'savings') {
     return { action: 'createSavingsEntry', draft: { ...savings, confirmed: true } }
+  }
+  if (entry.installmentCount !== undefined && entry.cardId !== undefined) {
+    return {
+      action: 'createInstallment',
+      draft: {
+        name: entry.name,
+        cardId: entry.cardId,
+        categoryId: entry.categoryId,
+        day: dayOfMonth(entry.date),
+        totalInstallments: entry.installmentCount,
+        amountPerInstallment: entry.amount,
+        startMonth: monthOfDate(entry.date),
+        ...(entry.description !== undefined && { description: entry.description }),
+      },
+    }
   }
   if (entry.repeat === 'once') {
     return { action: 'createEntry', ...kindedDraft(entry.type, entryDraftOf(fields)) }
@@ -437,6 +494,35 @@ function planRuleMonth(
 }
 
 /**
+ * The plan for an edit made from one month of an installment plan: the whole
+ * plan changes. Moving this month's date moves the first month by as many
+ * months, and a new day is the plan's; as for a rule, an unmoved date keeps
+ * the plan's own day, which a short month may have clamped. A plan keeps its
+ * card: the form offers no "Sem cartão" for one.
+ */
+function planInstallment(occurrence: InstallmentOccurrence, entry: ValidEntry): SavePlan | null {
+  const plan = occurrence.installment
+  const moved = entry.date !== occurrence.date
+  const next: InstallmentDraft = {
+    name: entry.name,
+    cardId: entry.cardId ?? plan.cardId,
+    categoryId: entry.categoryId,
+    day: moved ? dayOfMonth(entry.date) : plan.day,
+    totalInstallments: entry.installmentCount ?? plan.totalInstallments,
+    amountPerInstallment: entry.amount,
+    startMonth: editedStartMonth(occurrence, monthOfDate(entry.date)),
+    description: entry.description,
+  }
+  const changes = Object.fromEntries(
+    (Object.keys(next) as (keyof InstallmentDraft)[])
+      .filter((key) => next[key] !== plan[key])
+      .map((key) => [key, next[key]]),
+  ) as InstallmentChanges
+  if (Object.keys(changes).length === 0) return null
+  return { action: 'updateInstallment', installment: plan, changes }
+}
+
+/**
  * The plan for saving `entry` over `target` (absent: a new entry). `null` when
  * the save would change nothing, so the form only closes.
  */
@@ -451,6 +537,7 @@ export function planSave(target: EditTarget | undefined, entry: ValidEntry): Sav
 
   const { row } = target
   if (row.source === 'rule') return planRuleMonth(target.kind, row.occurrence, entry)
+  if (row.source === 'installment') return planInstallment(row.occurrence, entry)
 
   const changes = changedFields(row.entry, entry)
   const toRule =
@@ -472,6 +559,8 @@ export type Conversion = 'toRule' | 'toEntry'
 export function conversionOf(target: EditTarget | undefined, repeat: Repeat): Conversion | null {
   if (target === undefined || target.kind === 'savings') return null
   if (target.row.source === 'entry') return repeat === 'monthly' ? 'toRule' : null
+  // A plan stays a plan: the form shows no "Repete" for one.
+  if (target.row.source === 'installment') return null
   return repeat === 'once' ? 'toEntry' : null
 }
 
@@ -496,21 +585,40 @@ export function formValuesOf(
       endMonth: null,
       cardId: null,
       description: '',
+      ...upfront,
     }
   }
-  const once = { repeat: 'once' as const, endMonth: null }
+  const once = { repeat: 'once' as const, endMonth: null, ...upfront }
   if (target.kind === 'savings') {
     const { entry } = target
     return { type: 'savings', ...valuesOfFields(entry), ...once }
   }
   const { row } = target
   if (row.source === 'entry') return { type: target.kind, ...valuesOfFields(row.entry), ...once }
+  if (row.source === 'installment') {
+    const { installment: plan, date } = row.occurrence
+    return {
+      type: 'expense',
+      ...valuesOfFields({
+        date,
+        name: plan.name,
+        amount: plan.amountPerInstallment,
+        categoryId: plan.categoryId,
+        cardId: plan.cardId,
+        ...(plan.description !== undefined && { description: plan.description }),
+      }),
+      ...once,
+      payment: 'installments',
+      installmentCount: plan.totalInstallments,
+    }
+  }
   const { occurrence } = row
   return {
     type: target.kind,
     ...valuesOfFields(occurrenceFields(occurrence)),
     repeat: 'monthly',
     endMonth: occurrence.recurrence.endMonth,
+    ...upfront,
   }
 }
 

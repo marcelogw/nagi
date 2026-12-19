@@ -173,6 +173,8 @@
       "savings": "Guardou"
     },
     "amountLabel": "Valor",
+    "amountInstallmentLabel": "Valor da parcela",
+    "installmentHint": "{count} × {amount} = {total}. Última em {last}.",
     "categoryLabel": "Categoria",
     "dateLabel": "Data",
     "nameLabel": "Descrição",
@@ -191,16 +193,28 @@
     "toEntry": "Ao salvar, “{name}” fica só em {month} e some de {next} em diante.",
     "toEntryLast": "Ao salvar, “{name}” fica em {month} como um lançamento único.",
     "monthsBefore": "Os meses antes de {month} ficam como estão.",
+    "installmentPast": {
+      "title": "Mudar as {count} parcelas?",
+      "message": "Isso muda também as parcelas de meses que já passaram."
+    },
     "details": {
       "show": "Adicionar detalhes",
       "hide": "Ocultar detalhes",
       "fieldsCard": "· cartão, nota",
+      "fieldsCardInstallments": "· cartão, parcelas, nota",
       "fieldsNote": "· nota",
       "summaryCard": "· {card}",
       "summaryCardNote": "· {card} · com nota",
+      "summaryCardCount": "· {card} · {count}×",
+      "summaryCardCountNote": "· {card} · {count}× · com nota",
       "summaryNote": "· Com nota",
       "cardLabel": "Cartão",
       "noCard": "Sem cartão",
+      "paymentLabel": "Pagamento",
+      "paymentUpfront": "À vista",
+      "paymentInstallments": "Parcelado",
+      "installmentsLabel": "Parcelas",
+      "installmentCount": "{count}×",
       "noteLabel": "Nota",
       "noteOptional": "· opcional",
       "notePlaceholder": {
@@ -241,6 +255,7 @@
   "entryDelete": {
     "title": "Excluir lançamento?",
     "message": "Isso remove “{name}” ({amount}). Não dá para desfazer depois.",
+    "installmentMessage": "Isso remove “{name}” e as suas {count} parcelas, em todos os meses. Não dá para desfazer depois.",
     "cancel": "Cancelar",
     "confirm": "Excluir"
   },

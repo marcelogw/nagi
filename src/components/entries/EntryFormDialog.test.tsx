@@ -7,10 +7,12 @@ import type { Uuid } from '@/domain/ids'
 import type { Cents } from '@/domain/money'
 import type { Month } from '@/domain/month'
 import { expandMonth } from '@/domain/recurrence'
-import { makeExpense, makeRecurrence } from '@/domain/testing/fixtures'
+import { installmentOccurrence } from '@/domain/installments'
+import { makeExpense, makeInstallment, makeRecurrence } from '@/domain/testing/fixtures'
 import { render, screen, waitFor, within } from '@/test/render'
 import { useCatalogStore } from '@/stores/catalog-store'
 import { useLedgerStore } from '@/stores/ledger-store'
+import { usePlanningStore } from '@/stores/planning-store'
 import { useSettingsStore } from '@/stores/settings-store'
 import { EntryFormDialog } from './EntryFormDialog'
 
@@ -68,6 +70,7 @@ describe('EntryFormDialog', () => {
       recurrences: [],
       horizon: m('2027-12'),
     })
+    usePlanningStore.setState({ installments: [], goals: [] })
   })
 
   afterEach(() => {
@@ -397,7 +400,7 @@ describe('EntryFormDialog', () => {
 
       const toggle = screen.getByTestId('entry-details-toggle')
       expect(toggle).toHaveAttribute('aria-expanded', 'false')
-      expect(toggle).toHaveTextContent('Add details · card, note')
+      expect(toggle).toHaveTextContent('Add details · card, installments, note')
       // `inert` takes the closed section's fields out of the tab order.
       expect(screen.getByLabelText('Note · optional').closest('[inert]')).not.toBeNull()
     })
@@ -495,6 +498,151 @@ describe('EntryFormDialog', () => {
         { ...phone, exceptions: { [DECEMBER]: { override: { cardId: null } } } },
       ])
       expect(ledger().expenses[DECEMBER] ?? []).toEqual([])
+    })
+  })
+  describe('Parcelado', () => {
+    beforeEach(() => {
+      useCatalogStore.setState({ creditCards: [NUBANK] })
+    })
+
+    it('offers Payment only once a card is picked, and saves an installment plan', async () => {
+      const { user } = renderForm()
+      await user.type(screen.getByTestId('entry-amount'), '200')
+      await pick(user, 'Category', 'Groceries')
+      await user.type(screen.getByTestId('entry-name'), 'Laptop')
+      await user.click(screen.getByTestId('entry-details-toggle'))
+      expect(screen.queryByTestId('entry-payment')).toBeNull()
+
+      await pick(user, 'Card', 'Nubank')
+      await user.click(screen.getByText('In installments'))
+      expect(screen.getByLabelText('Installment amount')).toBeInTheDocument()
+      expect(screen.getByRole('combobox', { name: 'Installments' })).toHaveTextContent('12×')
+      expect(screen.getByTestId('entry-installment-hint')).toHaveTextContent(
+        '12 × R$200.00 = R$2,400.00. Last in Nov 2027.',
+      )
+
+      await pick(user, 'Installments', '10×')
+      await user.click(screen.getByTestId('entry-details-toggle'))
+      expect(screen.getByTestId('entry-details-summary')).toHaveTextContent('· Nubank · 10×')
+      await save(user)
+
+      expect(usePlanningStore.getState().installments).toEqual([
+        expect.objectContaining({
+          name: 'Laptop',
+          cardId: 'nubank',
+          categoryId: 'groceries',
+          day: 16,
+          totalInstallments: 10,
+          amountPerInstallment: 20000,
+          startMonth: '2026-12',
+        }),
+      ])
+      expect(ledger().expenses[DECEMBER] ?? []).toEqual([])
+      // Ten months from December 2026 end in September 2027, inside this horizon.
+      expect(ledger().horizon).toBe('2027-12')
+    })
+
+    it('pushes the horizon out to cover a plan that ends past it', async () => {
+      useLedgerStore.setState({ horizon: DECEMBER })
+      const { user } = renderForm()
+      await user.type(screen.getByTestId('entry-amount'), '200')
+      await pick(user, 'Category', 'Groceries')
+      await user.type(screen.getByTestId('entry-name'), 'Laptop')
+      await user.click(screen.getByTestId('entry-details-toggle'))
+      await pick(user, 'Card', 'Nubank')
+      await user.click(screen.getByText('In installments'))
+      await save(user)
+      expect(ledger().horizon).toBe('2027-11')
+    })
+
+    it('hides Payment while the entry repeats', async () => {
+      const { user } = renderForm()
+      await user.click(screen.getByTestId('entry-details-toggle'))
+      await pick(user, 'Card', 'Nubank')
+      expect(screen.getByTestId('entry-payment')).toBeInTheDocument()
+      await user.click(screen.getByText('Every month'))
+      expect(screen.queryByTestId('entry-payment')).toBeNull()
+    })
+
+    describe('editing a plan', () => {
+      const plan = makeInstallment({
+        id: 'laptop' as Uuid,
+        name: 'Laptop',
+        cardId: NUBANK.id,
+        categoryId: 'groceries' as CategoryId,
+        startMonth: m('2026-10'),
+        day: 10,
+      })
+
+      function planTarget(month: Month): EditTarget {
+        const occurrence = installmentOccurrence(plan, month)
+        if (occurrence === null) throw new Error('no occurrence')
+        return {
+          kind: 'expense',
+          row: { source: 'installment', date: occurrence.date, occurrence },
+        }
+      }
+
+      beforeEach(() => {
+        usePlanningStore.setState({ installments: [plan], goals: [] })
+      })
+
+      it('keeps it a plan: no Repeats, no Payment, no "No card"', async () => {
+        const { user } = renderForm(planTarget(DECEMBER))
+        expect(screen.queryByTestId('entry-repeat')).toBeNull()
+        await user.click(screen.getByTestId('entry-details-toggle'))
+        expect(screen.queryByTestId('entry-payment')).toBeNull()
+        await user.click(screen.getByRole('combobox', { name: 'Card' }))
+        expect(screen.queryByRole('option', { name: 'No card' })).toBeNull()
+      })
+
+      it('saves a new name with no warning', async () => {
+        const { user, onOpenChange } = renderForm(planTarget(DECEMBER))
+        await user.clear(screen.getByTestId('entry-name'))
+        await user.type(screen.getByTestId('entry-name'), 'Notebook')
+        await save(user)
+        expect(screen.queryByTestId('entry-installment-past')).toBeNull()
+        expect(usePlanningStore.getState().installments[0]?.name).toBe('Notebook')
+        expect(onOpenChange).toHaveBeenCalledWith(false)
+      })
+
+      it('dates the hint from the plan’s start, not the month it is edited from', () => {
+        renderForm(planTarget(DECEMBER))
+        expect(screen.getByTestId('entry-installment-hint')).toHaveTextContent('Last in Sep 2027.')
+      })
+
+      it('saves a new amount with no warning when no month of the plan is past', async () => {
+        usePlanningStore.setState({ installments: [{ ...plan, startMonth: DECEMBER }], goals: [] })
+        const occurrence = installmentOccurrence({ ...plan, startMonth: DECEMBER }, DECEMBER)!
+        const { user } = renderForm({
+          kind: 'expense',
+          row: { source: 'installment', date: occurrence.date, occurrence },
+        })
+        await user.clear(screen.getByTestId('entry-amount'))
+        await user.type(screen.getByTestId('entry-amount'), '150')
+        await save(user)
+        expect(screen.queryByTestId('entry-installment-past')).toBeNull()
+        expect(usePlanningStore.getState().installments[0]?.amountPerInstallment).toBe(15000)
+      })
+
+      it('warns before a new amount rewrites months already past', async () => {
+        const { user } = renderForm(planTarget(DECEMBER))
+        await user.clear(screen.getByTestId('entry-amount'))
+        await user.type(screen.getByTestId('entry-amount'), '150')
+        await save(user)
+
+        const dialog = await screen.findByTestId('entry-installment-past')
+        expect(within(dialog).getByText('Change all 12 installments?')).toBeInTheDocument()
+        expect(usePlanningStore.getState().installments[0]?.amountPerInstallment).toBe(20000)
+
+        await user.click(within(dialog).getByRole('button', { name: 'Cancel' }))
+        await waitFor(() => expect(screen.queryByTestId('entry-installment-past')).toBeNull())
+        expect(usePlanningStore.getState().installments[0]?.amountPerInstallment).toBe(20000)
+
+        await save(user)
+        await user.click(await screen.findByTestId('entry-installment-past-save'))
+        expect(usePlanningStore.getState().installments[0]?.amountPerInstallment).toBe(15000)
+      })
     })
   })
 })

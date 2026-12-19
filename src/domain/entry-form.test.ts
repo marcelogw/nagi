@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import type { IsoDate } from './date'
 import { SYSTEM_CATEGORY_IDS, type CardId, type CategoryId, type Recurrence } from './entities'
+import { installmentOccurrence } from './installments'
 import {
   conversionOf,
+  paysInInstallments,
   defaultEntryDate,
   templateEdits,
   endMonthOptions,
@@ -22,6 +24,7 @@ import type { Month } from './month'
 import {
   makeExpense,
   makeIncome,
+  makeInstallment,
   makeRecurrence,
   makeSavingsEntry,
   systemCategories,
@@ -46,6 +49,8 @@ function values(overrides: Partial<EntryFormValues> = {}): EntryFormValues {
     endMonth: null,
     cardId: null,
     description: '',
+    payment: 'upfront',
+    installmentCount: 12,
     ...overrides,
   }
 }
@@ -543,6 +548,8 @@ describe('formValuesOf', () => {
       endMonth: null,
       cardId: null,
       description: '',
+      payment: 'upfront',
+      installmentCount: 12,
     })
     expect(formValuesOf(undefined, m('2026-09'), today).date).toBe('2026-09-01')
   })
@@ -565,6 +572,8 @@ describe('formValuesOf', () => {
       endMonth: null,
       cardId: null,
       description: '',
+      payment: 'upfront',
+      installmentCount: 12,
     })
     const saved = makeSavingsEntry()
     expect(formValuesOf({ kind: 'savings', entry: saved }, saved.month, today)).toMatchObject({
@@ -589,6 +598,8 @@ describe('formValuesOf', () => {
       endMonth: '2026-12',
       cardId: null,
       description: '',
+      payment: 'upfront',
+      installmentCount: 12,
     })
   })
 })
@@ -727,6 +738,108 @@ describe('"Adicionar detalhes" — card and note', () => {
         ruleId: 'r1',
         month: '2026-12',
         changes: { cardId: undefined },
+      })
+    })
+  })
+})
+
+describe('Parcelado', () => {
+  const NUBANK = 'nubank' as CardId
+  const parcelado = { cardId: NUBANK, payment: 'installments' as const, installmentCount: 12 }
+
+  it('applies only to an expense, once, on a card', () => {
+    expect(paysInInstallments(values(parcelado))).toBe(true)
+    expect(paysInInstallments(values({ ...parcelado, cardId: null }))).toBe(false)
+    expect(paysInInstallments(values({ ...parcelado, repeat: 'monthly' }))).toBe(false)
+    expect(paysInInstallments(values({ ...parcelado, type: 'income' }))).toBe(false)
+    expect(paysInInstallments(values({ ...parcelado, payment: 'upfront' }))).toBe(false)
+  })
+
+  it('saves a plan — not an expense — with the category, the day and the first month', () => {
+    const entry = valid({ ...parcelado, description: ' gift ' })
+    expect(entry.installmentCount).toBe(12)
+    expect(planSave(undefined, entry)).toEqual({
+      action: 'createInstallment',
+      draft: {
+        name: 'Groceries',
+        cardId: NUBANK,
+        categoryId: expenseCategory,
+        day: 16,
+        totalInstallments: 12,
+        amountPerInstallment: cents(51230),
+        startMonth: m('2026-07'),
+        description: 'gift',
+      },
+    })
+  })
+
+  it('drops the count when Parcelado does not apply', () => {
+    expect(valid({ ...parcelado, repeat: 'monthly' }).installmentCount).toBeUndefined()
+    expect(planSave(undefined, valid({ ...parcelado, cardId: null }))?.action).toBe('createEntry')
+  })
+
+  describe('editing a plan from one of its months', () => {
+    const plan = makeInstallment({
+      id: 'laptop' as Uuid,
+      startMonth: m('2026-08'),
+      day: 10,
+      cardId: NUBANK,
+      description: 'gift',
+    })
+    const occurrence = installmentOccurrence(plan, m('2026-10'))
+    if (occurrence === null) throw new Error('no occurrence')
+    const target: EditTarget = {
+      kind: 'expense',
+      row: { source: 'installment', date: occurrence.date, occurrence },
+    }
+
+    it('opens with the plan, at this month’s date, Parcelado', () => {
+      expect(formValuesOf(target, m('2026-10'), d('2026-12-19'))).toEqual({
+        type: 'expense',
+        amount: { status: 'valid', cents: plan.amountPerInstallment },
+        categoryId: plan.categoryId,
+        date: d('2026-10-10'),
+        name: 'Laptop',
+        repeat: 'once',
+        endMonth: null,
+        cardId: NUBANK,
+        description: 'gift',
+        payment: 'installments',
+        installmentCount: 12,
+      })
+      expect(conversionOf(target, 'once')).toBeNull()
+    })
+
+    function save(overrides: Partial<EntryFormValues>) {
+      const opened = formValuesOf(target, m('2026-10'), d('2026-12-19'))
+      const result = validateEntryForm({ ...opened, ...overrides }, { categories })
+      if (!result.ok) throw new Error('invalid')
+      return planSave(target, result.entry)
+    }
+
+    it('changes nothing when nothing moved', () => {
+      expect(save({})).toBeNull()
+    })
+
+    it('writes only the fields that changed, to the whole plan', () => {
+      expect(save({ name: 'Notebook', installmentCount: 10, description: '' })).toEqual({
+        action: 'updateInstallment',
+        installment: plan,
+        changes: { name: 'Notebook', totalInstallments: 10, description: undefined },
+      })
+    })
+
+    it('moves the first month by as many months as this one moved, and takes the new day', () => {
+      expect(save({ date: d('2026-11-05') })).toEqual({
+        action: 'updateInstallment',
+        installment: plan,
+        changes: { startMonth: m('2026-09'), day: 5 },
+      })
+    })
+
+    it('saves the amount as the instalment’s', () => {
+      expect(save({ amount: { status: 'valid', cents: cents(100) } })).toMatchObject({
+        changes: { amountPerInstallment: cents(100) },
       })
     })
   })
