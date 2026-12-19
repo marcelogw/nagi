@@ -1124,6 +1124,23 @@ category. The group is derived on read (`expenseGroupKind`), never stored.
 - **Entradas keeps "date · category"** on the second line; only Despesas
   drops the date, as the anchor draws each column.
 
+### An installment plan carries a category and a day
+
+_2026-12-19 · follows from #168 and frame 5 of the #147 design review_
+
+Parcelado saves an `Installment` in place of an `Expense`, and the form has
+already asked for a category and a date. A plan therefore keeps both, so its
+months can be grouped, charted and dated like any other expense:
+
+- **`categoryId`**, required, an expense category (invariant 3). Deleting the
+  category moves the plan to the expense system category, as it moves the
+  ledger's rows. A category a plan still uses cannot change type.
+- **`day`**, 1–31, the day each instalment falls on. A shorter month clamps it,
+  as it clamps a rule's day (invariant 14).
+- **Migration:** planning store v1 → v2 and snapshot v3 → v4 file an existing
+  plan under the expense system category, on the 1st. No shipped screen ever
+  created a plan, so this only reaches imports and hand-made data.
+
 ### "Adicionar detalhes" — the closed summary is the link's suffix
 
 _2026-12-19 · the maintainer's call on #161_
