@@ -1,4 +1,13 @@
-import { ArrowDownLeft, ArrowUpRight, Plus, ReceiptText, type LucideIcon } from 'lucide-react'
+import {
+  ArrowDownLeft,
+  ArrowUpRight,
+  CreditCard,
+  Lock,
+  Plus,
+  ReceiptText,
+  Shuffle,
+  type LucideIcon,
+} from 'lucide-react'
 import { useParams } from '@tanstack/react-router'
 import { useMemo, useRef, useState } from 'react'
 import { useTranslations } from 'use-intl'
@@ -8,11 +17,18 @@ import { DeleteEntryDialog } from '@/components/entries/DeleteEntryDialog'
 import { EntryFormDialog } from '@/components/entries/EntryFormDialog'
 import { EmptyState } from '@/components/states/EmptyState'
 import { Button } from '@/components/ui/button'
-import type { CategoryId } from '@/domain/entities'
+import type { CategoryId, Expense } from '@/domain/entities'
 import type { EditTarget } from '@/domain/entry-form'
 import type { LedgerEntry, MonthRow } from '@/domain/ledger'
+import type { Cents } from '@/domain/money'
 import type { Month } from '@/domain/month'
-import { groupByCategory, rowFields, type CategoryGroup } from '@/domain/monthly-view'
+import {
+  groupByCategory,
+  groupExpenses,
+  rowCardId,
+  rowFields,
+  type ExpenseGroupKind,
+} from '@/domain/monthly-view'
 import { useMonthRows } from '@/hooks/use-month-rows'
 import { useFormatters } from '@/i18n/formatters'
 import { resolveIcon } from '@/lib/resolve-icon'
@@ -78,14 +94,49 @@ export function MonthlyViewScreen({ month }: MonthlyViewScreenProps) {
 
   const incomeRows = useMonthRows('income', month)
   const expenseRows = useMonthRows('expense', month)
-  const incomeGroups = useMemo(
+  const cards = useCatalogStore((state) => state.creditCards)
+  const incomeByCategory = useMemo(
     () => groupByCategory(incomeRows, categories),
     [incomeRows, categories],
   )
-  const expenseGroups = useMemo(
-    () => groupByCategory(expenseRows, categories),
-    [expenseRows, categories],
-  )
+  const expenseByKind = useMemo(() => groupExpenses(expenseRows), [expenseRows])
+
+  // Entradas groups by category; Despesas by Fixas · Variáveis · Cartão /
+  // Parcelas, its rows naming their category — or their card, in Cartão.
+  const incomeGroups: ColumnGroup[] = incomeByCategory.map((group) => {
+    const { label, Icon } = display(group.categoryId)
+    return {
+      key: group.categoryId,
+      label,
+      Icon,
+      total: group.total,
+      rows: group.rows.map((row) => ({
+        row,
+        Icon,
+        meta: t('rowMeta', { date: format.dayShort(row.date), category: label }),
+      })),
+    }
+  })
+  const cardName = (row: MonthRow<Expense>) => {
+    const id = rowCardId(row)
+    return cards.find((card) => card.id === id)?.name ?? id ?? ''
+  }
+  const expenseGroupLabel: Record<ExpenseGroupKind, string> = {
+    fixed: t('expenseGroups.fixed'),
+    variable: t('expenseGroups.variable'),
+    card: t('expenseGroups.card'),
+  }
+  const expenseGroups: ColumnGroup[] = expenseByKind.map((group) => ({
+    key: group.kind,
+    label: expenseGroupLabel[group.kind],
+    Icon: EXPENSE_GROUP_ICON[group.kind],
+    total: group.total,
+    rows: group.rows.map((row) => {
+      if (group.kind === 'card') return { row, Icon: CreditCard, meta: cardName(row) }
+      const { label, Icon } = display(rowFields(row).categoryId)
+      return { row, Icon, meta: label }
+    }),
+  }))
   const isEmpty = incomeRows.length === 0 && expenseRows.length === 0
 
   const [formTarget, setFormTarget] = useState<RowTarget | 'new' | null>(null)
@@ -140,7 +191,6 @@ export function MonthlyViewScreen({ month }: MonthlyViewScreenProps) {
           <Column
             kind="income"
             groups={incomeGroups}
-            display={display}
             onInfo={setInfoTarget}
             onEdit={setFormTarget}
             onDelete={setDeleteTarget}
@@ -148,7 +198,6 @@ export function MonthlyViewScreen({ month }: MonthlyViewScreenProps) {
           <Column
             kind="expense"
             groups={expenseGroups}
-            display={display}
             onInfo={setInfoTarget}
             onEdit={setFormTarget}
             onDelete={setDeleteTarget}
@@ -207,18 +256,32 @@ const COLUMN_HEAD: Record<
   },
 }
 
+/** The icon of each Despesas group, as the anchor draws them. */
+const EXPENSE_GROUP_ICON: Record<ExpenseGroupKind, LucideIcon> = {
+  fixed: Lock,
+  variable: Shuffle,
+  card: CreditCard,
+}
+
+/** One collapsible group as a column draws it: already labelled, its rows already worded. */
+type ColumnGroup = {
+  key: string
+  label: string
+  Icon: LucideIcon | undefined
+  total: Cents
+  rows: { row: MonthRow<LedgerEntry>; Icon: LucideIcon | undefined; meta: string }[]
+}
+
 type ColumnProps = {
   kind: EntryKind
-  groups: CategoryGroup<LedgerEntry>[]
-  display: CategoryDisplay
+  groups: ColumnGroup[]
   onInfo: (target: RowTarget) => void
   onEdit: (target: RowTarget) => void
   onDelete: (target: RowTarget) => void
 }
 
-function Column({ kind, groups, display, onInfo, onEdit, onDelete }: ColumnProps) {
+function Column({ kind, groups, onInfo, onEdit, onDelete }: ColumnProps) {
   const t = useTranslations('monthlyView')
-  const format = useFormatters()
   const head = COLUMN_HEAD[kind]
 
   return (
@@ -230,40 +293,37 @@ function Column({ kind, groups, display, onInfo, onEdit, onDelete }: ColumnProps
         </h3>
       </div>
 
-      {groups.map((group) => {
-        const { label, Icon } = display(group.categoryId)
-        return (
-          <CategoryGroupCard
-            key={group.categoryId}
-            icon={Icon ? <Icon className="size-icon-sm" /> : null}
-            label={label}
-            count={group.rows.length}
-            total={group.total}
-            data-testid={`month-group-${group.categoryId}`}
-          >
-            {group.rows.map((row) => {
-              const fields = rowFields(row)
-              // The union is per kind; the column knows which one it holds.
-              const target = { kind, row } as RowTarget
-              return (
-                <ListRow
-                  key={rowKey(row)}
-                  dense
-                  icon={Icon ? <Icon className="size-icon-md" /> : null}
-                  title={fields.name}
-                  meta={t('rowMeta', { date: format.dayShort(row.date), category: label })}
-                  amount={fields.amount}
-                  amountTone={kind === 'income' ? 'income' : 'expense'}
-                  recurring={row.source === 'rule'}
-                  onInfo={() => onInfo(target)}
-                  onEdit={() => onEdit(target)}
-                  onDelete={() => onDelete(target)}
-                />
-              )
-            })}
-          </CategoryGroupCard>
-        )
-      })}
+      {groups.map((group) => (
+        <CategoryGroupCard
+          key={group.key}
+          icon={group.Icon ? <group.Icon className="size-icon-sm" /> : null}
+          label={group.label}
+          count={group.rows.length}
+          total={group.total}
+          data-testid={`month-group-${group.key}`}
+        >
+          {group.rows.map(({ row, Icon, meta }) => {
+            const fields = rowFields(row)
+            // The union is per kind; the column knows which one it holds.
+            const target = { kind, row } as RowTarget
+            return (
+              <ListRow
+                key={rowKey(row)}
+                dense
+                icon={Icon ? <Icon className="size-icon-md" /> : null}
+                title={fields.name}
+                meta={meta}
+                amount={fields.amount}
+                amountTone={kind === 'income' ? 'income' : 'expense'}
+                recurring={row.source === 'rule'}
+                onInfo={() => onInfo(target)}
+                onEdit={() => onEdit(target)}
+                onDelete={() => onDelete(target)}
+              />
+            )
+          })}
+        </CategoryGroupCard>
+      ))}
     </section>
   )
 }

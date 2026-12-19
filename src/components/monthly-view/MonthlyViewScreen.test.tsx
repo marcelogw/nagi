@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { DEFAULT_CATEGORIES } from '@/domain/categories'
-import type { CategoryId, Recurrence } from '@/domain/entities'
+import type { CardId, CategoryId, HexColor, Recurrence } from '@/domain/entities'
 import type { Uuid } from '@/domain/ids'
 import type { Cents } from '@/domain/money'
 import type { IsoDate } from '@/domain/date'
@@ -15,6 +15,7 @@ import { MonthlyViewScreen } from './MonthlyViewScreen'
 const m = (value: string) => value as Month
 const DECEMBER = m('2026-12')
 const cat = (id: string) => id as CategoryId
+const NUBANK = 'nubank' as CardId
 
 const RENT: Recurrence = makeRecurrence({
   id: 'rent' as Uuid,
@@ -44,7 +45,7 @@ describe('MonthlyViewScreen', () => {
     vi.useFakeTimers({ toFake: ['Date'] })
     vi.setSystemTime(new Date(2026, 11, 16, 12, 0))
     useSettingsStore.setState({ currency: 'BRL' })
-    useCatalogStore.setState({ categories: [...DEFAULT_CATEGORIES] })
+    useCatalogStore.setState({ categories: [...DEFAULT_CATEGORIES], creditCards: [] })
     useLedgerStore.setState({
       incomes: {},
       expenses: {},
@@ -67,7 +68,18 @@ describe('MonthlyViewScreen', () => {
     expect(screen.queryByTestId('monthly-view-income')).toBeNull()
   })
 
-  it('groups each column by category in catalogue order, each with its count and total', () => {
+  it('groups income by category, and Despesas as Fixas, Variáveis and Cartão / Parcelas', () => {
+    useCatalogStore.setState({
+      creditCards: [
+        {
+          id: NUBANK,
+          name: 'Nubank',
+          color: 'oklch(0.62 0.10 250)' as HexColor,
+          limit: null,
+          order: 0,
+        },
+      ],
+    })
     useLedgerStore.setState({
       incomes: {
         [DECEMBER]: [
@@ -85,29 +97,40 @@ describe('MonthlyViewScreen', () => {
         [DECEMBER]: [
           expense('e1', 'Groceries', 51230, 'groceries', '01'),
           expense('e2', 'Market', 10000, 'groceries', '12'),
-          expense('e3', 'Power', 18000, 'utilities'),
+          { ...expense('e3', 'Fridge', 64000, 'utilities'), cardId: NUBANK },
         ],
       },
       recurrences: [RENT],
     })
     render(<MonthlyViewScreen month={DECEMBER} />, { locale: 'pt-BR' })
 
-    // Groceries comes first by date (the 1st, Rent the 5th), so only catalogue order puts housing first.
+    // The anchor's order, whatever the rows' dates: Groceries (the 1st) precedes Rent (the 5th).
     const expenses = screen.getByTestId('monthly-view-expense')
     const ids = within(expenses)
       .getAllByTestId(/^month-group-/)
       .map((group) => group.dataset.testid)
-    expect(ids.indexOf('month-group-housing')).toBeLessThan(ids.indexOf('month-group-groceries'))
+    expect(ids).toEqual(['month-group-fixed', 'month-group-variable', 'month-group-card'])
 
-    const groceriesHead = within(screen.getByTestId('month-group-groceries')).getAllByRole(
+    const fixed = screen.getByTestId('month-group-fixed')
+    expect(within(fixed).getAllByRole('button')[0]).toHaveTextContent('Fixas')
+    expect(fixed).toHaveTextContent('Moradia')
+
+    const variableHead = within(screen.getByTestId('month-group-variable')).getAllByRole(
       'button',
     )[0]
-    expect(groceriesHead).toHaveTextContent('(2)')
-    expect(groceriesHead).toHaveTextContent(/R\$\s?612,30/)
+    expect(variableHead).toHaveTextContent('Variáveis')
+    expect(variableHead).toHaveTextContent('(2)')
+    expect(variableHead).toHaveTextContent(/R\$\s?612,30/)
+
+    // A row on a card names the card on its second line, as the anchor draws it.
+    const card = screen.getByTestId('month-group-card')
+    expect(within(card).getAllByRole('button')[0]).toHaveTextContent('Cartão / Parcelas')
+    expect(card).toHaveTextContent('Fridge')
+    expect(card).toHaveTextContent('Nubank')
 
     const income = screen.getByTestId('monthly-view-income')
     expect(within(income).getByTestId('month-group-salary')).toHaveTextContent('Salary')
-    expect(within(income).queryByTestId('month-group-groceries')).toBeNull()
+    expect(within(income).queryByTestId('month-group-fixed')).toBeNull()
 
     // The anchor draws an income unsigned, in the income colour.
     const salaryAmounts = within(income).getAllByText(/8\.500/)
@@ -120,7 +143,7 @@ describe('MonthlyViewScreen', () => {
     useLedgerStore.setState({ recurrences: [RENT] })
     render(<MonthlyViewScreen month={DECEMBER} />)
 
-    const group = screen.getByTestId('month-group-housing')
+    const group = screen.getByTestId('month-group-fixed')
     expect(within(group).getByText('Rent')).toBeInTheDocument()
     expect(within(group).getByRole('button', { name: 'Details of Rent' })).toBeInTheDocument()
     expect(within(group).getByRole('button', { name: 'Edit Rent' })).toBeInTheDocument()
@@ -133,7 +156,7 @@ describe('MonthlyViewScreen', () => {
     })
     const { user } = render(<MonthlyViewScreen month={DECEMBER} />)
 
-    const head = within(screen.getByTestId('month-group-groceries')).getAllByRole('button')[0]!
+    const head = within(screen.getByTestId('month-group-variable')).getAllByRole('button')[0]!
     const body = document.getElementById(head.getAttribute('aria-controls')!)!
     expect(head).toHaveAttribute('aria-expanded', 'true')
     expect(body).not.toHaveAttribute('inert')
@@ -157,7 +180,7 @@ describe('MonthlyViewScreen', () => {
     useLedgerStore.setState({ expenses: { [DECEMBER]: many } })
     render(<MonthlyViewScreen month={DECEMBER} />)
 
-    const group = screen.getByTestId('month-group-groceries')
+    const group = screen.getByTestId('month-group-variable')
     expect(within(group).getByText('(30)')).toBeInTheDocument()
     const last = within(group).getByText('Item 29')
     expect(last).toBeInTheDocument()

@@ -257,6 +257,11 @@
       "income": "Entradas",
       "expense": "Despesas"
     },
+    "expenseGroups": {
+      "fixed": "Fixas",
+      "variable": "Variáveis",
+      "card": "Cartão / Parcelas"
+    },
     "groupCount": "({count})",
     "rowMeta": "{date} · {category}",
     "empty": {

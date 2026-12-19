@@ -27,6 +27,7 @@ a new catalogue plus a registry entry and changes nothing in this file.
 | occurrence | one month's row derived from a recurrence. Derived on read, never written ahead |
 | exception | `RecurrenceException` — one month diverging from the rule, or skipped. Pointwise: it says nothing about the next month |
 | close | `closeAt(rule, month)` in `domain/recurrence.ts` — sets `endMonth`. An operation, not a field: the stored fact is `endMonth`, and the `At` here reads "at a month", unlike `createdAt`/`completedAt`, which are timestamps |
+| expense group | `ExpenseGroupKind` — `fixed` (a rule's occurrence), `variable` (a single entry), `card` (on a card, or an installment). Derived, never stored: how the Despesas column groups |
 | split | `splitAt(rule, month)` — closes the rule at M−1 and opens a new one at M. How "this and future" is stored; history is never rewritten |
 | horizon | `horizon` — the last month the app derives and navigates to |
 | repeat | `repeat` — the entry form's choice between `once` (a single entry) and `monthly` (a recurrence) |
@@ -73,6 +74,7 @@ is not a translation table and does not grow when the app gains a language.
 | Sobrou | net balance |
 | Meta | goal |
 | Parcelamento | installment plan |
+| Fixas · Variáveis · Cartão / Parcelas | expense group — `fixed`, `variable`, `card` |
 | Cartão | credit card |
 | Categoria | category |
 | Catálogo | catalogue |

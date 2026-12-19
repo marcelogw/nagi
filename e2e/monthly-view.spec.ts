@@ -91,8 +91,8 @@ async function editAmount(page: Page, name: string, amount: string) {
   await form.getByTestId('entry-form-save').click()
 }
 
-/** The group a row's category falls in, on the screen. */
-const group = (page: Page, categoryId: string) => page.getByTestId(`month-group-${categoryId}`)
+/** A Despesas group on the screen — `fixed`, `variable` or `card` (`ExpenseGroupKind`). */
+const group = (page: Page, kind: string) => page.getByTestId(`month-group-${kind}`)
 
 test('creates, edits and deletes a single entry', async ({ page }) => {
   await gotoMonth(page, '2026-03')
@@ -104,7 +104,7 @@ test('creates, edits and deletes a single entry', async ({ page }) => {
     category: 'Groceries',
     name: 'Monthly groceries',
   })
-  const groceries = group(page, 'groceries')
+  const groceries = group(page, 'variable')
   await expect(groceries).toContainText('Monthly groceries')
   await expect(groceries.getByRole('button').first()).toContainText('(1)')
   await expect(groceries.getByRole('button').first()).toContainText('512.30')
@@ -133,14 +133,14 @@ test.describe('a monthly rule', () => {
       name: 'Rent',
       monthly: true,
     })
-    await expect(group(page, 'housing')).toContainText('Rent')
+    await expect(group(page, 'fixed')).toContainText('Rent')
   })
 
   test('replicates into the months after it, not before', async ({ page }) => {
     for (const month of ['2026-04', '2026-07', '2026-12']) {
       await gotoMonth(page, month)
-      await expect(group(page, 'housing')).toContainText('Rent')
-      await expect(group(page, 'housing')).toContainText('2,400.00')
+      await expect(group(page, 'fixed')).toContainText('Rent')
+      await expect(group(page, 'fixed')).toContainText('2,400.00')
     }
     await gotoMonth(page, '2026-02')
     await expect(page.getByTestId('monthly-view-empty')).toBeVisible()
@@ -150,11 +150,11 @@ test.describe('a monthly rule', () => {
     await gotoMonth(page, '2026-05')
     await editAmount(page, 'Rent', '2550')
     await page.getByTestId('entry-scope').getByRole('button', { name: 'Only May' }).click()
-    await expect(group(page, 'housing')).toContainText('2,550.00')
+    await expect(group(page, 'fixed')).toContainText('2,550.00')
 
     for (const month of ['2026-04', '2026-06']) {
       await gotoMonth(page, month)
-      await expect(group(page, 'housing')).toContainText('2,400.00')
+      await expect(group(page, 'fixed')).toContainText('2,400.00')
     }
 
     // Listed under the rule's differing months from any month of it.
@@ -173,23 +173,23 @@ test.describe('a monthly rule', () => {
     await panel.getByRole('button', { name: 'Restore May 2026' }).click()
     await expect(panel.getByTestId('entry-info-differing')).toBeHidden()
     await page.keyboard.press('Escape')
-    await expect(group(page, 'housing')).toContainText('2,400.00')
+    await expect(group(page, 'fixed')).toContainText('2,400.00')
 
     await gotoMonth(page, '2026-05')
-    await expect(group(page, 'housing')).toContainText('2,400.00')
+    await expect(group(page, 'fixed')).toContainText('2,400.00')
   })
 
   test('“<month> onwards” changes that month and the later ones only', async ({ page }) => {
     await gotoMonth(page, '2026-06')
     await editAmount(page, 'Rent', '2600')
     await page.getByTestId('entry-scope').getByRole('button', { name: 'June onwards' }).click()
-    await expect(group(page, 'housing')).toContainText('2,600.00')
+    await expect(group(page, 'fixed')).toContainText('2,600.00')
 
     await gotoMonth(page, '2026-09')
-    await expect(group(page, 'housing')).toContainText('2,600.00')
+    await expect(group(page, 'fixed')).toContainText('2,600.00')
     for (const month of ['2026-05', '2026-03']) {
       await gotoMonth(page, month)
-      await expect(group(page, 'housing')).toContainText('2,400.00')
+      await expect(group(page, 'fixed')).toContainText('2,400.00')
     }
   })
 
@@ -200,14 +200,14 @@ test.describe('a monthly rule', () => {
     await expect(page.getByTestId('monthly-view-empty')).toBeVisible()
 
     await page.getByTestId('toast').getByRole('button', { name: 'Undo' }).click()
-    await expect(group(page, 'housing')).toContainText('Rent')
+    await expect(group(page, 'fixed')).toContainText('Rent')
 
     await rowAction(page, 'Delete', 'Rent')
     await page.getByTestId('entry-delete-month').click()
     await expect(page.getByTestId('monthly-view-empty')).toBeVisible()
 
     await gotoMonth(page, '2026-07')
-    await expect(group(page, 'housing')).toContainText('Rent')
+    await expect(group(page, 'fixed')).toContainText('Rent')
     await rowAction(page, 'Details of', 'Rent')
     await expect(page.getByTestId('entry-info-month-2026-08')).toContainText('Skipped')
   })
@@ -221,7 +221,7 @@ test.describe('a monthly rule', () => {
     await gotoMonth(page, '2026-11')
     await expect(page.getByTestId('monthly-view-empty')).toBeVisible()
     await gotoMonth(page, '2026-09')
-    await expect(group(page, 'housing')).toContainText('Rent')
+    await expect(group(page, 'fixed')).toContainText('Rent')
   })
 })
 
@@ -260,6 +260,9 @@ test.describe('Add details — card and note', () => {
     await form.getByTestId('entry-note').fill('For Ana')
     await form.getByTestId('entry-form-save').click()
     await expect(form).toBeHidden()
+    // On a card, the row joins Cartão / Parcelas and names the card.
+    await expect(group(page, 'card')).toContainText('Gift')
+    await expect(group(page, 'card')).toContainText('Nubank')
 
     await gotoMonth(page, '2026-03')
     await rowAction(page, 'Edit', 'Gift')
@@ -290,6 +293,9 @@ test.describe('Add details — card and note', () => {
     await form.getByTestId('entry-form-save').click()
     await page.getByTestId('entry-scope').getByRole('button', { name: 'Only May' }).click()
     await expect(form).toBeHidden()
+    // Off the card in May, the rule's month is Fixed again.
+    await expect(group(page, 'fixed')).toContainText('Phone')
+    await expect(group(page, 'card')).toBeHidden()
 
     await gotoMonth(page, '2026-05')
     await rowAction(page, 'Edit', 'Phone')
@@ -301,6 +307,7 @@ test.describe('Add details — card and note', () => {
       await rowAction(page, 'Edit', 'Phone')
       await expect(form.getByTestId('entry-details-summary')).toHaveText('· Nubank')
       await page.keyboard.press('Escape')
+      await expect(group(page, 'card')).toContainText('Phone')
     }
   })
 })

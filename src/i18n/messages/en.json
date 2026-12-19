@@ -257,6 +257,11 @@
       "income": "Income",
       "expense": "Expenses"
     },
+    "expenseGroups": {
+      "fixed": "Fixed",
+      "variable": "Variable",
+      "card": "Card / Installments"
+    },
     "groupCount": "({count})",
     "rowMeta": "{date} · {category}",
     "empty": {
