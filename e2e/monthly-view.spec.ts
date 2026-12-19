@@ -100,6 +100,12 @@ async function unfoldCardGroup(page: Page) {
   await expect(head).toHaveAttribute('aria-expanded', 'false')
   await head.click()
   await expect(head).toHaveAttribute('aria-expanded', 'true')
+  // The body grows over the motion table's duration; a row hovered mid-way
+  // slides out from under the pointer, and its actions hide again.
+  const body = page.locator(`[id="${await head.getAttribute('aria-controls')}"]`)
+  await body.evaluate((element) =>
+    Promise.all(element.getAnimations({ subtree: true }).map((animation) => animation.finished)),
+  )
 }
 
 test('creates, edits and deletes a single entry', async ({ page }) => {
