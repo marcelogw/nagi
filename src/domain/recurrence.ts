@@ -1,10 +1,13 @@
 import { dateInMonth, dayOfMonth, type IsoDate, type Timestamp } from './date'
-import type {
-  Expense,
-  Income,
-  Recurrence,
-  RecurrenceException,
-  RecurrenceTemplate,
+import {
+  CLEARABLE_TEMPLATE_KEYS,
+  type ClearableTemplateKey,
+  type Expense,
+  type Income,
+  type Recurrence,
+  type RecurrenceException,
+  type RecurrenceOverride,
+  type RecurrenceTemplate,
 } from './entities'
 import type { Uuid } from './ids'
 import { diffMonths, previousMonth, type Month } from './month'
@@ -54,9 +57,35 @@ export class UndefinedOverrideKeyError extends Error {
 }
 
 /** The keys of `override` whose value is `undefined` — none, in a valid one. */
-export function undefinedOverrideKeys(override: Partial<RecurrenceTemplate>): string[] {
+export function undefinedOverrideKeys(override: RecurrenceOverride): string[] {
   return Object.entries(override)
     .filter(([, value]) => value === undefined)
+    .map(([key]) => key)
+}
+
+/**
+ * Thrown when an override sets a required template key — the name, day,
+ * amount, category or tags — to `null`. Only an optional field can be cleared
+ * for one month (`CLEARABLE_TEMPLATE_KEYS`); a required one is replaced.
+ */
+export class NullOverrideKeyError extends Error {
+  readonly key: string
+
+  constructor(key: string) {
+    super(`Override clears a template key that cannot be cleared: ${key}`)
+    this.name = 'NullOverrideKeyError'
+    this.key = key
+  }
+}
+
+function isClearable(key: string): key is ClearableTemplateKey {
+  return (CLEARABLE_TEMPLATE_KEYS as readonly string[]).includes(key)
+}
+
+/** The keys of `override` set to `null` that cannot be cleared — none, in a valid one. */
+export function unclearableNullKeys(override: RecurrenceOverride): string[] {
+  return Object.entries(override)
+    .filter(([key, value]) => value === null && !isClearable(key))
     .map(([key]) => key)
 }
 
@@ -116,10 +145,17 @@ export function effectiveTemplate(rule: Recurrence, month: Month): RecurrenceTem
   if (exception === undefined || 'skip' in exception) return rule.template
   // Defined keys only: `setException` and invariant 13 refuse an undefined
   // one, and expansion still never lets it erase a field of the template.
-  const defined = Object.fromEntries(
-    Object.entries(exception.override).filter(([, value]) => value !== undefined),
-  ) as Partial<RecurrenceTemplate>
-  return { ...rule.template, ...defined }
+  // `null` is the one way to take a field away, and only an optional one.
+  const template: Record<string, unknown> = { ...rule.template }
+  for (const [key, value] of Object.entries(exception.override)) {
+    if (value === undefined) continue
+    if (value === null) {
+      if (isClearable(key)) delete template[key]
+      continue
+    }
+    template[key] = value
+  }
+  return template as RecurrenceTemplate
 }
 
 /**
@@ -165,7 +201,8 @@ export function expandMonth(
  *
  * For the same reason an empty override is not stored: it says what having no
  * exception says, so it clears the month instead. An override key set to
- * `undefined` is rejected (`UndefinedOverrideKeyError`).
+ * `undefined` is rejected (`UndefinedOverrideKeyError`), and so is `null` on a
+ * key that cannot be cleared (`NullOverrideKeyError`).
  */
 export function setException(
   rule: Recurrence,
@@ -176,6 +213,8 @@ export function setException(
   if ('override' in exception) {
     const [undefinedKey] = undefinedOverrideKeys(exception.override)
     if (undefinedKey !== undefined) throw new UndefinedOverrideKeyError(undefinedKey)
+    const [nullKey] = unclearableNullKeys(exception.override)
+    if (nullKey !== undefined) throw new NullOverrideKeyError(nullKey)
     if (Object.keys(exception.override).length === 0) {
       return { ...rule, exceptions: pickExceptions(rule, (key) => key !== month) }
     }

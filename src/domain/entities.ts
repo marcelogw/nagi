@@ -174,8 +174,29 @@ export type RecurrenceTemplate = {
   tagIds?: TagId[]
 }
 
+/**
+ * The optional template fields one month can take away: `null` in an override
+ * is "none this month" — a rent paid without its card in March, a note dropped
+ * for one bill (`docs/decisions.md`, "An override clears an optional field
+ * with null"). A required field cannot be cleared, only replaced.
+ */
+export const CLEARABLE_TEMPLATE_KEYS = [
+  'cardId',
+  'description',
+] as const satisfies readonly (keyof RecurrenceTemplate)[]
+
+export type ClearableTemplateKey = (typeof CLEARABLE_TEMPLATE_KEYS)[number]
+
+/**
+ * What one month changes in its rule's template: a key left out is "as the
+ * template", a value replaces it, and `null` on a clearable key removes it.
+ */
+export type RecurrenceOverride = Partial<Omit<RecurrenceTemplate, ClearableTemplateKey>> & {
+  [K in ClearableTemplateKey]?: RecurrenceTemplate[K] | null
+}
+
 /** A single-month deviation from a Recurrence's template, or an omission. */
-export type RecurrenceException = { skip: true } | { override: Partial<RecurrenceTemplate> }
+export type RecurrenceException = { skip: true } | { override: RecurrenceOverride }
 
 /**
  * A recurring income or expense rule — the fact stored once, with occurrences

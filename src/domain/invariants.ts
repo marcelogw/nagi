@@ -21,7 +21,7 @@ import {
 import type { Uuid } from './ids'
 import { isCents } from './money'
 import { diffMonths, isMonth, type Month } from './month'
-import { covers, producesRowIn, undefinedOverrideKeys } from './recurrence'
+import { covers, producesRowIn, unclearableNullKeys, undefinedOverrideKeys } from './recurrence'
 
 /**
  * The three Phase 1 stores' state, combined into the one shape the JSON
@@ -281,13 +281,18 @@ export function validate(state: DomainState): ValidationResult {
       for (const key of undefinedOverrideKeys(exception.override)) {
         report('Recurrence', recurrence.id, `override sets ${key} to undefined`)
       }
+      // ...and `null` only on an optional field: a month can drop its card or
+      // its note, never its name, day, amount or category.
+      for (const key of unclearableNullKeys(exception.override)) {
+        report('Recurrence', recurrence.id, `override clears ${key}, which cannot be cleared`)
+      }
       const { amount, categoryId, cardId, day } = exception.override
       if (amount !== undefined) checkAmount('Recurrence', recurrence.id, amount)
       if (day !== undefined) checkDay(recurrence.id, day)
       if (categoryId !== undefined) {
         checkCategory('Recurrence', recurrence.id, categoryId, recurrence.kind)
       }
-      checkCard('Recurrence', recurrence.id, cardId)
+      checkCard('Recurrence', recurrence.id, cardId ?? undefined)
     }
     // Invariant 12 — every exception key sits inside the rule's range.
     // Outside it, an exception says what startMonth/endMonth already say, and

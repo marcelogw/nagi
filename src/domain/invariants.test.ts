@@ -526,6 +526,40 @@ describe('invariant 13 — an exception is a skip or an override, and names no u
   })
 })
 
+describe('invariant 13 — an override clears only an optional field', () => {
+  const withOverride = (override: RecurrenceException) => {
+    const state = emptyState()
+    state.recurrences = [
+      makeRecurrence({
+        id: uuid('r1'),
+        startMonth: month('2026-03'),
+        template: {
+          name: 'Rent',
+          day: 5,
+          amount: cents(240000),
+          categoryId: SYSTEM_CATEGORY_IDS.expense,
+          description: 'Apartment',
+        },
+        exceptions: { [month('2026-04')]: override },
+      }),
+    ]
+    return state
+  }
+
+  it('accepts a month that drops its card and its note', () => {
+    expect(validate(withOverride({ override: { cardId: null, description: null } }))).toEqual({
+      ok: true,
+    })
+  })
+
+  it('rejects a month that clears a required field', () => {
+    for (const key of ['name', 'day', 'amount', 'categoryId', 'tagIds']) {
+      const override = { [key]: null } as unknown as RecurrenceException
+      expect(validate(withOverride({ override } as RecurrenceException)).ok, key).toBe(false)
+    }
+  })
+})
+
 describe('invariant 14 — a rule’s day is an integer from 1 to 31', () => {
   const withDay = (day: unknown, overrideDay?: unknown) => {
     const state = emptyState()

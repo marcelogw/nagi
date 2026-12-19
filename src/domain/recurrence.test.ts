@@ -1,6 +1,6 @@
 import fc from 'fast-check'
 import { describe, expect, it } from 'vitest'
-import type { Recurrence, RecurrenceException, RecurrenceTemplate } from './entities'
+import type { CardId, Recurrence, RecurrenceException, RecurrenceTemplate } from './entities'
 import { MAX_DAY_OF_MONTH, MIN_DAY_OF_MONTH, SYSTEM_CATEGORY_IDS } from './entities'
 import type { Cents } from './money'
 import { diffMonths, offset, range, type Month } from './month'
@@ -18,6 +18,8 @@ import {
   toSingle,
   EntryAlreadyRecurringError,
   UndefinedOverrideKeyError,
+  NullOverrideKeyError,
+  effectiveTemplate,
   type ConvertibleEntry,
 } from './recurrence'
 import { arbitraryLocalCents, arbitraryLocalMonth } from './testing/arbitraries'
@@ -188,6 +190,47 @@ describe('expandMonth', () => {
     expect(expandMonth([rent, salary], m('2026-07'), FAR_HORIZON).map((o) => o.recurrence)).toEqual(
       [rent, salary],
     )
+  })
+})
+
+describe('an override that clears an optional field', () => {
+  const rule = makeRecurrence({
+    startMonth: m('2026-03'),
+    template: {
+      name: 'Rent',
+      day: 5,
+      amount: 240000 as Cents,
+      categoryId: SYSTEM_CATEGORY_IDS.expense,
+      cardId: 'nubank' as CardId,
+      description: 'Apartment',
+    },
+  })
+
+  it('takes the card and the note away for that month only', () => {
+    const updated = setException(rule, m('2026-04'), {
+      override: { cardId: null, description: null },
+    })
+    const april = effectiveTemplate(updated, m('2026-04'))
+    expect('cardId' in april).toBe(false)
+    expect('description' in april).toBe(false)
+    expect(effectiveTemplate(updated, m('2026-05'))).toEqual(rule.template)
+  })
+
+  it('survives a JSON round trip, unlike undefined', () => {
+    const updated = setException(rule, m('2026-04'), { override: { cardId: null } })
+    const reloaded = JSON.parse(JSON.stringify(updated)) as Recurrence
+    expect(effectiveTemplate(reloaded, m('2026-04'))).toEqual(
+      effectiveTemplate(updated, m('2026-04')),
+    )
+  })
+
+  it('refuses null on a field a month cannot do without', () => {
+    for (const key of ['name', 'day', 'amount', 'categoryId', 'tagIds']) {
+      const override = { [key]: null } as unknown as Partial<RecurrenceTemplate>
+      expect(() => setException(rule, m('2026-04'), { override }), key).toThrow(
+        NullOverrideKeyError,
+      )
+    }
   })
 })
 
