@@ -1057,6 +1057,25 @@ _2026-12-18 · the #153 review; behaviour the artefact and the specs left unstat
   sheet**, as the artefact's sheet draws it. One Radix Dialog switches between
   modal and sheet in CSS, so crossing the breakpoint never loses what was typed.
 
+### "Adicionar detalhes" opens in place: card, payment and note
+
+_2026-12-19 · the maintainer approved frame 5 of the #147 design review
+(<https://claude.ai/artifact/YJaKf4wk6YF6r8WcxSztPt>, Detalhes)_
+
+The link expands a section inside the form itself — the foundation's
+collapse/expand motion, no second dialog — and reads "Ocultar detalhes" while
+open. Closed, it summarises what was filled in ("Nubank · 12×").
+
+- **Despesa, once:** Cartão (`Select`, none by default). With a card, a
+  "Pagamento" `SegmentedControl` (À vista · Parcelado). Parcelado shows
+  "Parcelas" (`Select`, 2×–48×), relabels the amount "Valor da parcela", shows
+  the hint "12 × R$ 200,00 = R$ 2.400,00. Última em <mês>." and saves an
+  `Installment`, not an `Expense`.
+- **Despesa that repeats:** Cartão — written to the rule's template — and
+  Nota; no Pagamento (a rule and an installment plan are two schedules).
+- **Entrada and Guardou:** Nota only.
+- **Nota** is the entry's optional `description`, with an example placeholder.
+
 ---
 
 ## Open

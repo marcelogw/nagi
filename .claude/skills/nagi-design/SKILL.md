@@ -51,7 +51,10 @@ reference is <https://claude.ai/artifact/YJaKf4wk6YF6r8WcxSztPt>. In short: a
 "Repete" field after Descrição (Uma vez · Todo mês, hidden for Guardou) with
 "Termina" and a day hint; a scope `ConfirmDialog` ("Só <mês>" · "<mês> em
 diante") on editing or deleting a month of a rule; a skip `Toast` with undo; and
-"Meses diferentes" with "Restaurar" in the rule's info panel. The ↻ on a row is
+"Meses diferentes" with "Restaurar" in the rule's info panel. "Adicionar detalhes"
+opens in place (approved 2026-12-19, frame 5 of the same review): Cartão,
+Pagamento À vista · Parcelado with Parcelas, and Nota, by type and repeat —
+`docs/decisions.md`, "Adicionar detalhes opens in place". The ↻ on a row is
 the indicator for a rule that already exists. Anything past that entry is still
 undefined — the rule below applies to it.
 
