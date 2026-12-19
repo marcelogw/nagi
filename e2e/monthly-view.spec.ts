@@ -1,0 +1,191 @@
+import { expect, test, type Page } from '@playwright/test'
+
+/**
+ * /months/$month — card #154's exit criteria: a single entry's create, edit
+ * and delete, and a monthly rule replicated across months, edited and
+ * deleted for one month or from a month onwards.
+ *
+ * The clock is pinned to 16 March 2026: the router serves months up to the
+ * horizon, December of the current year, so every month below stays
+ * reachable whatever day the suite runs on. Months are reached by URL: the month
+ * selector belongs to EPIC-009, and every mutation is in IndexedDB before
+ * the next load reads it, which is what these tests lean on.
+ */
+
+const TODAY = new Date(2026, 2, 16, 10, 0)
+
+test.beforeEach(async ({ page }) => {
+  await page.clock.setFixedTime(TODAY)
+})
+
+async function gotoMonth(page: Page, month: string) {
+  await page.goto(`/months/${month}`)
+  await expect(page.getByTestId('monthly-view')).toHaveAttribute('data-month', month)
+}
+
+type NewEntry = {
+  type: 'Income' | 'Expense'
+  amount: string
+  category: string
+  name: string
+  monthly?: boolean
+}
+
+async function createEntry(page: Page, entry: NewEntry) {
+  await page.getByTestId('entry-new').click()
+  const form = page.getByTestId('entry-form')
+  await form.getByTestId('entry-type').getByText(entry.type, { exact: true }).click()
+  await form.getByTestId('entry-amount').fill(entry.amount)
+  await form.getByRole('combobox', { name: 'Category' }).click()
+  await page.getByRole('option', { name: entry.category, exact: true }).click()
+  await form.getByTestId('entry-name').fill(entry.name)
+  if (entry.monthly) {
+    await form.getByTestId('entry-repeat').getByText('Every month', { exact: true }).click()
+  }
+  await form.getByTestId('entry-form-save').click()
+  await expect(form).toBeHidden()
+}
+
+/**
+ * A row's info, edit or delete. On a fine pointer the actions are a strip the
+ * row's hover reveals, so the row is hovered first, as a mouse would.
+ */
+async function rowAction(page: Page, action: 'Details of' | 'Edit' | 'Delete', name: string) {
+  const button = page.getByRole('button', { name: `${action} ${name}` })
+  await page.locator('[data-slot="list-row"]', { has: button }).hover()
+  await button.click()
+}
+
+async function editAmount(page: Page, name: string, amount: string) {
+  await rowAction(page, 'Edit', name)
+  const form = page.getByTestId('entry-form')
+  await form.getByTestId('entry-amount').fill(amount)
+  await form.getByTestId('entry-form-save').click()
+}
+
+/** The group a row's category falls in, on the screen. */
+const group = (page: Page, categoryId: string) => page.getByTestId(`month-group-${categoryId}`)
+
+test('creates, edits and deletes a single entry', async ({ page }) => {
+  await gotoMonth(page, '2026-03')
+  await expect(page.getByTestId('monthly-view-empty')).toBeVisible()
+
+  await createEntry(page, {
+    type: 'Expense',
+    amount: '512.30',
+    category: 'Groceries',
+    name: 'Monthly groceries',
+  })
+  const groceries = group(page, 'groceries')
+  await expect(groceries).toContainText('Monthly groceries')
+  await expect(groceries.getByRole('button').first()).toContainText('(1)')
+  await expect(groceries.getByRole('button').first()).toContainText('512.30')
+
+  await editAmount(page, 'Monthly groceries', '600.00')
+  await expect(page.getByTestId('entry-form')).toBeHidden()
+  await expect(groceries.getByRole('button').first()).toContainText('600.00')
+
+  // It stays in December alone.
+  await gotoMonth(page, '2026-04')
+  await expect(page.getByTestId('monthly-view-empty')).toBeVisible()
+  await gotoMonth(page, '2026-03')
+
+  await rowAction(page, 'Delete', 'Monthly groceries')
+  await page.getByTestId('entry-delete-confirm').click()
+  await expect(page.getByTestId('monthly-view-empty')).toBeVisible()
+})
+
+test.describe('a monthly rule', () => {
+  test.beforeEach(async ({ page }) => {
+    await gotoMonth(page, '2026-03')
+    await createEntry(page, {
+      type: 'Expense',
+      amount: '2400',
+      category: 'Housing',
+      name: 'Rent',
+      monthly: true,
+    })
+    await expect(group(page, 'housing')).toContainText('Rent')
+  })
+
+  test('replicates into the months after it, not before', async ({ page }) => {
+    for (const month of ['2026-04', '2026-07', '2026-12']) {
+      await gotoMonth(page, month)
+      await expect(group(page, 'housing')).toContainText('Rent')
+      await expect(group(page, 'housing')).toContainText('2,400.00')
+    }
+    await gotoMonth(page, '2026-02')
+    await expect(page.getByTestId('monthly-view-empty')).toBeVisible()
+  })
+
+  test('“Only <month>” changes that month alone, and Restore puts it back', async ({ page }) => {
+    await gotoMonth(page, '2026-05')
+    await editAmount(page, 'Rent', '2550')
+    await page.getByTestId('entry-scope').getByRole('button', { name: 'Only May' }).click()
+    await expect(group(page, 'housing')).toContainText('2,550.00')
+
+    for (const month of ['2026-04', '2026-06']) {
+      await gotoMonth(page, month)
+      await expect(group(page, 'housing')).toContainText('2,400.00')
+    }
+
+    await rowAction(page, 'Details of', 'Rent')
+    const panel = page.getByTestId('entry-info')
+    const may = panel.getByTestId('entry-info-month-2026-05')
+    await expect(may).toContainText('May 2026')
+    await expect(may).toContainText('2,550.00')
+    await expect(may).toContainText('The rule says')
+
+    await panel.getByRole('button', { name: 'Restore May 2026' }).click()
+    await expect(panel.getByTestId('entry-info-differing')).toBeHidden()
+    await page.keyboard.press('Escape')
+
+    await gotoMonth(page, '2026-05')
+    await expect(group(page, 'housing')).toContainText('2,400.00')
+  })
+
+  test('“<month> onwards” changes that month and the later ones only', async ({ page }) => {
+    await gotoMonth(page, '2026-06')
+    await editAmount(page, 'Rent', '2600')
+    await page.getByTestId('entry-scope').getByRole('button', { name: 'June onwards' }).click()
+    await expect(group(page, 'housing')).toContainText('2,600.00')
+
+    await gotoMonth(page, '2026-09')
+    await expect(group(page, 'housing')).toContainText('2,600.00')
+    for (const month of ['2026-05', '2026-03']) {
+      await gotoMonth(page, month)
+      await expect(group(page, 'housing')).toContainText('2,400.00')
+    }
+  })
+
+  test('deleting “Only <month>” skips it, and Undo brings it back', async ({ page }) => {
+    await gotoMonth(page, '2026-08')
+    await rowAction(page, 'Delete', 'Rent')
+    await page.getByTestId('entry-delete-month').click()
+    await expect(page.getByTestId('monthly-view-empty')).toBeVisible()
+
+    await page.getByTestId('toast').getByRole('button', { name: 'Undo' }).click()
+    await expect(group(page, 'housing')).toContainText('Rent')
+
+    await rowAction(page, 'Delete', 'Rent')
+    await page.getByTestId('entry-delete-month').click()
+    await expect(page.getByTestId('monthly-view-empty')).toBeVisible()
+
+    await gotoMonth(page, '2026-07')
+    await expect(group(page, 'housing')).toContainText('Rent')
+    await rowAction(page, 'Details of', 'Rent')
+    await expect(page.getByTestId('entry-info-month-2026-08')).toContainText('Skipped')
+  })
+
+  test('deleting “<month> onwards” ends the rule before that month', async ({ page }) => {
+    await gotoMonth(page, '2026-10')
+    await rowAction(page, 'Delete', 'Rent')
+    await page.getByTestId('entry-delete-onwards').click()
+    await expect(page.getByTestId('monthly-view-empty')).toBeVisible()
+
+    await gotoMonth(page, '2026-11')
+    await expect(page.getByTestId('monthly-view-empty')).toBeVisible()
+    await gotoMonth(page, '2026-09')
+    await expect(group(page, 'housing')).toContainText('Rent')
+  })
+})
