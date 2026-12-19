@@ -1096,6 +1096,18 @@ the artefact left undrawn_
 - **A card picked before switching to Entrada or Guardou is not saved**:
   income is never on a card (invariant 16) and savings are not spent.
 
+### No "Leave site?" guard on a pending write
+
+_2026-12-19 · the maintainer's call on #167_
+
+The ledger's IndexedDB write is not awaited before the page can unload, and
+no `beforeunload` dialog guards it. #167 suspected a quick reload lost a
+change; it did not reproduce (0 of 50 probes, 48/48 e2e runs without waiting
+for the write), because the write's transaction opens within microtasks of the
+change and a later read queues behind it. What remains is a tab closed in the
+same task as the edit — not worth a native dialog on every quick close.
+Reopen only with a reproduction.
+
 ### An override clears an optional field with null
 
 _2026-12-19 · the maintainer's call on #161_
