@@ -1242,6 +1242,11 @@ screen or variant, and the behaviour chosen is recorded here.
   ("3 of 12") and its Amount is one instalment. Card shows only on a card,
   Note only when written; timestamps stay out — nothing on screen asks for
   them yet.
+- **An override that changes more than the amount (#165).** "Months that
+  differ" keeps "{month} · {amount}" and, when the amount changed, "The rule
+  says …". Every other field the override changes is named on one more line,
+  "Differs from the rule: name and day", in the locale's own list form — the
+  field, not its new value: the edit form is where the value is read.
 
 ---
 
