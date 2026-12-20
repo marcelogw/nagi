@@ -1,9 +1,11 @@
 import { Link, Outlet, useRouterState } from '@tanstack/react-router'
+import { useState } from 'react'
 import {
   activeDestinationId,
   PROFILE_DESTINATION,
   useDestinationLabels,
 } from '@/components/shell/destinations'
+import { HeaderSlotContext } from '@/components/shell/header-slot'
 import { NagiWordmark } from '@/components/shell/NagiMark'
 import { NavRail } from '@/components/shell/NavRail'
 import { TabBar } from '@/components/shell/TabBar'
@@ -23,67 +25,77 @@ export function ShellRoute() {
   const labels = useDestinationLabels()
   const pathname = useRouterState({ select: (state) => state.location.pathname })
   const activeId = activeDestinationId(pathname)
+  const [headerSlot, setHeaderSlot] = useState<HTMLElement | null>(null)
 
   return (
-    <div className="flex min-h-svh bg-background font-sans text-foreground" data-testid="app-shell">
-      <NavRail activeId={activeId} resolvedTheme={resolvedTheme} />
+    <HeaderSlotContext value={headerSlot}>
+      <div
+        className="flex min-h-svh bg-background font-sans text-foreground"
+        data-testid="app-shell"
+      >
+        <NavRail activeId={activeId} resolvedTheme={resolvedTheme} />
 
-      <div className="flex min-w-0 flex-1 flex-col">
-        {/* The page's h1, for screen readers only at every width: on a phone
+        <div className="flex min-w-0 flex-1 flex-col">
+          {/* The page's h1, for screen readers only at every width: on a phone
             the tab bar already says which screen you are on, and above the
             breakpoint the screen's visible title does. Outside the header,
             which is display:none above the breakpoint and would take the h1
             out of the accessibility tree with it. A page with no h1 is a page
             a screen reader cannot summarise. */}
-        <h1 className="sr-only" data-testid="app-header-title">
-          {activeId ? labels[activeId] : null}
-        </h1>
+          <h1 className="sr-only" data-testid="app-header-title">
+            {activeId ? labels[activeId] : null}
+          </h1>
 
-        {/* Below the breakpoint only. Above it the screen's own head — title,
+          {/* Below the breakpoint only. Above it the screen's own head — title,
             subtitle, primary action, as every approved screen draws it — is the
             app bar, and a shell bar over it said the screen's name twice. */}
-        <header
-          className="flex items-center gap-4 border-b border-border bg-surface px-6 py-4 wide:hidden"
-          data-testid="app-header"
-        >
-          {/* The brand sits here because the rail it normally sits in is gone. */}
-          <span className="inline-flex">
-            <NagiWordmark className="text-subhead" />
-          </span>
-
-          {/* min-h-11 is the design's phone floor for anything tappable. The
-              rail's 28px controls are a pointer target; this is a thumb target.
-              Pushed to the trailing edge by its own margin — a spacer element
-              would be one more node saying what one property already says. */}
-          <Link
-            to={PROFILE_DESTINATION.to}
-            className="ml-auto inline-flex min-h-11 items-center justify-center rounded-sm px-3 py-1 text-body font-medium text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-            data-testid="header-profile"
+          <header
+            className="flex items-center gap-4 border-b border-border bg-surface px-6 py-4 wide:hidden"
+            data-testid="app-header"
           >
-            {labels.profile}
-          </Link>
+            {/* The brand sits here because the rail it normally sits in is gone. */}
+            <span className="inline-flex">
+              <NagiWordmark className="text-subhead" />
+            </span>
 
-          <ThemeToggle
-            resolved={resolvedTheme}
-            className="inline-flex size-11"
-            testId="theme-toggle-compact"
-          />
-        </header>
+            {/* A screen's own control, between the brand and the profile — the
+              monthly view's month selector (`useHeaderSlot`). It takes the
+              free width either way, which is what pushes the profile to the
+              trailing edge when a screen puts nothing in it. */}
+            <div ref={setHeaderSlot} className="flex min-w-0 flex-1 justify-center" />
 
-        {/* pb-16 clears the fixed tab bar so it never covers the end of a list;
+            {/* min-h-11 is the design's phone floor for anything tappable. The
+              rail's 28px controls are a pointer target; this is a thumb target. */}
+            <Link
+              to={PROFILE_DESTINATION.to}
+              className="inline-flex min-h-11 items-center justify-center rounded-sm px-3 py-1 text-body font-medium text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+              data-testid="header-profile"
+            >
+              {labels.profile}
+            </Link>
+
+            <ThemeToggle
+              resolved={resolvedTheme}
+              className="inline-flex size-11"
+              testId="theme-toggle-compact"
+            />
+          </header>
+
+          {/* pb-16 clears the fixed tab bar so it never covers the end of a list;
             above the breakpoint the bar is gone and the padding is even. */}
-        <main
-          key={pathname}
-          className="flex min-w-0 flex-1 animate-content-enter flex-col gap-5 p-4 pb-16 motion-reduce:animate-none wide:p-6 wide:pb-6"
-        >
-          <Outlet />
-        </main>
+          <main
+            key={pathname}
+            className="flex min-w-0 flex-1 animate-content-enter flex-col gap-5 p-4 pb-16 motion-reduce:animate-none wide:p-6 wide:pb-6"
+          >
+            <Outlet />
+          </main>
+        </div>
+
+        <TabBar activeId={activeId} />
+
+        {/* Once, here: every screen's toasts land in the same place. */}
+        <Toaster />
       </div>
-
-      <TabBar activeId={activeId} />
-
-      {/* Once, here: every screen's toasts land in the same place. */}
-      <Toaster />
-    </div>
+    </HeaderSlotContext>
   )
 }

@@ -568,6 +568,14 @@
   padding-bottom: env(safe-area-inset-bottom, 0);
 }
 
+/* The monthly view's "New" FAB, floating 16px over the tab bar
+   (`responsivo.card.html`): the bar's 56px touch floor (`min-h-14`), the gap,
+   and the home indicator the bar pads itself by. `env()` is why this is not a
+   `bottom-*` spacing utility. */
+@utility bottom-above-tab-bar {
+  bottom: calc(var(--spacing) * (14 + 4) + env(safe-area-inset-bottom, 0));
+}
+
 /* A scroller with no visible scrollbar — the ListRow's swipe, where the bar
    would sit across the row on a desktop browser emulating touch. No utility
    form exists for `scrollbar-width`. */

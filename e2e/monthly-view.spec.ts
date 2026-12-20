@@ -149,7 +149,28 @@ test('the month selector moves the URL, by list on desktop and by arrow below 96
   await page.setViewportSize({ width: 390, height: 844 })
   await page.getByRole('button', { name: 'Next month' }).click()
   await expect(page).toHaveURL(/\/months\/2026-08$/)
-  await expect(page.getByTestId('month-select-trigger')).toHaveText('August')
+  await expect(page.getByTestId('month-select-compact-trigger')).toHaveText('August')
+})
+
+test('below 960px the month selector sits in the app header and New entry is a FAB', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await gotoMonth(page, '2026-03')
+
+  await expect(page.getByTestId('app-header').getByTestId('month-select-compact')).toBeVisible()
+  await expect(page.getByTestId('month-select')).toBeHidden()
+  await expect(page.getByTestId('entry-new')).toBeHidden()
+
+  await page.getByTestId('entry-new-fab').click()
+  await expect(page.getByRole('dialog')).toBeVisible()
+})
+
+test('the app header has no month selector outside the monthly view', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto('/dashboard')
+  await expect(page.getByTestId('app-header')).toBeVisible()
+  await expect(page.getByTestId('month-select-compact')).toHaveCount(0)
 })
 
 test.describe('a monthly rule', () => {

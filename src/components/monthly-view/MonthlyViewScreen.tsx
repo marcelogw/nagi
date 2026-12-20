@@ -10,11 +10,13 @@ import {
 } from 'lucide-react'
 import { useNavigate, useParams } from '@tanstack/react-router'
 import { useMemo, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { useTranslations } from 'use-intl'
 import { useDefaultCategoryLabels, categoryLabel } from '@/components/categories/categoryLabels'
 import { ListRow } from '@/components/data-display/ListRow'
 import { DeleteEntryDialog } from '@/components/entries/DeleteEntryDialog'
 import { EntryFormDialog } from '@/components/entries/EntryFormDialog'
+import { useHeaderSlot } from '@/components/shell/header-slot'
 import { EmptyState } from '@/components/states/EmptyState'
 import { Button } from '@/components/ui/button'
 import type { CategoryId, Expense } from '@/domain/entities'
@@ -103,6 +105,7 @@ export function MonthlyViewScreen({ month, onMonthChange }: MonthlyViewScreenPro
   const categories = useCatalogStore((state) => state.categories)
   const display = useCategoryDisplay()
   const storedHorizon = useLedgerStore((state) => state.horizon)
+  const headerSlot = useHeaderSlot()
   const months = useMemo(
     () => selectableMonths(month, effectiveHorizon(storedHorizon)),
     [month, storedHorizon],
@@ -189,7 +192,11 @@ export function MonthlyViewScreen({ month, onMonthChange }: MonthlyViewScreenPro
       : null
 
   return (
-    <div className="flex flex-col gap-5" data-testid="monthly-view" data-month={month}>
+    <div
+      className="flex flex-col gap-5 pb-18 wide:pb-0"
+      data-testid="monthly-view"
+      data-month={month}
+    >
       <div className="flex flex-col gap-4 wide:flex-row wide:items-start wide:justify-between">
         <div className="flex flex-col gap-1">
           <h2 className="font-heading text-title font-extrabold tracking-tight text-foreground">
@@ -197,11 +204,38 @@ export function MonthlyViewScreen({ month, onMonthChange }: MonthlyViewScreenPro
           </h2>
           <p className="text-body text-foreground-muted">{t('subtitle')}</p>
         </div>
-        <div className="flex items-center justify-between gap-2.5">
+        {/* From 960px up the selector and "New entry" sit here, as the
+            anchor draws them; below it they move to the shell's header and a
+            FAB (`responsivo.card.html`). Both copies stay in the DOM and the
+            stylesheet shows one, as the rail and the tab bar do. */}
+        <div className="hidden items-center gap-2.5 wide:flex">
           <MonthSelect month={month} months={months} onChange={onMonthChange} />
           {newEntryButton('entry-new')}
         </div>
       </div>
+
+      {headerSlot
+        ? createPortal(
+            <MonthSelect
+              month={month}
+              months={months}
+              onChange={onMonthChange}
+              testId="month-select-compact"
+            />,
+            headerSlot,
+          )
+        : null}
+
+      <Button
+        type="button"
+        aria-label={t('new')}
+        data-testid="entry-new-fab"
+        onClick={() => setFormTarget('new')}
+        className="fixed right-4 bottom-above-tab-bar z-20 h-13 rounded-full px-5 text-body font-semibold shadow-lg wide:hidden"
+      >
+        <Plus aria-hidden className="size-icon-md" />
+        {t('newShort')}
+      </Button>
 
       {isEmpty ? (
         <EmptyState

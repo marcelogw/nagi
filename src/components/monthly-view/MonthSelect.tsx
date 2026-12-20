@@ -11,6 +11,8 @@ type MonthSelectProps = {
   /** What can be chosen, in order — `selectableMonths`. */
   months: readonly Month[]
   onChange: (month: Month) => void
+  /** Prefixes the selector's and its trigger's test ids — one per layout. */
+  testId?: string
 }
 
 /**
@@ -25,7 +27,12 @@ type MonthSelectProps = {
  * and Escape come with it (`docs/decisions.md`, "The monthly view's open gaps
  * are built from existing components").
  */
-export function MonthSelect({ month, months, onChange }: MonthSelectProps) {
+export function MonthSelect({
+  month,
+  months,
+  onChange,
+  testId = 'month-select',
+}: MonthSelectProps) {
   const t = useTranslations('monthlyView.monthSelect')
   const format = useFormatters()
   const name = (value: Month) => format.monthName(value, { sentenceStart: true })
@@ -40,7 +47,7 @@ export function MonthSelect({ month, months, onChange }: MonthSelectProps) {
   return (
     <div
       className="flex items-center rounded-md border border-border bg-surface wide:border-0 wide:bg-transparent"
-      data-testid="month-select"
+      data-testid={testId}
     >
       <StepButton label={t('previous')} target={previous} onChange={onChange}>
         <ChevronLeft aria-hidden className="size-icon-sm" />
@@ -49,7 +56,7 @@ export function MonthSelect({ month, months, onChange }: MonthSelectProps) {
       <SelectPrimitive.Root value={month} onValueChange={(value) => onChange(value as Month)}>
         <SelectPrimitive.Trigger
           aria-label={t('label')}
-          data-testid="month-select-trigger"
+          data-testid={`${testId}-trigger`}
           className="flex min-h-11 items-center gap-2 rounded-md px-1 transition-colors duration-fast ease-settle focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring motion-reduce:transition-none wide:min-h-0 wide:border wide:border-border-strong wide:bg-surface wide:px-3 wide:py-2 wide:shadow-xs wide:hover:bg-surface-muted"
         >
           <Calendar aria-hidden className="hidden size-icon-sm text-foreground-subtle wide:block" />
