@@ -1,5 +1,5 @@
 import { ChevronDown } from 'lucide-react'
-import { useId, useState, type ReactNode } from 'react'
+import { useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { useTranslations } from 'use-intl'
 import { MoneyText } from '@/components/data-display/MoneyText'
 import type { Cents } from '@/domain/money'
@@ -30,9 +30,11 @@ type CategoryGroupCardProps = {
  * A collapsed body is `inert`, so its rows leave the tab order with it.
  *
  * A long group scrolls inside itself past 224px, the anchor's dense state,
- * so one busy category cannot push the rest of the column off screen. The
- * anchor's "Ver todos os N →" under that list is not built: nothing defines
- * what it opens.
+ * so one busy category cannot push the rest of the column off screen. Only
+ * when that cap actually cuts rows off does the anchor's "Ver todos os N →"
+ * show under the list; it lifts the cap in place, and with every row in view
+ * it has nothing left to do and goes (`docs/decisions.md`, "The monthly
+ * view's open gaps are built from existing components").
  */
 export function CategoryGroupCard({
   icon,
@@ -45,6 +47,8 @@ export function CategoryGroupCard({
 }: CategoryGroupCardProps) {
   const t = useTranslations('monthlyView')
   const [open, setOpen] = useState(defaultOpen)
+  const [showAll, setShowAll] = useState(false)
+  const clipped = useClipped(!showAll)
   const bodyId = useId()
 
   return (
@@ -89,11 +93,58 @@ export function CategoryGroupCard({
         )}
       >
         <div className="min-h-0 overflow-hidden">
-          <div className="max-h-56 overflow-y-auto border-t border-border px-2 pt-1 pb-2">
-            {children}
+          <div
+            ref={clipped.box}
+            className={cn(
+              'border-t border-border px-2 pt-1 pb-2',
+              !showAll && 'max-h-56 overflow-y-auto',
+            )}
+          >
+            <div ref={clipped.content}>{children}</div>
           </div>
+          {clipped.value ? (
+            <div className="border-t border-border px-4 py-2">
+              <button
+                type="button"
+                className="-mx-2 rounded-sm px-2 py-1 text-caption font-semibold text-primary-text transition-colors duration-fast ease-settle hover:bg-primary-tint focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring motion-reduce:transition-none"
+                onClick={() => setShowAll(true)}
+              >
+                {t('seeAll', { count })}
+              </button>
+            </div>
+          ) : null}
         </div>
       </div>
     </section>
   )
+}
+
+/**
+ * Whether the capped list cuts rows off — its content taller than the box.
+ * Measured rather than counted: the cap is a height, and a row's height
+ * follows the type scale, so no row count stays true. Re-measured when either
+ * the box or its content resizes; `false` once the cap is lifted.
+ */
+function useClipped(capped: boolean) {
+  const box = useRef<HTMLDivElement>(null)
+  const content = useRef<HTMLDivElement>(null)
+  const [value, setValue] = useState(false)
+
+  useLayoutEffect(() => {
+    const boxEl = box.current
+    const contentEl = content.current
+    if (!capped || !boxEl || !contentEl) {
+      setValue(false)
+      return
+    }
+    const measure = () => setValue(boxEl.scrollHeight > boxEl.clientHeight)
+    measure()
+    if (typeof ResizeObserver === 'undefined') return
+    const observer = new ResizeObserver(measure)
+    observer.observe(boxEl)
+    observer.observe(contentEl)
+    return () => observer.disconnect()
+  }, [capped])
+
+  return { box, content, value }
 }

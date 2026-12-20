@@ -278,6 +278,7 @@
       "card": "Cartão / Parcelas"
     },
     "groupCount": "({count})",
+    "seeAll": "Ver todos os {count} →",
     "rowMeta": "{date} · {category}",
     "empty": {
       "title": "{month} ainda está vazio",

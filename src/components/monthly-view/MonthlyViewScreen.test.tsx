@@ -276,6 +276,32 @@ describe('MonthlyViewScreen', () => {
     expect(last.closest('.overflow-y-auto')).toHaveClass('max-h-56')
   })
 
+  it('offers See all only when the cap cuts rows off, and lifts it in place', async () => {
+    // jsdom lays nothing out: only Variáveis' capped box reports content taller than itself.
+    const scroll = vi
+      .spyOn(HTMLElement.prototype, 'scrollHeight', 'get')
+      .mockImplementation(function (this: HTMLElement) {
+        const capped = this.classList.contains('max-h-56')
+        return capped && this.closest('[data-testid="month-group-variable"]') ? 500 : 0
+      })
+    const client = vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(224)
+    useLedgerStore.setState({
+      expenses: { [DECEMBER]: [expense('e1', 'Groceries', 100, 'groceries')] },
+      recurrences: [RENT],
+    })
+    const { user } = render(<MonthlyViewScreen month={DECEMBER} />, { locale: 'pt-BR' })
+
+    const variable = screen.getByTestId('month-group-variable')
+    const seeAll = within(variable).getByRole('button', { name: 'Ver todos os 1 →' })
+    expect(within(screen.getByTestId('month-group-fixed')).queryByText(/Ver todos/)).toBeNull()
+
+    await user.click(seeAll)
+    expect(within(variable).queryByText(/Ver todos/)).toBeNull()
+    expect(within(variable).getByText('Groceries').closest('.overflow-y-auto')).toBeNull()
+    scroll.mockRestore()
+    client.mockRestore()
+  })
+
   it('opens the entry form from Novo lançamento', async () => {
     useLedgerStore.setState({ recurrences: [RENT] })
     const { user } = render(<MonthlyViewScreen month={DECEMBER} />)
