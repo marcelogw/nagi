@@ -1236,6 +1236,12 @@ screen or variant, and the behaviour chosen is recorded here.
   its icon the head's arrow: "No income this month" / "No expenses this
   month". Neutral, not coral — coral stays with the whole-month empty state,
   and no second "New entry" button: the header's is right there.
+- **A single entry's info panel (#164).** The rule panel's field grid, filled
+  with what the entry has: Amount · Date · Category · Card, then Note across
+  the full width. An installment plan's month swaps Date for Installment
+  ("3 of 12") and its Amount is one instalment. Card shows only on a card,
+  Note only when written; timestamps stay out — nothing on screen asks for
+  them yet.
 
 ---
 
