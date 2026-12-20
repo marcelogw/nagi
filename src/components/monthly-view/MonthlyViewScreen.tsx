@@ -8,7 +8,7 @@ import {
   Shuffle,
   type LucideIcon,
 } from 'lucide-react'
-import { useParams } from '@tanstack/react-router'
+import { useNavigate, useParams } from '@tanstack/react-router'
 import { useMemo, useRef, useState } from 'react'
 import { useTranslations } from 'use-intl'
 import { useDefaultCategoryLabels, categoryLabel } from '@/components/categories/categoryLabels'
@@ -21,12 +21,13 @@ import type { CategoryId, Expense } from '@/domain/entities'
 import type { EditTarget } from '@/domain/entry-form'
 import type { LedgerEntry, MonthRow } from '@/domain/ledger'
 import type { Cents } from '@/domain/money'
-import type { Month } from '@/domain/month'
+import { effectiveHorizon, type Month } from '@/domain/month'
 import {
   groupByCategory,
   groupExpenses,
   rowCardId,
   rowFields,
+  selectableMonths,
   type ExpenseGroupKind,
 } from '@/domain/monthly-view'
 import { useMonthRows } from '@/hooks/use-month-rows'
@@ -34,13 +35,16 @@ import { useFormatters } from '@/i18n/formatters'
 import { resolveIcon } from '@/lib/resolve-icon'
 import { cn } from '@/lib/utils'
 import { useCatalogStore } from '@/stores/catalog-store'
-import type { EntryKind } from '@/stores/ledger-store'
+import { useLedgerStore, type EntryKind } from '@/stores/ledger-store'
 import { CategoryGroupCard } from './CategoryGroupCard'
 import { EntryInfoDialog } from './EntryInfoDialog'
+import { MonthSelect } from './MonthSelect'
 
 type MonthlyViewScreenProps = {
   /** The month on screen — the route's param, never store state. */
   month: Month
+  /** Moves to another month — the route navigates, so the month stays in the URL. */
+  onMonthChange: (month: Month) => void
 }
 
 type RowTarget = Extract<EditTarget, { kind: EntryKind }>
@@ -67,7 +71,13 @@ function useCategoryDisplay(): CategoryDisplay {
 /** The route's component. `beforeLoad` already refused anything that is not a `Month`. */
 export function MonthlyViewRoute() {
   const { month } = useParams({ from: '/months/$month' })
-  return <MonthlyViewScreen month={month as Month} />
+  const navigate = useNavigate()
+  return (
+    <MonthlyViewScreen
+      month={month as Month}
+      onMonthChange={(next) => void navigate({ to: '/months/$month', params: { month: next } })}
+    />
+  )
 }
 
 /**
@@ -77,21 +87,26 @@ export function MonthlyViewRoute() {
  * total, every row carrying info → edit → delete. Entradas groups by category;
  * Despesas as Fixas, Variáveis and Cartão / Parcelas (`docs/decisions.md`).
  *
- * What the anchor draws beyond that has a named owner and is not built here:
- * the Guardou column and "Resumo do mês" (EPIC-007), "Para onde foi o dinheiro"
- * (charts), and the month
- * selector (EPIC-009). With the summary rail gone, the two columns take the
- * width it held.
+ * The header carries the month selector (`MonthSelect`), offering the
+ * month's year up to the horizon. What the anchor draws beyond that has a
+ * named owner and is not built here: the Guardou column and "Resumo do mês"
+ * (EPIC-007) and "Para onde foi o dinheiro" (charts). With the summary rail
+ * gone, the two columns take the width it held.
  *
  * Every row is derived — stored entries, the rules' occurrences and the
  * installment plans' months, `3/12` beside them (`useMonthRows`) — and grouped by `groupByCategory` and `groupExpenses`, so nothing is sorted or
  * summed here.
  */
-export function MonthlyViewScreen({ month }: MonthlyViewScreenProps) {
+export function MonthlyViewScreen({ month, onMonthChange }: MonthlyViewScreenProps) {
   const t = useTranslations('monthlyView')
   const format = useFormatters()
   const categories = useCatalogStore((state) => state.categories)
   const display = useCategoryDisplay()
+  const storedHorizon = useLedgerStore((state) => state.horizon)
+  const months = useMemo(
+    () => selectableMonths(month, effectiveHorizon(storedHorizon)),
+    [month, storedHorizon],
+  )
 
   const incomeRows = useMonthRows('income', month)
   const expenseRows = useMonthRows('expense', month)
@@ -175,14 +190,17 @@ export function MonthlyViewScreen({ month }: MonthlyViewScreenProps) {
 
   return (
     <div className="flex flex-col gap-5" data-testid="monthly-view" data-month={month}>
-      <div className="flex items-start justify-between gap-4">
+      <div className="flex flex-col gap-4 wide:flex-row wide:items-start wide:justify-between">
         <div className="flex flex-col gap-1">
           <h2 className="font-heading text-title font-extrabold tracking-tight text-foreground">
             {t('title')}
           </h2>
           <p className="text-body text-foreground-muted">{t('subtitle')}</p>
         </div>
-        {newEntryButton('entry-new')}
+        <div className="flex items-center justify-between gap-2.5">
+          <MonthSelect month={month} months={months} onChange={onMonthChange} />
+          {newEntryButton('entry-new')}
+        </div>
       </div>
 
       {isEmpty ? (

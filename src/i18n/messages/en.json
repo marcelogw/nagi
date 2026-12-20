@@ -268,6 +268,11 @@
     "title": "Monthly view",
     "subtitle": "Your income, expenses and allocations for the month.",
     "new": "New entry",
+    "monthSelect": {
+      "label": "Month",
+      "previous": "Previous month",
+      "next": "Next month"
+    },
     "columns": {
       "income": "Income",
       "expense": "Expenses"

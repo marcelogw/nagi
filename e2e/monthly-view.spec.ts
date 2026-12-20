@@ -8,9 +8,9 @@ import { expect, test, type Page } from '@playwright/test'
  *
  * The clock is pinned to 16 March 2026: the router serves months up to the
  * horizon, December of the current year, so every month below stays
- * reachable whatever day the suite runs on. Months are reached by URL — the
- * month selector belongs to EPIC-009 — so each load first waits for the
- * ledger's last write to land in IndexedDB.
+ * reachable whatever day the suite runs on. Most tests reach a month by URL,
+ * so each load first waits for the ledger's last write to land in IndexedDB;
+ * the month selector has its own test.
  */
 
 const TODAY = new Date(2026, 2, 16, 10, 0)
@@ -135,6 +135,21 @@ test('creates, edits and deletes a single entry', async ({ page }) => {
   await rowAction(page, 'Delete', 'Monthly groceries')
   await page.getByTestId('entry-delete-confirm').click()
   await expect(page.getByTestId('monthly-view-empty')).toBeVisible()
+})
+
+test('the month selector moves the URL, by list on desktop and by arrow below 960px', async ({
+  page,
+}) => {
+  await gotoMonth(page, '2026-03')
+  await page.getByTestId('month-select-trigger').click()
+  await page.getByRole('option', { name: 'July' }).click()
+  await expect(page).toHaveURL(/\/months\/2026-07$/)
+  await expect(page.getByTestId('monthly-view')).toHaveAttribute('data-month', '2026-07')
+
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.getByRole('button', { name: 'Next month' }).click()
+  await expect(page).toHaveURL(/\/months\/2026-08$/)
+  await expect(page.getByTestId('month-select-trigger')).toHaveText('August')
 })
 
 test.describe('a monthly rule', () => {

@@ -47,6 +47,7 @@ function expense(id: string, name: string, amount: number, categoryId: string, d
 }
 
 const ledger = () => useLedgerStore.getState()
+const noop = () => {}
 
 describe('MonthlyViewScreen', () => {
   beforeEach(() => {
@@ -69,7 +70,7 @@ describe('MonthlyViewScreen', () => {
   })
 
   it('shows the empty state, naming the month, when nothing was entered', () => {
-    render(<MonthlyViewScreen month={DECEMBER} />, { locale: 'pt-BR' })
+    render(<MonthlyViewScreen month={DECEMBER} onMonthChange={noop} />, { locale: 'pt-BR' })
 
     const empty = screen.getByTestId('monthly-view-empty')
     expect(within(empty).getByRole('heading')).toHaveTextContent('Dezembro ainda está vazio')
@@ -81,7 +82,7 @@ describe('MonthlyViewScreen', () => {
     useLedgerStore.setState({
       expenses: { [DECEMBER]: [expense('e1', 'Groceries', 51230, 'groceries')] },
     })
-    render(<MonthlyViewScreen month={DECEMBER} />, { locale: 'pt-BR' })
+    render(<MonthlyViewScreen month={DECEMBER} onMonthChange={noop} />, { locale: 'pt-BR' })
 
     expect(screen.queryByTestId('monthly-view-empty')).toBeNull()
     const income = screen.getByTestId('monthly-view-income-empty')
@@ -105,7 +106,7 @@ describe('MonthlyViewScreen', () => {
         ],
       },
     })
-    render(<MonthlyViewScreen month={DECEMBER} />)
+    render(<MonthlyViewScreen month={DECEMBER} onMonthChange={noop} />)
 
     const expenses = screen.getByTestId('monthly-view-expense-empty')
     expect(within(expenses).getByRole('heading')).toHaveTextContent('No expenses this month')
@@ -146,7 +147,7 @@ describe('MonthlyViewScreen', () => {
       },
       recurrences: [RENT],
     })
-    render(<MonthlyViewScreen month={DECEMBER} />, { locale: 'pt-BR' })
+    render(<MonthlyViewScreen month={DECEMBER} onMonthChange={noop} />, { locale: 'pt-BR' })
 
     // The anchor's order, whatever the rows' dates: Groceries (the 1st) precedes Rent (the 5th).
     const expenses = screen.getByTestId('monthly-view-expense')
@@ -185,7 +186,7 @@ describe('MonthlyViewScreen', () => {
 
   it('gives every row info, edit and delete, a rule’s row included', () => {
     useLedgerStore.setState({ recurrences: [RENT] })
-    render(<MonthlyViewScreen month={DECEMBER} />)
+    render(<MonthlyViewScreen month={DECEMBER} onMonthChange={noop} />)
 
     const group = screen.getByTestId('month-group-fixed')
     expect(within(group).getByText('Rent')).toBeInTheDocument()
@@ -198,7 +199,7 @@ describe('MonthlyViewScreen', () => {
     useLedgerStore.setState({
       expenses: { [DECEMBER]: [expense('e1', 'Groceries', 100, 'groceries')] },
     })
-    const { user } = render(<MonthlyViewScreen month={DECEMBER} />)
+    const { user } = render(<MonthlyViewScreen month={DECEMBER} onMonthChange={noop} />)
 
     const head = within(screen.getByTestId('month-group-variable')).getAllByRole('button')[0]!
     const body = document.getElementById(head.getAttribute('aria-controls')!)!
@@ -226,7 +227,7 @@ describe('MonthlyViewScreen', () => {
         ],
       },
     })
-    const { user } = render(<MonthlyViewScreen month={DECEMBER} />)
+    const { user } = render(<MonthlyViewScreen month={DECEMBER} onMonthChange={noop} />)
 
     const head = (kind: string) =>
       within(screen.getByTestId(`month-group-${kind}`)).getAllByRole('button')[0]!
@@ -249,7 +250,7 @@ describe('MonthlyViewScreen', () => {
       amountPerInstallment: 20000 as Cents,
     })
     usePlanningStore.setState({ installments: [plan] })
-    const { user } = render(<MonthlyViewScreen month={DECEMBER} />)
+    const { user } = render(<MonthlyViewScreen month={DECEMBER} onMonthChange={noop} />)
 
     const group = screen.getByTestId('month-group-card')
     expect(within(group).getByText('Laptop')).toBeInTheDocument()
@@ -266,7 +267,7 @@ describe('MonthlyViewScreen', () => {
       expense(`e${index}`, `Item ${index}`, 100, 'groceries'),
     )
     useLedgerStore.setState({ expenses: { [DECEMBER]: many } })
-    render(<MonthlyViewScreen month={DECEMBER} />)
+    render(<MonthlyViewScreen month={DECEMBER} onMonthChange={noop} />)
 
     const group = screen.getByTestId('month-group-variable')
     expect(within(group).getByText('(30)')).toBeInTheDocument()
@@ -289,7 +290,9 @@ describe('MonthlyViewScreen', () => {
       expenses: { [DECEMBER]: [expense('e1', 'Groceries', 100, 'groceries')] },
       recurrences: [RENT],
     })
-    const { user } = render(<MonthlyViewScreen month={DECEMBER} />, { locale: 'pt-BR' })
+    const { user } = render(<MonthlyViewScreen month={DECEMBER} onMonthChange={noop} />, {
+      locale: 'pt-BR',
+    })
 
     const variable = screen.getByTestId('month-group-variable')
     const seeAll = within(variable).getByRole('button', { name: 'Ver todos os 1 →' })
@@ -302,9 +305,45 @@ describe('MonthlyViewScreen', () => {
     client.mockRestore()
   })
 
+  describe('the month selector', () => {
+    it('names the month without its year and offers that year’s months', async () => {
+      const onMonthChange = vi.fn()
+      const { user } = render(
+        <MonthlyViewScreen month={DECEMBER} onMonthChange={onMonthChange} />,
+        {
+          locale: 'pt-BR',
+        },
+      )
+
+      const trigger = screen.getByRole('combobox', { name: 'Mês' })
+      expect(trigger).toHaveTextContent('Dezembro')
+      expect(trigger).not.toHaveTextContent('2026')
+
+      await user.click(trigger)
+      const options = await screen.findAllByRole('option')
+      expect(options).toHaveLength(12)
+      await user.click(screen.getByRole('option', { name: 'Outubro' }))
+      expect(onMonthChange).toHaveBeenCalledWith('2026-10')
+    })
+
+    it('steps one month with the arrows, and stops at the year’s end', async () => {
+      const onMonthChange = vi.fn()
+      const { user } = render(
+        <MonthlyViewScreen month={DECEMBER} onMonthChange={onMonthChange} />,
+        {
+          locale: 'pt-BR',
+        },
+      )
+
+      await user.click(screen.getByRole('button', { name: 'Mês anterior' }))
+      expect(onMonthChange).toHaveBeenCalledWith('2026-11')
+      expect(screen.getByRole('button', { name: 'Próximo mês' })).toBeDisabled()
+    })
+  })
+
   it('opens the entry form from Novo lançamento', async () => {
     useLedgerStore.setState({ recurrences: [RENT] })
-    const { user } = render(<MonthlyViewScreen month={DECEMBER} />)
+    const { user } = render(<MonthlyViewScreen month={DECEMBER} onMonthChange={noop} />)
 
     await user.click(screen.getByTestId('entry-new'))
     expect(await screen.findByTestId('entry-form')).toBeInTheDocument()
@@ -314,7 +353,7 @@ describe('MonthlyViewScreen', () => {
     useLedgerStore.setState({
       expenses: { [DECEMBER]: [expense('e1', 'Groceries', 100, 'groceries')] },
     })
-    const { user } = render(<MonthlyViewScreen month={DECEMBER} />)
+    const { user } = render(<MonthlyViewScreen month={DECEMBER} onMonthChange={noop} />)
 
     await user.click(screen.getByRole('button', { name: 'Delete Groceries' }))
     await user.click(await screen.findByTestId('entry-delete-confirm'))
@@ -324,7 +363,9 @@ describe('MonthlyViewScreen', () => {
   describe('the info panel', () => {
     it('shows a rule’s amount, schedule and the months that differ', async () => {
       useLedgerStore.setState({ recurrences: [RENT] })
-      const { user } = render(<MonthlyViewScreen month={DECEMBER} />, { locale: 'pt-BR' })
+      const { user } = render(<MonthlyViewScreen month={DECEMBER} onMonthChange={noop} />, {
+        locale: 'pt-BR',
+      })
 
       await user.click(screen.getByRole('button', { name: 'Detalhes de Rent' }))
       const panel = await screen.findByTestId('entry-info')
@@ -356,7 +397,9 @@ describe('MonthlyViewScreen', () => {
           },
         ],
       })
-      const { user } = render(<MonthlyViewScreen month={DECEMBER} />, { locale: 'pt-BR' })
+      const { user } = render(<MonthlyViewScreen month={DECEMBER} onMonthChange={noop} />, {
+        locale: 'pt-BR',
+      })
 
       await user.click(screen.getByRole('button', { name: 'Detalhes de Rent' }))
       const panel = await screen.findByTestId('entry-info')
@@ -371,7 +414,9 @@ describe('MonthlyViewScreen', () => {
 
     it('restores a differing month, which leaves the list', async () => {
       useLedgerStore.setState({ recurrences: [RENT] })
-      const { user } = render(<MonthlyViewScreen month={DECEMBER} />, { locale: 'pt-BR' })
+      const { user } = render(<MonthlyViewScreen month={DECEMBER} onMonthChange={noop} />, {
+        locale: 'pt-BR',
+      })
 
       await user.click(screen.getByRole('button', { name: 'Detalhes de Rent' }))
       const panel = await screen.findByTestId('entry-info')
@@ -398,7 +443,9 @@ describe('MonthlyViewScreen', () => {
           ],
         },
       })
-      const { user } = render(<MonthlyViewScreen month={DECEMBER} />, { locale: 'pt-BR' })
+      const { user } = render(<MonthlyViewScreen month={DECEMBER} onMonthChange={noop} />, {
+        locale: 'pt-BR',
+      })
 
       await user.click(screen.getByRole('button', { name: 'Detalhes de Fridge' }))
       const panel = await screen.findByTestId('entry-info')
@@ -415,7 +462,7 @@ describe('MonthlyViewScreen', () => {
       useLedgerStore.setState({
         expenses: { [DECEMBER]: [expense('e1', 'Groceries', 51230, 'groceries')] },
       })
-      const { user } = render(<MonthlyViewScreen month={DECEMBER} />)
+      const { user } = render(<MonthlyViewScreen month={DECEMBER} onMonthChange={noop} />)
 
       await user.click(screen.getByRole('button', { name: 'Details of Groceries' }))
       const panel = await screen.findByTestId('entry-info')
@@ -438,7 +485,9 @@ describe('MonthlyViewScreen', () => {
           }),
         ],
       })
-      const { user } = render(<MonthlyViewScreen month={DECEMBER} />, { locale: 'pt-BR' })
+      const { user } = render(<MonthlyViewScreen month={DECEMBER} onMonthChange={noop} />, {
+        locale: 'pt-BR',
+      })
 
       await user.click(screen.getByTestId('month-group-card').querySelector('button')!)
       await user.click(screen.getByRole('button', { name: 'Detalhes de Laptop' }))
