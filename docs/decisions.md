@@ -1253,6 +1253,15 @@ screen or variant, and the behaviour chosen is recorded here.
   cap is a height, and a row's height follows the type scale — and it lifts
   the cap in place. With every row in view it has nothing left to do and
   goes; no new screen, sheet or filtered list.
+- **The month selector (#162).** From 960px up, the anchor's "📅 July ▾"
+  button beside "New entry"; below it, `responsivo.card.html`'s "‹ July ›",
+  whose arrows step one month, on its own row under the title. Either opens
+  the same Radix Select `CategorySelect` uses, listing the shown month's year
+  from January up to the horizon — no year shown or chosen, as the AppHeader
+  spec says; past years stay reachable by URL until "Year in focus" (#146).
+  Choosing a month navigates, so the month stays in the URL. The narrow
+  layout keeps it in the screen header, not the shell's: moving it there,
+  and "New entry" to a FAB, is the shell's own change.
 
 ---
 
