@@ -160,9 +160,12 @@ export const TEMPLATE_FIELDS = [
 
 export type TemplateField = (typeof TEMPLATE_FIELDS)[number]
 
+/** Tag lists compare as sets, and no list is the same as an empty one. */
 function sameValue(a: unknown, b: unknown): boolean {
-  if (Array.isArray(a) && Array.isArray(b)) {
-    return a.length === b.length && a.every((value, index) => value === b[index])
+  if (Array.isArray(a) || Array.isArray(b)) {
+    const left = new Set(Array.isArray(a) ? a : [])
+    const right = new Set(Array.isArray(b) ? b : [])
+    return left.size === right.size && [...left].every((value) => right.has(value))
   }
   return a === b
 }

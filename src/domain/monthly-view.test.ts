@@ -191,6 +191,10 @@ describe('changedFields', () => {
 
     expect(changedFields(base, { ...base, amount: base.amount })).toEqual([])
     expect(changedFields(base, { ...base, tagIds: ['a' as TagId] })).toEqual([])
+    const { tagIds: _none, ...untagged } = base
+    expect(changedFields(untagged, { ...untagged, tagIds: [] })).toEqual([])
+    const two = { ...base, tagIds: ['a' as TagId, 'b' as TagId] }
+    expect(changedFields(two, { ...two, tagIds: ['b' as TagId, 'a' as TagId] })).toEqual([])
     const { cardId: _cleared, ...withoutCard } = base
     expect(changedFields(base, { ...withoutCard, tagIds: ['b' as TagId] })).toEqual([
       'cardId',

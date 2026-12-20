@@ -213,7 +213,11 @@ export function MonthlyViewScreen({ month, onMonthChange }: MonthlyViewScreenPro
           action={newEntryButton('entry-new-empty')}
         />
       ) : (
-        <div className="grid grid-cols-1 items-start gap-4 wide:grid-cols-(--month-columns)">
+        // Keyed by month: a group's open and "see all" state belongs to the month it was set in.
+        <div
+          key={month}
+          className="grid grid-cols-1 items-start gap-4 wide:grid-cols-(--month-columns)"
+        >
           <Column
             kind="income"
             groups={incomeGroups}

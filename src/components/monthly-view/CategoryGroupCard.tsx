@@ -48,7 +48,7 @@ export function CategoryGroupCard({
   const t = useTranslations('monthlyView')
   const [open, setOpen] = useState(defaultOpen)
   const [showAll, setShowAll] = useState(false)
-  const clipped = useClipped(!showAll)
+  const clipped = useClipped(!showAll, count)
   const bodyId = useId()
 
   return (
@@ -95,6 +95,7 @@ export function CategoryGroupCard({
         <div className="min-h-0 overflow-hidden">
           <div
             ref={clipped.box}
+            tabIndex={-1}
             className={cn(
               'border-t border-border px-2 pt-1 pb-2',
               !showAll && 'max-h-56 overflow-y-auto',
@@ -107,7 +108,11 @@ export function CategoryGroupCard({
               <button
                 type="button"
                 className="-mx-2 rounded-sm px-2 py-1 text-caption font-semibold text-primary-text transition-colors duration-fast ease-settle hover:bg-primary-tint focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring motion-reduce:transition-none"
-                onClick={() => setShowAll(true)}
+                onClick={() => {
+                  // The link leaves with the cap: focus goes to the rows it revealed.
+                  clipped.box.current?.focus()
+                  setShowAll(true)
+                }}
               >
                 {t('seeAll', { count })}
               </button>
@@ -123,9 +128,10 @@ export function CategoryGroupCard({
  * Whether the capped list cuts rows off — its content taller than the box.
  * Measured rather than counted: the cap is a height, and a row's height
  * follows the type scale, so no row count stays true. Re-measured when either
- * the box or its content resizes; `false` once the cap is lifted.
+ * the box or its content resizes, or the row count changes (where there is
+ * no ResizeObserver); `false` once the cap is lifted.
  */
-function useClipped(capped: boolean) {
+function useClipped(capped: boolean, rows: number) {
   const box = useRef<HTMLDivElement>(null)
   const content = useRef<HTMLDivElement>(null)
   const [value, setValue] = useState(false)
@@ -144,7 +150,7 @@ function useClipped(capped: boolean) {
     observer.observe(boxEl)
     observer.observe(contentEl)
     return () => observer.disconnect()
-  }, [capped])
+  }, [capped, rows])
 
   return { box, content, value }
 }
