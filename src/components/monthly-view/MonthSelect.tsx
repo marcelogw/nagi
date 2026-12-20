@@ -2,7 +2,7 @@ import { Calendar, Check, ChevronDown, ChevronLeft, ChevronRight } from 'lucide-
 import { Select as SelectPrimitive } from 'radix-ui'
 import type { ReactNode } from 'react'
 import { useTranslations } from 'use-intl'
-import type { Month } from '@/domain/month'
+import { diffMonths, type Month } from '@/domain/month'
 import { useFormatters } from '@/i18n/formatters'
 
 type MonthSelectProps = {
@@ -29,9 +29,11 @@ export function MonthSelect({ month, months, onChange }: MonthSelectProps) {
   const t = useTranslations('monthlyView.monthSelect')
   const format = useFormatters()
   const name = (value: Month) => format.monthName(value, { sentenceStart: true })
-  const index = months.indexOf(month)
-  const previous = index > 0 ? months[index - 1] : undefined
-  const next = index >= 0 ? months[index + 1] : undefined
+  // The nearest month on either side, not the list's neighbours of `month`:
+  // a horizon lowered while the screen is open leaves `month` out of
+  // `months`, and the arrows still lead back into it.
+  const previous = months.findLast((candidate) => diffMonths(candidate, month) > 0)
+  const next = months.find((candidate) => diffMonths(month, candidate) > 0)
 
   return (
     <div

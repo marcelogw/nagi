@@ -360,6 +360,19 @@ describe('MonthlyViewScreen', () => {
       const options = await screen.findAllByRole('option')
       expect(options.map((option) => option.textContent)).toEqual(['Janeiro', 'Fevereiro', 'Março'])
     })
+
+    it('steps back inside the horizon from a month that fell past it', async () => {
+      useLedgerStore.setState({ horizon: m('2027-03') })
+      const onMonthChange = vi.fn()
+      const { user } = render(
+        <MonthlyViewScreen month={m('2027-06')} onMonthChange={onMonthChange} />,
+        { locale: 'pt-BR' },
+      )
+
+      expect(screen.getByRole('button', { name: 'Próximo mês' })).toBeDisabled()
+      await user.click(screen.getByRole('button', { name: 'Mês anterior' }))
+      expect(onMonthChange).toHaveBeenCalledWith('2027-03')
+    })
   })
 
   it('opens the entry form from Novo lançamento', async () => {
