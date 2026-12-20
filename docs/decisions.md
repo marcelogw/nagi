@@ -1247,6 +1247,12 @@ screen or variant, and the behaviour chosen is recorded here.
   says …". Every other field the override changes is named on one more line,
   "Differs from the rule: name and day", in the locale's own list form — the
   field, not its new value: the edit form is where the value is read.
+- **"See all N →" under a dense group (#163).** The anchor's dense state caps
+  a group at 224px with its own scroll and the link under it. The link shows
+  only when that cap actually cuts rows off — measured, not a row count: the
+  cap is a height, and a row's height follows the type scale — and it lifts
+  the cap in place. With every row in view it has nothing left to do and
+  goes; no new screen, sheet or filtered list.
 
 ---
 
