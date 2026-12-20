@@ -6,10 +6,10 @@ export type EmptyStateProps = {
   icon: ReactNode
   title: string
   /**
-   * h3 inside a screen that already has its heading; h1 when the state is the
-   * whole page and nothing else names it.
+   * h3 inside a screen that already has its heading; h4 under a section that
+   * has its own h3; h1 when the state is the whole page and nothing else names it.
    */
-  headingLevel?: 'h1' | 'h3'
+  headingLevel?: 'h1' | 'h3' | 'h4'
   message?: string
   /** One primary CTA. Secondary paths go as a text link below it, if at all. */
   action?: ReactNode

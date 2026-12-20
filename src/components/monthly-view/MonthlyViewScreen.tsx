@@ -312,6 +312,7 @@ function Column({ kind, groups, onInfo, onEdit, onDelete }: ColumnProps) {
           icon={<head.Icon aria-hidden className="size-icon-xl" />}
           title={empty.title}
           message={empty.message}
+          headingLevel="h4"
           testId={`monthly-view-${kind}-empty`}
         />
       ) : null}
