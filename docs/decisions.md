@@ -1221,6 +1221,22 @@ in its place was rejected: the row would stop being the rule's.
   trip, and an undefined key stays refused (`UndefinedOverrideKeyError`).
 - Additive: data stored before this holds no `null`, so it needs no migration.
 
+### The monthly view's open gaps are built from existing components
+
+_2026-12-20 · the maintainer's call on #162–#166_
+
+Five gaps #154 left — the month selector, "Ver todos os N →", a single
+entry's info panel, an override that changes no amount, and one empty column —
+were held as design cards. The maintainer closed them as code instead: each is
+built from components and patterns the design system already has, with no new
+screen or variant, and the behaviour chosen is recorded here.
+
+- **One empty column (#166).** When the month has entries but one side has
+  none, that column keeps its head and shows the neutral `EmptyState` under it,
+  its icon the head's arrow: "No income this month" / "No expenses this
+  month". Neutral, not coral — coral stays with the whole-month empty state,
+  and no second "New entry" button: the header's is right there.
+
 ---
 
 ## Open
