@@ -30,8 +30,10 @@ export function MonthSelect({ month, months, onChange }: MonthSelectProps) {
   const format = useFormatters()
   const name = (value: Month) => format.monthName(value, { sentenceStart: true })
   // The nearest month on either side, not the list's neighbours of `month`:
-  // a horizon lowered while the screen is open leaves `month` out of
-  // `months`, and the arrows still lead back into it.
+  // a horizon lowered while the screen is open can leave `month` out of
+  // `months`, and within the same year the arrows still lead back into it.
+  // A horizon lowered into an earlier year empties `months` — both arrows
+  // stay disabled then, as before.
   const previous = months.findLast((candidate) => diffMonths(candidate, month) > 0)
   const next = months.find((candidate) => diffMonths(month, candidate) > 0)
 
