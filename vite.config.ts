@@ -58,6 +58,11 @@ export default defineConfig({
           exclude: [...configDefaults.exclude, 'src/domain/**'],
           environment: 'jsdom',
           setupFiles: ['./vitest.setup.ts'],
+          // Node 25+ ships its own Web Storage global, and without
+          // `--localstorage-file` that `localStorage` is undefined — and it
+          // shadows jsdom's, so zustand `persist` throws. Turning Node's off
+          // lets jsdom's through. Older Node accepts the flag as a no-op.
+          execArgv: ['--no-experimental-webstorage'],
         },
       },
     ],
