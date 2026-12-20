@@ -5,7 +5,7 @@ import { ModalSheet } from '@/components/overlays/ModalSheet'
 import type { Recurrence } from '@/domain/entities'
 import type { LedgerEntry, MonthRow } from '@/domain/ledger'
 import type { Cents } from '@/domain/money'
-import { differingMonths, type DifferingMonth } from '@/domain/monthly-view'
+import { differingMonths, type DifferingMonth, type TemplateField } from '@/domain/monthly-view'
 import { useFormatters } from '@/i18n/formatters'
 import { cn } from '@/lib/utils'
 import { useLedgerStore } from '@/stores/ledger-store'
@@ -179,6 +179,20 @@ function DifferingMonthRow({ rule, month }: { rule: Recurrence; month: Differing
   const setRuleException = useLedgerStore((state) => state.setRuleException)
   const label = format.monthShort(month.month)
   const Icon = month.kind === 'skip' ? CalendarX : Pencil
+  // Spelled out, never assembled: `check-messages` reads literal keys.
+  const fieldName: Record<Exclude<TemplateField, 'amount'>, string> = {
+    name: t('fields.name'),
+    day: t('fields.day'),
+    categoryId: t('fields.category'),
+    cardId: t('fields.card'),
+    description: t('fields.note'),
+    tagIds: t('fields.tags'),
+  }
+  // The amount has its own line; the rest are named in one.
+  const otherChanges =
+    month.kind === 'override'
+      ? month.changed.flatMap((field) => (field === 'amount' ? [] : [fieldName[field]]))
+      : []
 
   return (
     <li
@@ -202,9 +216,14 @@ function DifferingMonthRow({ rule, month }: { rule: Recurrence; month: Differing
             <span className="numeric text-body text-foreground">
               {t('overridden', { month: label, amount: format.currency(month.template.amount) })}
             </span>
-            {month.amountChanged ? (
+            {month.changed.includes('amount') ? (
               <span className="numeric text-caption text-foreground-muted">
                 {t('ruleSays', { amount: format.currency(rule.template.amount) })}
+              </span>
+            ) : null}
+            {otherChanges.length > 0 ? (
+              <span className="text-caption text-foreground-muted">
+                {t('differsIn', { fields: format.list(otherChanges) })}
               </span>
             ) : null}
           </>

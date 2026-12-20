@@ -139,9 +139,41 @@ export type DifferingMonth =
       kind: 'override'
       /** The template in effect that month. */
       template: RecurrenceTemplate
-      /** Whether the override changes the amount — the case the canvas words. */
-      amountChanged: boolean
+      /** What the override changes from the rule, in `TEMPLATE_FIELDS` order — the panel words each. */
+      changed: TemplateField[]
     }
+
+/**
+ * Every field of a rule's template, in the order the info panel names them:
+ * the amount first — it has its own line, "The rule says …" — then the rest
+ * as the entry form lays them out.
+ */
+export const TEMPLATE_FIELDS = [
+  'amount',
+  'name',
+  'day',
+  'categoryId',
+  'cardId',
+  'description',
+  'tagIds',
+] as const satisfies readonly (keyof RecurrenceTemplate)[]
+
+export type TemplateField = (typeof TEMPLATE_FIELDS)[number]
+
+function sameValue(a: unknown, b: unknown): boolean {
+  if (Array.isArray(a) && Array.isArray(b)) {
+    return a.length === b.length && a.every((value, index) => value === b[index])
+  }
+  return a === b
+}
+
+/** The fields where `template` differs from `base`. An override restating the rule's value changes nothing. */
+export function changedFields(
+  base: RecurrenceTemplate,
+  template: RecurrenceTemplate,
+): TemplateField[] {
+  return TEMPLATE_FIELDS.filter((field) => !sameValue(base[field], template[field]))
+}
 
 /** Every exception of `rule`, oldest month first. */
 export function differingMonths(rule: Recurrence): DifferingMonth[] {
@@ -150,12 +182,7 @@ export function differingMonths(rule: Recurrence): DifferingMonth[] {
       const month = key as Month
       if ('skip' in exception) return { month, kind: 'skip' }
       const template = effectiveTemplate(rule, month)
-      return {
-        month,
-        kind: 'override',
-        template,
-        amountChanged: template.amount !== rule.template.amount,
-      }
+      return { month, kind: 'override', template, changed: changedFields(rule.template, template) }
     })
     .toSorted((a, b) => a.month.localeCompare(b.month))
 }

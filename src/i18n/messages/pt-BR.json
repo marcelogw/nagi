@@ -312,6 +312,15 @@
       "ruleSays": "A regra diz {amount}",
       "skipped": "{month} · Pulado",
       "skippedNote": "Não entra no mês",
+      "differsIn": "Difere da regra: {fields}",
+      "fields": {
+        "name": "nome",
+        "day": "dia",
+        "category": "categoria",
+        "card": "cartão",
+        "note": "nota",
+        "tags": "tags"
+      },
       "restore": "Restaurar",
       "restoreLabel": "Restaurar {month}"
     }

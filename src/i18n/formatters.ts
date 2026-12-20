@@ -169,5 +169,8 @@ export function useFormatters() {
 
     /** A weekday's full name — the `abbr` a screen reader reads for a calendar column. */
     weekdayLong: (date: IsoDate) => format.dateTime(isoDateToDate(date), { weekday: 'long' }),
+
+    /** Words joined as the locale lists them — `name and day`, `nome e dia`. */
+    list: (items: readonly string[]) => format.list(items, { type: 'conjunction' }),
   }
 }

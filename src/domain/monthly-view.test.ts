@@ -1,12 +1,21 @@
 import { describe, expect, it } from 'vitest'
 import type { IsoDate } from './date'
-import type { CardId, Category, CategoryId, Expense, Installment, Recurrence } from './entities'
+import type {
+  CardId,
+  Category,
+  CategoryId,
+  Expense,
+  Installment,
+  Recurrence,
+  TagId,
+} from './entities'
 import { installmentOccurrence } from './installments'
 import type { Uuid } from './ids'
 import type { MonthRow } from './ledger'
 import type { Cents } from './money'
 import type { Month } from './month'
 import {
+  changedFields,
   differingMonths,
   expenseGroupKind,
   groupByCategory,
@@ -153,21 +162,39 @@ describe('differingMonths', () => {
         month: m('2026-10'),
         kind: 'override',
         template: { ...RENT.template, amount: cents(255000) },
-        amountChanged: true,
+        changed: ['amount'],
       },
       { month: m('2026-12'), kind: 'skip' },
     ])
   })
 
-  it('tells an override that keeps the amount apart', () => {
+  it('names what an override changes, amount first', () => {
     const rule: Recurrence = {
       ...RENT,
-      exceptions: { [m('2026-09')]: { override: { name: 'Rent + fee' } } },
+      exceptions: {
+        [m('2026-09')]: { override: { day: 12, name: 'Rent + fee' } },
+        [m('2026-10')]: { override: { amount: cents(255000), categoryId: LEISURE } },
+      },
     }
 
-    const [month] = differingMonths(rule)
-    expect(month).toMatchObject({ kind: 'override', amountChanged: false })
-    expect(month?.kind === 'override' && month.template.name).toBe('Rent + fee')
+    const [september, october] = differingMonths(rule)
+    expect(september).toMatchObject({ kind: 'override', changed: ['name', 'day'] })
+    expect(september?.kind === 'override' && september.template.name).toBe('Rent + fee')
+    expect(october).toMatchObject({ changed: ['amount', 'categoryId'] })
+  })
+})
+
+describe('changedFields', () => {
+  it('counts a cleared optional field and a different tag list, never a restated value', () => {
+    const base = { ...RENT.template, cardId: 'nubank' as CardId, tagIds: ['a' as TagId] }
+
+    expect(changedFields(base, { ...base, amount: base.amount })).toEqual([])
+    expect(changedFields(base, { ...base, tagIds: ['a' as TagId] })).toEqual([])
+    const { cardId: _cleared, ...withoutCard } = base
+    expect(changedFields(base, { ...withoutCard, tagIds: ['b' as TagId] })).toEqual([
+      'cardId',
+      'tagIds',
+    ])
   })
 })
 

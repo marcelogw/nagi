@@ -316,6 +316,33 @@ describe('MonthlyViewScreen', () => {
       )
     })
 
+    it('words an override that keeps the amount by what it changes', async () => {
+      useLedgerStore.setState({
+        recurrences: [
+          {
+            ...RENT,
+            exceptions: {
+              [m('2026-09')]: { override: { day: 12, name: 'Rent + fee' } },
+              [m('2026-10')]: {
+                override: { amount: 255000 as Cents, categoryId: cat('groceries') },
+              },
+            },
+          },
+        ],
+      })
+      const { user } = render(<MonthlyViewScreen month={DECEMBER} />, { locale: 'pt-BR' })
+
+      await user.click(screen.getByRole('button', { name: 'Detalhes de Rent' }))
+      const panel = await screen.findByTestId('entry-info')
+      const september = within(panel).getByTestId('entry-info-month-2026-09')
+      expect(september).toHaveTextContent(/set 2026 · R\$\s?2\.400,00/)
+      expect(september).toHaveTextContent('Difere da regra: nome e dia')
+      expect(september).not.toHaveTextContent('A regra diz')
+      const october = within(panel).getByTestId('entry-info-month-2026-10')
+      expect(october).toHaveTextContent(/A regra diz R\$\s?2\.400,00/)
+      expect(october).toHaveTextContent('Difere da regra: categoria')
+    })
+
     it('restores a differing month, which leaves the list', async () => {
       useLedgerStore.setState({ recurrences: [RENT] })
       const { user } = render(<MonthlyViewScreen month={DECEMBER} />, { locale: 'pt-BR' })

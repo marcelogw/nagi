@@ -312,6 +312,15 @@
       "ruleSays": "The rule says {amount}",
       "skipped": "{month} · Skipped",
       "skippedNote": "Not counted in the month",
+      "differsIn": "Differs from the rule: {fields}",
+      "fields": {
+        "name": "name",
+        "day": "day",
+        "category": "category",
+        "card": "card",
+        "note": "note",
+        "tags": "tags"
+      },
       "restore": "Restore",
       "restoreLabel": "Restore {month}"
     }
