@@ -22,6 +22,7 @@ import {
   groupExpenses,
   rowCardId,
   rowFields,
+  selectableMonths,
 } from './monthly-view'
 import { expandMonth } from './recurrence'
 import { makeExpense, makeInstallment, makeRecurrence } from './testing/fixtures'
@@ -243,5 +244,16 @@ describe('groupExpenses — Fixas, Variáveis, Cartão / Parcelas', () => {
   it('leaves out a group with no row', () => {
     expect(groupExpenses([entryRow(lunch)]).map((g) => g.kind)).toEqual(['variable'])
     expect(groupExpenses([])).toEqual([])
+  })
+})
+
+describe('selectableMonths', () => {
+  it('offers the month’s year up to the horizon', () => {
+    expect(selectableMonths(m('2026-07'), m('2027-03'))).toHaveLength(12)
+    expect(selectableMonths(m('2027-02'), m('2027-03'))).toEqual([
+      m('2027-01'),
+      m('2027-02'),
+      m('2027-03'),
+    ])
   })
 })

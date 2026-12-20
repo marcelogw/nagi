@@ -8,7 +8,7 @@ import type {
 } from './entities'
 import type { LedgerEntry, MonthRow } from './ledger'
 import type { Cents } from './money'
-import type { Month } from './month'
+import { diffMonths, monthsOfYear, type Month } from './month'
 import { effectiveTemplate } from './recurrence'
 
 /**
@@ -185,4 +185,14 @@ export function differingMonths(rule: Recurrence): DifferingMonth[] {
       return { month, kind: 'override', template, changed: changedFields(rule.template, template) }
     })
     .toSorted((a, b) => a.month.localeCompare(b.month))
+}
+
+/**
+ * The months the monthly view's selector offers from `month`: its own year,
+ * January on, up to `horizon` — nothing past it is derived, so the route
+ * refuses it. No year is shown or chosen there (`docs/decisions.md`, "The
+ * monthly view's open gaps are built from existing components").
+ */
+export function selectableMonths(month: Month, horizon: Month): Month[] {
+  return monthsOfYear(month).filter((candidate) => diffMonths(candidate, horizon) >= 0)
 }

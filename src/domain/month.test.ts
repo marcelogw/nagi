@@ -12,6 +12,7 @@ import {
   effectiveHorizon,
   lastMonthOfYear,
   type Month,
+  monthsOfYear,
   monthToDate,
   nextMonth,
   offset,
@@ -302,5 +303,14 @@ describe('laterMonth', () => {
     expect(laterMonth('2026-12' as never, '2027-11' as never)).toBe('2027-11')
     expect(laterMonth('2027-11' as never, '2026-12' as never)).toBe('2027-11')
     expect(laterMonth('2026-12' as never, '2026-12' as never)).toBe('2026-12')
+  })
+})
+
+describe('monthsOfYear', () => {
+  it('lists January to December of the month’s year', () => {
+    const months = monthsOfYear('2026-07' as Month)
+    expect(months).toHaveLength(12)
+    expect(months[0]).toBe('2026-01')
+    expect(months[11]).toBe('2026-12')
   })
 })

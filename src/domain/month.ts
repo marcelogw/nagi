@@ -78,7 +78,14 @@ export function lastMonthOfYear(now: Date = new Date()): Month {
   return format(currentYear(now), DECEMBER)
 }
 
+const JANUARY = 1
 const DECEMBER = 12
+
+/** January to December of the year `month` falls in. */
+export function monthsOfYear(month: Month): Month[] {
+  const [year] = parse(month)
+  return range(format(year, JANUARY), format(year, DECEMBER))
+}
 
 /**
  * The horizon the app actually honours: the stored one, floored at December
