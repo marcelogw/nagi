@@ -1262,9 +1262,12 @@ screen or variant, and the behaviour chosen is recorded here.
   Choosing a month navigates, so the month stays in the URL. Below 960px
   (#172) it moves into the shell's header, between the brand and the
   profile, and "New entry" becomes a "New" FAB over the tab bar, as
-  `responsivo.card.html` draws both. To fit 360px the profile became the
-  design's round icon button instead of a text link; the theme toggle stays
-  in the header until Settings has its Theme control (maintainer's call,
+  `responsivo.card.html` draws both. The FAB shows over a populated month
+  only: the empty state already carries "New entry", and the design draws
+  the FAB over a list. To fit 360px the profile became a round button
+  instead of a text link — a user icon, not the design's initial, since a
+  local install has no name to take one from; the theme toggle stays in the
+  header until Settings has its Theme control (maintainer's call,
   2026-12-20).
 
 ---

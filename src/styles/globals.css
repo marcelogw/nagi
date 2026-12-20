@@ -576,6 +576,17 @@
   bottom: calc(var(--spacing) * (14 + 4) + env(safe-area-inset-bottom, 0));
 }
 
+/* The FAB's own height (52px), and the room the monthly view leaves under its
+   last row so the FAB clears it: the FAB, its gap over the tab bar, and the
+   home indicator — <main> already clears the bar itself. Named together so
+   one cannot change without the other. */
+@utility h-fab {
+  height: calc(var(--spacing) * 13);
+}
+@utility h-clear-fab {
+  height: calc(var(--spacing) * (13 + 4) + env(safe-area-inset-bottom, 0));
+}
+
 /* A scroller with no visible scrollbar — the ListRow's swipe, where the bar
    would sit across the row on a desktop browser emulating touch. No utility
    form exists for `scrollbar-width`. */

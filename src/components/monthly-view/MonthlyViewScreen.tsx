@@ -192,11 +192,7 @@ export function MonthlyViewScreen({ month, onMonthChange }: MonthlyViewScreenPro
       : null
 
   return (
-    <div
-      className="flex flex-col gap-5 pb-18 wide:pb-0"
-      data-testid="monthly-view"
-      data-month={month}
-    >
+    <div className="flex flex-col gap-5" data-testid="monthly-view" data-month={month}>
       <div className="flex flex-col gap-4 wide:flex-row wide:items-start wide:justify-between">
         <div className="flex flex-col gap-1">
           <h2 className="font-heading text-title font-extrabold tracking-tight text-foreground">
@@ -226,16 +222,25 @@ export function MonthlyViewScreen({ month, onMonthChange }: MonthlyViewScreenPro
           )
         : null}
 
-      <Button
-        type="button"
-        aria-label={t('new')}
-        data-testid="entry-new-fab"
-        onClick={() => setFormTarget('new')}
-        className="fixed right-4 bottom-above-tab-bar z-20 h-13 rounded-full px-5 text-body font-semibold shadow-lg wide:hidden"
-      >
-        <Plus aria-hidden className="size-icon-md" />
-        {t('newShort')}
-      </Button>
+      {/* Over a populated list only — the empty state carries its own "New
+          entry" and the FAB would be a second one. Portalled out of <main>,
+          whose enter animation's transform would otherwise be the containing
+          block a `fixed` element is placed against. */}
+      {isEmpty
+        ? null
+        : createPortal(
+            <Button
+              type="button"
+              aria-label={t('new')}
+              data-testid="entry-new-fab"
+              onClick={() => setFormTarget('new')}
+              className="fixed right-4 bottom-above-tab-bar z-20 h-fab rounded-full px-5 text-body font-semibold shadow-lg wide:hidden"
+            >
+              <Plus aria-hidden className="size-icon-md" />
+              {t('newShort')}
+            </Button>,
+            document.body,
+          )}
 
       {isEmpty ? (
         <EmptyState
@@ -277,6 +282,9 @@ export function MonthlyViewScreen({ month, onMonthChange }: MonthlyViewScreenPro
         month={month}
         target={formShown === 'new' || formShown === null ? undefined : formShown}
       />
+
+      {/* Room under the last row for the FAB, so it never sits on an amount. */}
+      {isEmpty ? null : <div aria-hidden className="h-clear-fab wide:hidden" />}
 
       {deleteShown ? (
         <DeleteEntryDialog

@@ -159,10 +159,25 @@ test('below 960px the month selector sits in the app header and New entry is a F
   await gotoMonth(page, '2026-03')
 
   await expect(page.getByTestId('app-header').getByTestId('month-select-compact')).toBeVisible()
+  await expect(page.getByRole('link', { name: 'Profile' })).toBeVisible()
+  // Both copies are in the DOM; the stylesheet shows one.
+  await expect(page.getByTestId('month-select')).toHaveCount(1)
   await expect(page.getByTestId('month-select')).toBeHidden()
   await expect(page.getByTestId('entry-new')).toBeHidden()
+  // The empty month offers its own button, and no FAB beside it.
+  await expect(page.getByTestId('entry-new-fab')).toHaveCount(0)
 
-  await page.getByTestId('entry-new-fab').click()
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await createEntry(page, { type: 'Expense', amount: '50', category: 'Groceries', name: 'Bread' })
+  const fab = page.getByTestId('entry-new-fab')
+  await expect(page.getByTestId('month-select')).toBeVisible()
+  await expect(fab).toBeHidden()
+
+  await page.setViewportSize({ width: 360, height: 740 })
+  const fabBox = await fab.boundingBox()
+  const barBox = await page.getByTestId('tab-bar').boundingBox()
+  expect(fabBox!.y + fabBox!.height).toBeLessThan(barBox!.y)
+  await fab.click()
   await expect(page.getByRole('dialog')).toBeVisible()
 })
 
