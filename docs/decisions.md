@@ -1259,9 +1259,13 @@ screen or variant, and the behaviour chosen is recorded here.
   the same Radix Select `CategorySelect` uses, listing the shown month's year
   from January up to the horizon — no year shown or chosen, as the AppHeader
   spec says; past years stay reachable by URL until "Year in focus" (#146).
-  Choosing a month navigates, so the month stays in the URL. The narrow
-  layout keeps it in the screen header, not the shell's: moving it there,
-  and "New entry" to a FAB, is the shell's own change.
+  Choosing a month navigates, so the month stays in the URL. Below 960px
+  (#172) it moves into the shell's header, between the brand and the
+  profile, and "New entry" becomes a "New" FAB over the tab bar, as
+  `responsivo.card.html` draws both. To fit 360px the profile became the
+  design's round icon button instead of a text link; the theme toggle stays
+  in the header until Settings has its Theme control (maintainer's call,
+  2026-12-20).
 
 ---
 

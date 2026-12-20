@@ -1,4 +1,5 @@
 import { Link, Outlet, useRouterState } from '@tanstack/react-router'
+import { UserRound } from 'lucide-react'
 import { useState } from 'react'
 import {
   activeDestinationId,
@@ -50,11 +51,11 @@ export function ShellRoute() {
             subtitle, primary action, as every approved screen draws it — is the
             app bar, and a shell bar over it said the screen's name twice. */}
           <header
-            className="flex items-center gap-4 border-b border-border bg-surface px-6 py-4 wide:hidden"
+            className="flex items-center gap-2.5 border-b border-border bg-surface px-4 py-4 wide:hidden"
             data-testid="app-header"
           >
             {/* The brand sits here because the rail it normally sits in is gone. */}
-            <span className="inline-flex">
+            <span className="inline-flex flex-none">
               <NagiWordmark className="text-subhead" />
             </span>
 
@@ -64,14 +65,16 @@ export function ShellRoute() {
               trailing edge when a screen puts nothing in it. */}
             <div ref={setHeaderSlot} className="flex min-w-0 flex-1 justify-center" />
 
-            {/* min-h-11 is the design's phone floor for anything tappable. The
-              rail's 28px controls are a pointer target; this is a thumb target. */}
+            {/* Round, an icon and no text, as responsivo.card.html draws it:
+              the month selector needs the width a text label held. size-11 is
+              the phone's touch floor — the design's 38px is a pointer size. */}
             <Link
               to={PROFILE_DESTINATION.to}
-              className="inline-flex min-h-11 items-center justify-center rounded-sm px-3 py-1 text-body font-medium text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+              aria-label={labels.profile}
+              className="flex size-11 flex-none items-center justify-center rounded-full border border-border bg-surface text-foreground-muted transition-colors duration-fast ease-settle hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring motion-reduce:transition-none"
               data-testid="header-profile"
             >
-              {labels.profile}
+              <UserRound aria-hidden className="size-icon-md" />
             </Link>
 
             <ThemeToggle
