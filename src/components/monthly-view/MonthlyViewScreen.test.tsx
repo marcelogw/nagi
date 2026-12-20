@@ -339,6 +339,27 @@ describe('MonthlyViewScreen', () => {
       expect(onMonthChange).toHaveBeenCalledWith('2026-11')
       expect(screen.getByRole('button', { name: 'Próximo mês' })).toBeDisabled()
     })
+
+    it('stops at January going back', () => {
+      render(<MonthlyViewScreen month={m('2026-01')} onMonthChange={noop} />, { locale: 'pt-BR' })
+
+      expect(screen.getByRole('button', { name: 'Mês anterior' })).toBeDisabled()
+      expect(screen.getByRole('button', { name: 'Próximo mês' })).toBeEnabled()
+    })
+
+    it('ends the year at the horizon when it falls inside it', async () => {
+      useLedgerStore.setState({ horizon: m('2027-03') })
+      const onMonthChange = vi.fn()
+      const { user } = render(
+        <MonthlyViewScreen month={m('2027-03')} onMonthChange={onMonthChange} />,
+        { locale: 'pt-BR' },
+      )
+
+      expect(screen.getByRole('button', { name: 'Próximo mês' })).toBeDisabled()
+      await user.click(screen.getByRole('combobox', { name: 'Mês' }))
+      const options = await screen.findAllByRole('option')
+      expect(options.map((option) => option.textContent)).toEqual(['Janeiro', 'Fevereiro', 'Março'])
+    })
   })
 
   it('opens the entry form from Novo lançamento', async () => {
