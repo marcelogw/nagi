@@ -283,6 +283,16 @@
       "title": "{month} ainda está vazio",
       "message": "Nada foi lançado neste mês. Adicione sua renda e seus gastos para ver como o mês está fechando."
     },
+    "emptyColumn": {
+      "income": {
+        "title": "Nenhuma entrada neste mês",
+        "message": "As entradas que você lançar neste mês aparecem aqui."
+      },
+      "expense": {
+        "title": "Nenhuma despesa neste mês",
+        "message": "As despesas que você lançar neste mês aparecem aqui."
+      }
+    },
     "info": {
       "description": "Os detalhes deste lançamento.",
       "amount": "Valor",

@@ -70,6 +70,41 @@ describe('MonthlyViewScreen', () => {
     expect(screen.queryByTestId('monthly-view-income')).toBeNull()
   })
 
+  it('says a column is empty when only the other one has entries', () => {
+    useLedgerStore.setState({
+      expenses: { [DECEMBER]: [expense('e1', 'Groceries', 51230, 'groceries')] },
+    })
+    render(<MonthlyViewScreen month={DECEMBER} />, { locale: 'pt-BR' })
+
+    expect(screen.queryByTestId('monthly-view-empty')).toBeNull()
+    const income = screen.getByTestId('monthly-view-income-empty')
+    expect(within(income).getByRole('heading')).toHaveTextContent('Nenhuma entrada neste mês')
+    expect(screen.queryByTestId('monthly-view-expense-empty')).toBeNull()
+    expect(screen.getByTestId('monthly-view-expense')).toHaveTextContent('Groceries')
+  })
+
+  it('says the expense column is empty when only income was entered', () => {
+    useLedgerStore.setState({
+      incomes: {
+        [DECEMBER]: [
+          makeIncome({
+            id: 'i1' as Uuid,
+            month: DECEMBER,
+            date: '2026-12-05' as IsoDate,
+            name: 'Salary',
+            amount: 850000 as Cents,
+            categoryId: cat('salary'),
+          }),
+        ],
+      },
+    })
+    render(<MonthlyViewScreen month={DECEMBER} />)
+
+    const expenses = screen.getByTestId('monthly-view-expense-empty')
+    expect(within(expenses).getByRole('heading')).toHaveTextContent('No expenses this month')
+    expect(screen.queryByTestId('monthly-view-income-empty')).toBeNull()
+  })
+
   it('groups income by category, and Despesas as Fixas, Variáveis and Cartão / Parcelas', () => {
     useCatalogStore.setState({
       creditCards: [

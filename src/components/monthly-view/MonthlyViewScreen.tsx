@@ -284,6 +284,11 @@ type ColumnProps = {
   onDelete: (target: RowTarget) => void
 }
 
+/**
+ * One of the two columns. With nothing recorded on its side, it says so in a
+ * neutral empty state: the month as a whole is not empty (that case takes the
+ * whole screen, in coral), so only the column's own head is repeated in it.
+ */
 function Column({ kind, groups, onInfo, onEdit, onDelete }: ColumnProps) {
   const t = useTranslations('monthlyView')
   const head = COLUMN_HEAD[kind]
@@ -296,6 +301,15 @@ function Column({ kind, groups, onInfo, onEdit, onDelete }: ColumnProps) {
           {kind === 'income' ? t('columns.income') : t('columns.expense')}
         </h3>
       </div>
+
+      {groups.length === 0 ? (
+        <EmptyState
+          icon={<head.Icon aria-hidden className="size-icon-xl" />}
+          title={t(`emptyColumn.${kind}.title`)}
+          message={t(`emptyColumn.${kind}.message`)}
+          testId={`monthly-view-${kind}-empty`}
+        />
+      ) : null}
 
       {groups.map((group) => (
         <CategoryGroupCard

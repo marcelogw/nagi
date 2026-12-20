@@ -283,6 +283,16 @@
       "title": "{month} is still empty",
       "message": "Nothing has been entered this month. Add your income and spending to see how the month is closing."
     },
+    "emptyColumn": {
+      "income": {
+        "title": "No income this month",
+        "message": "Income you record for this month shows up here."
+      },
+      "expense": {
+        "title": "No expenses this month",
+        "message": "Expenses you record for this month show up here."
+      }
+    },
     "info": {
       "description": "The details of this entry.",
       "amount": "Amount",
