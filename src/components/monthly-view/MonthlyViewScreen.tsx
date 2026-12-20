@@ -292,6 +292,11 @@ type ColumnProps = {
 function Column({ kind, groups, onInfo, onEdit, onDelete }: ColumnProps) {
   const t = useTranslations('monthlyView')
   const head = COLUMN_HEAD[kind]
+  // Spelled out per kind, never assembled: `check-messages` reads literal keys.
+  const empty =
+    kind === 'income'
+      ? { title: t('emptyColumn.income.title'), message: t('emptyColumn.income.message') }
+      : { title: t('emptyColumn.expense.title'), message: t('emptyColumn.expense.message') }
 
   return (
     <section className="flex min-w-0 flex-col gap-3" data-testid={`monthly-view-${kind}`}>
@@ -305,8 +310,8 @@ function Column({ kind, groups, onInfo, onEdit, onDelete }: ColumnProps) {
       {groups.length === 0 ? (
         <EmptyState
           icon={<head.Icon aria-hidden className="size-icon-xl" />}
-          title={t(`emptyColumn.${kind}.title`)}
-          message={t(`emptyColumn.${kind}.message`)}
+          title={empty.title}
+          message={empty.message}
           testId={`monthly-view-${kind}-empty`}
         />
       ) : null}
