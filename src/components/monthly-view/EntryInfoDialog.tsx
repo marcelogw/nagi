@@ -7,6 +7,7 @@ import type { LedgerEntry, MonthRow } from '@/domain/ledger'
 import type { Cents } from '@/domain/money'
 import { differingMonths, type DifferingMonth } from '@/domain/monthly-view'
 import { useFormatters } from '@/i18n/formatters'
+import { cn } from '@/lib/utils'
 import { useLedgerStore } from '@/stores/ledger-store'
 
 type EntryInfoDialogProps = {
@@ -16,6 +17,10 @@ type EntryInfoDialogProps = {
   row: MonthRow<LedgerEntry> | null
   /** The category's icon, `size-icon-md`, for the tile before the title. */
   icon: ReactNode
+  /** The row's category, already labelled. */
+  category: string
+  /** The card the row is on, already named — `null` off a card. */
+  card: string | null
 }
 
 /**
@@ -30,12 +35,21 @@ type EntryInfoDialogProps = {
  * at once. Valor is the rule's own amount, as the canvas draws it beside an
  * override that differs.
  *
- * A single entry's panel, and an installment plan's month's (Valor is one
- * instalment), shows only what that frame defines for any entry —
- * the tile, the name and Valor. Nothing draws the rest of it (date, category,
- * note, timestamps), so none of it is built.
+ * A single entry and an installment plan's month reuse the same field grid
+ * (`docs/decisions.md`, "The monthly view's open gaps are built from existing
+ * components"): an entry reads Valor · Data · Categoria · Cartão, a plan's
+ * month Valor (one instalment) · Parcela · Categoria · Cartão, and either
+ * ends with its Nota across the full width. Cartão shows only on a card, Nota
+ * only when there is one; timestamps are not shown.
  */
-export function EntryInfoDialog({ open, onOpenChange, row, icon }: EntryInfoDialogProps) {
+export function EntryInfoDialog({
+  open,
+  onOpenChange,
+  row,
+  icon,
+  category,
+  card,
+}: EntryInfoDialogProps) {
   const t = useTranslations('monthlyView.info')
   const ruleId = row?.source === 'rule' ? row.occurrence.recurrence.id : null
   const liveRule = useLedgerStore((state) =>
@@ -70,19 +84,58 @@ export function EntryInfoDialog({ open, onOpenChange, row, icon }: EntryInfoDial
       {row === null ? null : rule ? (
         <RuleInfo rule={rule} />
       ) : row.source === 'rule' ? null : (
-        <dl className="m-0 grid grid-cols-2 gap-x-4 gap-y-3">
-          <Field label={t('amount')}>
-            <Amount
-              value={
-                row.source === 'entry'
-                  ? row.entry.amount
-                  : row.occurrence.installment.amountPerInstallment
-              }
-            />
-          </Field>
-        </dl>
+        <SingleInfo row={row} category={category} card={card} />
       )}
     </ModalSheet>
+  )
+}
+
+function SingleInfo({
+  row,
+  category,
+  card,
+}: {
+  row: Exclude<MonthRow<LedgerEntry>, { source: 'rule' }>
+  category: string
+  card: string | null
+}) {
+  const t = useTranslations('monthlyView.info')
+  const format = useFormatters()
+  const note =
+    row.source === 'entry' ? row.entry.description : row.occurrence.installment.description
+
+  return (
+    <dl className="m-0 grid grid-cols-2 gap-x-4 gap-y-3">
+      {row.source === 'entry' ? (
+        <>
+          <Field label={t('amount')}>
+            <Amount value={row.entry.amount} />
+          </Field>
+          <Field label={t('date')}>{format.date(row.entry.date)}</Field>
+        </>
+      ) : (
+        <>
+          <Field label={t('amount')}>
+            <Amount value={row.occurrence.installment.amountPerInstallment} />
+          </Field>
+          <Field label={t('installment')}>
+            <span className="numeric">
+              {t('installmentOf', {
+                number: row.occurrence.number,
+                total: row.occurrence.installment.totalInstallments,
+              })}
+            </span>
+          </Field>
+        </>
+      )}
+      <Field label={t('category')}>{category}</Field>
+      {card === null ? null : <Field label={t('card')}>{card}</Field>}
+      {note ? (
+        <Field label={t('note')} wide>
+          <span className="break-words whitespace-pre-line">{note}</span>
+        </Field>
+      ) : null}
+    </dl>
   )
 }
 
@@ -169,9 +222,18 @@ function DifferingMonthRow({ rule, month }: { rule: Recurrence; month: Differing
   )
 }
 
-function Field({ label, children }: { label: string; children: ReactNode }) {
+function Field({
+  label,
+  wide = false,
+  children,
+}: {
+  label: string
+  /** Across both columns — for free text, which a half-width cell would wrap early. */
+  wide?: boolean
+  children: ReactNode
+}) {
   return (
-    <div className="flex flex-col">
+    <div className={cn('flex min-w-0 flex-col', wide && 'col-span-2')}>
       <dt className="text-caption text-foreground-muted">{label}</dt>
       <dd className="m-0 text-body text-foreground">{children}</dd>
     </div>

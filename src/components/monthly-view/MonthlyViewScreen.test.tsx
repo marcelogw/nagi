@@ -17,6 +17,13 @@ const m = (value: string) => value as Month
 const DECEMBER = m('2026-12')
 const cat = (id: string) => id as CategoryId
 const NUBANK = 'nubank' as CardId
+const NUBANK_CARD = {
+  id: NUBANK,
+  name: 'Nubank',
+  color: 'oklch(0.62 0.10 250)' as HexColor,
+  limit: null,
+  order: 0,
+}
 
 const RENT: Recurrence = makeRecurrence({
   id: 'rent' as Uuid,
@@ -325,7 +332,33 @@ describe('MonthlyViewScreen', () => {
       expect(within(panel).queryByTestId('entry-info-differing')).toBeNull()
     })
 
-    it('shows only the amount for a single entry, and draws no footer', async () => {
+    it('shows a single entry’s amount, date, category, card and note, and draws no footer', async () => {
+      useCatalogStore.setState({ creditCards: [NUBANK_CARD] })
+      useLedgerStore.setState({
+        expenses: {
+          [DECEMBER]: [
+            {
+              ...expense('e1', 'Fridge', 64000, 'groceries', '08'),
+              cardId: NUBANK,
+              description: 'Black Friday deal',
+            },
+          ],
+        },
+      })
+      const { user } = render(<MonthlyViewScreen month={DECEMBER} />, { locale: 'pt-BR' })
+
+      await user.click(screen.getByRole('button', { name: 'Detalhes de Fridge' }))
+      const panel = await screen.findByTestId('entry-info')
+      expect(panel).toHaveTextContent(/Valor\s*R\$\s?640,00/)
+      expect(panel).toHaveTextContent(/Data\s*08 de dez\.? de 2026/)
+      expect(panel).toHaveTextContent('CategoriaMercado')
+      expect(panel).toHaveTextContent('CartãoNubank')
+      expect(panel).toHaveTextContent('NotaBlack Friday deal')
+      expect(panel).not.toHaveTextContent('Repete')
+      expect(panel.querySelector('footer')).toBeNull()
+    })
+
+    it('leaves Card and Note out of an entry that has neither', async () => {
       useLedgerStore.setState({
         expenses: { [DECEMBER]: [expense('e1', 'Groceries', 51230, 'groceries')] },
       })
@@ -334,8 +367,33 @@ describe('MonthlyViewScreen', () => {
       await user.click(screen.getByRole('button', { name: 'Details of Groceries' }))
       const panel = await screen.findByTestId('entry-info')
       expect(panel).toHaveTextContent(/Amount\s*R\$\s?512\.30/)
-      expect(panel).not.toHaveTextContent('Repeats')
-      expect(panel.querySelector('footer')).toBeNull()
+      expect(panel).toHaveTextContent('Category')
+      expect(panel).not.toHaveTextContent('Card')
+      expect(panel).not.toHaveTextContent('Note')
+    })
+
+    it('shows an installment plan’s month as one instalment, numbered, on its card', async () => {
+      useCatalogStore.setState({ creditCards: [NUBANK_CARD] })
+      usePlanningStore.setState({
+        installments: [
+          makeInstallment({
+            id: 'laptop' as Uuid,
+            name: 'Laptop',
+            cardId: NUBANK,
+            startMonth: m('2026-10'),
+            amountPerInstallment: 20000 as Cents,
+          }),
+        ],
+      })
+      const { user } = render(<MonthlyViewScreen month={DECEMBER} />, { locale: 'pt-BR' })
+
+      await user.click(screen.getByTestId('month-group-card').querySelector('button')!)
+      await user.click(screen.getByRole('button', { name: 'Detalhes de Laptop' }))
+      const panel = await screen.findByTestId('entry-info')
+      expect(panel).toHaveTextContent(/Valor\s*R\$\s?200,00/)
+      expect(panel).toHaveTextContent('Parcela3 de 12')
+      expect(panel).toHaveTextContent('CartãoNubank')
+      expect(panel).not.toHaveTextContent('Data')
     })
   })
 })

@@ -296,6 +296,12 @@
     "info": {
       "description": "The details of this entry.",
       "amount": "Amount",
+      "date": "Date",
+      "category": "Category",
+      "card": "Card",
+      "installment": "Installment",
+      "installmentOf": "{number} of {total}",
+      "note": "Note",
       "repeats": "Repeats",
       "repeatsDay": "Every month on day {day}",
       "since": "Since",

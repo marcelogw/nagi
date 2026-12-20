@@ -296,6 +296,12 @@
     "info": {
       "description": "Os detalhes deste lançamento.",
       "amount": "Valor",
+      "date": "Data",
+      "category": "Categoria",
+      "card": "Cartão",
+      "installment": "Parcela",
+      "installmentOf": "{number} de {total}",
+      "note": "Nota",
       "repeats": "Repete",
       "repeatsDay": "Todo dia {day}",
       "since": "Desde",

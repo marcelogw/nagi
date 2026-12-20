@@ -166,7 +166,12 @@ export function MonthlyViewScreen({ month }: MonthlyViewScreenProps) {
     </Button>
   )
 
-  const InfoIcon = infoShown ? display(rowFields(infoShown.row).categoryId).Icon : undefined
+  const infoCategory = infoShown ? display(rowFields(infoShown.row).categoryId) : undefined
+  const InfoIcon = infoCategory?.Icon
+  const infoCard =
+    infoShown?.kind === 'expense' && rowCardId(infoShown.row) !== undefined
+      ? cardName(infoShown.row)
+      : null
 
   return (
     <div className="flex flex-col gap-5" data-testid="monthly-view" data-month={month}>
@@ -235,6 +240,8 @@ export function MonthlyViewScreen({ month }: MonthlyViewScreenProps) {
         }}
         row={infoShown?.row ?? null}
         icon={InfoIcon ? <InfoIcon aria-hidden className="size-icon-md" /> : null}
+        category={infoCategory?.label ?? ''}
+        card={infoCard}
       />
     </div>
   )
