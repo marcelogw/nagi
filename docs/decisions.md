@@ -1361,8 +1361,8 @@ bar and percent, and in place of the coral seal ("Goal reached — target
 complete.") a neutral note reads "Marked as done before reaching the target." /
 "Concluída antes de atingir o objetivo."; the list row reads "Completed"
 without coral. Coral stays a target actually met. Completing takes one click,
-with no confirmation, and nothing on /goals reactivates a goal yet — both
-questions for the same answer.
+with no confirmation; since #176 its toast offers Undo ("Completing a goal can
+be undone").
 
 The English reads "Was due" rather than "Overdue since" because the month it
 names is the deadline, not the first month late. All of it lives in
@@ -1375,9 +1375,10 @@ _2026-12-21 · to confirm with the maintainer_
 `GoalsScreen` and `domain/goal-list.ts` (#175), where `metas.card.html` left a
 choice open:
 
-- **"New goal", "Save", Edit and History are not drawn yet.** They open the
-  forms and the detail of #176 and #177; a button that does nothing would look
-  final. Each is a handler the screen does not pass yet.
+- **"Save" and History are not drawn yet.** They open the contribution form
+  and the detail that later cards build; a button that does nothing would
+  look final. Each is a handler the screen does not pass yet. "New goal" and
+  Edit open the goal form since #176.
 - **With no goals, the summary and the filter are hidden** and the empty state
   stands alone — a summary of nothing and a filter over nothing say nothing.
 - **Percentages round down**, clamped to 0–100, so an open goal never reads
@@ -1393,6 +1394,42 @@ choice open:
   `color-mix(in oklab, var(--primary) 30%, var(--surface))`, which follows
   the dark theme on its own. The bars grow in with `animate-grow-x`, and not
   at all under reduced motion.
+
+### The goal form
+
+_2026-12-21 · to confirm with the maintainer_
+
+`GoalFormDialog` and `domain/goal-form.ts` (#176), from `metas.card.html`'s
+`openModal`, where the mockup left a choice open:
+
+- **No colour on the form.** `Goal.color` is required, but nothing in the
+  design draws it — not the form, not the card, not the tile. A new goal is
+  stored with `GOAL_DEFAULT_COLOR` (the category palette's blue) and an edit
+  keeps the stored one. Whether the field should go is the open question.
+- **Errors show after the first save attempt**, under each field, as the entry
+  form's do, rather than the mockup's silently disabled button, which never
+  says what is missing.
+- **A deadline before the current month is refused** — "The deadline cannot be
+  before {month}." — except the one the goal already has, so an overdue goal
+  can be renamed without being moved (`editGoal`'s rule). A new goal starts at
+  December of the current year, the mockup's default; the year is typed, four
+  digits.
+- **The icons are the mockup's twenty, less `ring`**, which lucide does not
+  have; its `home` and `palmtree` are lucide's `house` and `tree-palm`. Ten
+  columns, no search field — `IconPicker` takes both.
+- **A sheet below the breakpoint**, the drawn modal above, like every form.
+- **"Change deadline"** on an overdue goal opens the same form with focus on
+  the deadline.
+- **Saving shows the mockup's toast**, "Goal created" / "Goal updated".
+
+### Completing a goal can be undone
+
+_2026-12-21 · recommended option, to confirm with the maintainer_
+
+Completing a goal takes one click, with no confirmation, so its toast —
+"“{name}” marked as done" — carries Undo, which reactivates it (the toast
+pattern the entry delete uses). A "Reactivate" action in the goal's detail is
+#177's. Nothing else on /goals reactivates a goal.
 
 ---
 

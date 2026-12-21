@@ -2,12 +2,13 @@
 import { expect, test, type Page } from '@playwright/test'
 
 /**
- * /goals — card #175: the summary, the goals as cards and as a list, the
- * filter, the sort, an overdue goal, and delete with confirmation.
+ * /goals — cards #175 and #176: the summary, the goals as cards and as a
+ * list, the filter, the sort, an overdue goal, the goal form, and delete
+ * with confirmation.
  *
- * Goals cannot be created from the UI until #176, so each test writes them
- * straight into IndexedDB in the shape the stores persist, then loads the
- * screen. The clock is pinned to 16 July 2026, the month the mockup's data
+ * Savings into a goal cannot be entered from /goals yet, so most tests write
+ * goals and entries straight into IndexedDB in the shape the stores persist,
+ * then load the screen. The clock is pinned to 16 July 2026, the month the mockup's data
  * is read in.
  */
 
@@ -223,4 +224,65 @@ test('deleting a goal asks first, then removes it', async ({ page }) => {
   await expect(page.getByTestId('goal-card-trip')).toHaveCount(0)
   await expect(page.getByTestId('goals-summary')).toContainText('across 4 goals')
   await expect(page.getByRole('heading', { level: 2, name: 'Goals' })).toBeFocused()
+})
+
+test('a goal is created from "New goal" and survives a reload', async ({ page }) => {
+  await page.goto('/goals')
+  await page.getByTestId('goals-new').click()
+  const form = page.getByRole('dialog', { name: 'New goal' })
+  await expect(form.getByTestId('goal-name')).toBeFocused()
+  await form.getByTestId('goal-name').fill('Year-end trip')
+  await form.getByTestId('goal-target').fill('9000')
+  await form.getByTestId('goal-deadline-month').click()
+  await page.getByRole('option', { name: 'Nov' }).click()
+  await form.getByRole('button', { name: 'plane' }).click()
+  await page.getByTestId('goal-form-save').click()
+
+  await expect(form).toHaveCount(0)
+  await expect(page.getByTestId('toast')).toContainText('Goal created')
+  const card = page.locator('[data-testid^="goal-card-"]')
+  await expect(card).toHaveCount(1)
+  await expect(card).toContainText('Year-end trip')
+  await expect(card).toContainText('Deadline · November 2026')
+
+  await page.reload()
+  await expect(page.locator('[data-testid^="goal-card-"]')).toContainText('of R$9,000.00')
+})
+
+test('the form refuses a past deadline and an empty target', async ({ page }) => {
+  await page.goto('/goals')
+  await page.getByTestId('goals-new').click()
+  const form = page.getByRole('dialog', { name: 'New goal' })
+  await form.getByTestId('goal-name').fill('Late')
+  await form.getByTestId('goal-deadline-month').click()
+  await page.getByRole('option', { name: 'Jun' }).click()
+  await page.getByTestId('goal-form-save').click()
+
+  await expect(form).toContainText('Enter how much the goal needs.')
+  await expect(form).toContainText('The deadline cannot be before Jul 2026.')
+  await expect(form.getByTestId('goal-target')).toBeFocused()
+})
+
+test('an overdue goal gets a new deadline from "Change deadline"', async ({ page }) => {
+  await seed(page)
+  const course = page.getByTestId('goal-card-course')
+  await course.getByRole('button', { name: 'Change deadline' }).click()
+  const form = page.getByRole('dialog', { name: 'Edit goal' })
+  await expect(form.getByTestId('goal-deadline-month')).toBeFocused()
+  await form.getByTestId('goal-deadline-month').click()
+  await page.getByRole('option', { name: 'Dec' }).click()
+  await page.getByTestId('goal-form-save').click()
+
+  await expect(course).not.toHaveAttribute('data-status', 'overdue')
+  await expect(course).toContainText('Deadline · December 2026')
+  await expect(page.getByTestId('toast')).toContainText('Goal updated')
+})
+
+test('completing a goal can be undone from its toast', async ({ page }) => {
+  await seed(page)
+  const course = page.getByTestId('goal-card-course')
+  await course.getByRole('button', { name: 'Mark as done' }).click()
+  await expect(course).toHaveAttribute('data-status', 'completed')
+  await page.getByTestId('toast').getByRole('button', { name: 'Undo' }).click()
+  await expect(course).toHaveAttribute('data-status', 'overdue')
 })
