@@ -131,6 +131,71 @@ describe('MonthlyViewScreen', () => {
     expect(screen.queryByTestId('monthly-view-income-empty')).toBeNull()
   })
 
+  describe('the month summary', () => {
+    it('sums every row of the month, a rule’s and an installment’s included', () => {
+      useLedgerStore.setState({
+        incomes: {
+          [DECEMBER]: [
+            makeIncome({
+              id: 'i1' as Uuid,
+              month: DECEMBER,
+              date: '2026-12-05' as IsoDate,
+              amount: 940000 as Cents,
+              categoryId: cat('salary'),
+            }),
+          ],
+        },
+        expenses: { [DECEMBER]: [expense('e1', 'Groceries', 146000, 'groceries')] },
+        savingsEntries: {
+          [DECEMBER]: [
+            saved('s1', 'Reserve', 150000, 'objectives'),
+            saved('s2', 'Trip', 50000, 'objectives', { confirmed: false }),
+          ],
+        },
+        recurrences: [RENT],
+      })
+      usePlanningStore.setState({
+        installments: [
+          makeInstallment({
+            cardId: NUBANK,
+            startMonth: m('2026-10'),
+            amountPerInstallment: 20000 as Cents,
+          }),
+        ],
+      })
+      render(<MonthlyViewScreen month={DECEMBER} onMonthChange={noop} />)
+
+      const summary = screen.getByTestId('month-summary')
+      expect(within(summary).getByRole('heading')).toHaveTextContent('Month summary')
+      expect(screen.getByTestId('month-summary-income')).toHaveTextContent('Came inR$9,400.00')
+      // 1,460 groceries + 2,400 rent (the rule) + 200 laptop (instalment 3/12).
+      expect(screen.getByTestId('month-summary-expenses')).toHaveTextContent('R$4,060.00')
+      // Forecast and confirmed alike, as the Guardou column lists them.
+      expect(screen.getByTestId('month-summary-savings')).toHaveTextContent('R$2,000.00')
+      const balance = screen.getByTestId('month-summary-net-balance')
+      expect(balance).toHaveTextContent('Left overR$3,340.00')
+      expect(balance).toHaveAttribute('data-sign', 'positive')
+    })
+
+    it('turns Sobrou red when the month spent and saved more than came in', () => {
+      useLedgerStore.setState({
+        expenses: { [DECEMBER]: [expense('e1', 'Groceries', 51230, 'groceries')] },
+      })
+      render(<MonthlyViewScreen month={DECEMBER} onMonthChange={noop} />, { locale: 'pt-BR' })
+
+      const balance = screen.getByTestId('month-summary-net-balance')
+      expect(balance).toHaveTextContent('Sobrou')
+      expect(balance).toHaveTextContent('512,30')
+      expect(balance).toHaveAttribute('data-sign', 'negative')
+    })
+
+    it('is left out of an empty month, which the empty state takes whole', () => {
+      render(<MonthlyViewScreen month={DECEMBER} onMonthChange={noop} />)
+
+      expect(screen.queryByTestId('month-summary')).toBeNull()
+    })
+  })
+
   describe('the Guardou column', () => {
     it('makes a month holding only savings not empty, its rows under Guardou', () => {
       useLedgerStore.setState({

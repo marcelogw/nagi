@@ -37,6 +37,7 @@ import {
   type ExpenseGroupKind,
 } from '@/domain/monthly-view'
 import { useMonthRows, useMonthSavingsRows } from '@/hooks/use-month-rows'
+import { monthSummary } from '@/domain/totals'
 import { useFormatters } from '@/i18n/formatters'
 import { resolveIcon } from '@/lib/resolve-icon'
 import { cn } from '@/lib/utils'
@@ -45,6 +46,7 @@ import { useLedgerStore } from '@/stores/ledger-store'
 import { CategoryGroupCard } from './CategoryGroupCard'
 import { EntryInfoDialog } from './EntryInfoDialog'
 import { MonthSelect } from './MonthSelect'
+import { MonthSummaryCard } from './MonthSummaryCard'
 
 type MonthlyViewScreenProps = {
   /** The month on screen — the route's param, never store state. */
@@ -99,10 +101,10 @@ export function MonthlyViewRoute() {
  * Cartão / Parcelas (`docs/decisions.md`).
  *
  * The header carries the month selector (`MonthSelect`), offering the
- * month's year up to the horizon. What the anchor draws beyond that has a
- * named owner and is not built here: "Resumo do mês" (EPIC-009, with
- * `domain/totals.ts`) and "Para onde foi o dinheiro" (charts). With the
- * summary rail gone, the two columns take the width it held.
+ * month's year up to the horizon. The right rail holds "Resumo do mês"
+ * (`MonthSummaryCard`, its totals from `domain/totals.ts`); the anchor's
+ * "Para onde foi o dinheiro" under it belongs to the charts and is not built
+ * here.
  *
  * Every row is derived — stored entries, the rules' occurrences and the
  * installment plans' months, `3/12` beside them (`useMonthRows`) — and grouped by `groupByCategory` and `groupExpenses`, so nothing is sorted or
@@ -129,6 +131,10 @@ export function MonthlyViewScreen({ month, onMonthChange }: MonthlyViewScreenPro
     [incomeRows, categories],
   )
   const expenseByKind = useMemo(() => groupExpenses(expenseRows), [expenseRows])
+  const summary = useMemo(
+    () => monthSummary({ income: incomeRows, expense: expenseRows, savings: savingsRows }),
+    [incomeRows, expenseRows, savingsRows],
+  )
   const savingsByCategory = useMemo(
     () => groupByCategory(savingsRows, categories),
     [savingsRows, categories],
@@ -236,7 +242,7 @@ export function MonthlyViewScreen({ month, onMonthChange }: MonthlyViewScreenPro
   const infoSaving = infoTargetShown?.kind === 'savings' ? infoTargetShown.entry : null
 
   return (
-    <div className="flex flex-col gap-5" data-testid="monthly-view" data-month={month}>
+    <div className="flex flex-1 flex-col gap-5" data-testid="monthly-view" data-month={month}>
       <div className="flex flex-col gap-4 wide:flex-row wide:items-start wide:justify-between">
         <div className="flex flex-col gap-1">
           <h2 className="font-heading text-title font-extrabold tracking-tight text-foreground">
@@ -299,39 +305,48 @@ export function MonthlyViewScreen({ month, onMonthChange }: MonthlyViewScreenPro
         // Keyed by month: a group's open and "see all" state belongs to the month it was set in.
         <div
           key={month}
-          className="grid grid-cols-1 items-start gap-4 wide:grid-cols-(--month-columns) wide:grid-rows-(--month-rows)"
+          className="grid flex-1 grid-cols-1 content-start gap-4 wide:grid-cols-(--month-layout) wide:content-stretch wide:gap-0"
         >
-          {/* The DOM — and so the reading and focus order — is Entradas,
-              Despesas, Guardou, which is how the columns stack below 960px
-              (`responsivo.card.html`). From 960px up, grid placement puts
-              Guardou under Entradas behind a divider, as the anchor's
-              two-column layout draws it, and Despesas beside both. */}
-          <Column
-            kind="income"
-            className="wide:col-start-1 wide:row-start-1"
-            groups={incomeGroups}
-            onInfo={setInfoTarget}
-            onEdit={setFormTarget}
-            onDelete={setDeleteTarget}
-          />
-          <Column
-            kind="expense"
-            className="wide:col-start-2 wide:row-span-2 wide:row-start-1"
-            groups={expenseGroups}
-            onInfo={setInfoTarget}
-            onEdit={setFormTarget}
-            onDelete={setDeleteTarget}
-          />
-          {/* pt-1 tops the row gap up to the gap-5 either side of the divider. */}
-          <div className="flex min-w-0 flex-col gap-5 wide:col-start-1 wide:row-start-2 wide:pt-1">
-            <div aria-hidden className="mx-1 hidden h-px bg-border wide:block" />
+          {/* "Resumo do mês": the summary card at the top of the scroll below
+              960px (`responsivo.card.html`), the anchor's right rail from 960px
+              up — on its own tinted ground behind a divider, bled to the edges
+              of <main> as the anchor runs it to the window's. */}
+          <aside className="flex flex-col wide:col-start-2 wide:row-start-1 wide:-mt-5 wide:-mr-6 wide:-mb-6 wide:border-l wide:border-border wide:bg-surface-subtle wide:px-5 wide:pt-5 wide:pb-6">
+            <MonthSummaryCard summary={summary} />
+          </aside>
+          <div className="grid grid-cols-1 items-start gap-4 wide:col-start-1 wide:row-start-1 wide:grid-cols-(--month-columns) wide:grid-rows-(--month-rows) wide:pr-5">
+            {/* The DOM — and so the reading and focus order — is Entradas,
+                Despesas, Guardou, which is how the columns stack below 960px
+                (`responsivo.card.html`). From 960px up, grid placement puts
+                Guardou under Entradas behind a divider, as the anchor's
+                two-column layout draws it, and Despesas beside both. */}
             <Column
-              kind="savings"
-              groups={savingsGroups}
+              kind="income"
+              className="wide:col-start-1 wide:row-start-1"
+              groups={incomeGroups}
               onInfo={setInfoTarget}
               onEdit={setFormTarget}
               onDelete={setDeleteTarget}
             />
+            <Column
+              kind="expense"
+              className="wide:col-start-2 wide:row-span-2 wide:row-start-1"
+              groups={expenseGroups}
+              onInfo={setInfoTarget}
+              onEdit={setFormTarget}
+              onDelete={setDeleteTarget}
+            />
+            {/* pt-1 tops the row gap up to the gap-5 either side of the divider. */}
+            <div className="flex min-w-0 flex-col gap-5 wide:col-start-1 wide:row-start-2 wide:pt-1">
+              <div aria-hidden className="mx-1 hidden h-px bg-border wide:block" />
+              <Column
+                kind="savings"
+                groups={savingsGroups}
+                onInfo={setInfoTarget}
+                onEdit={setFormTarget}
+                onDelete={setDeleteTarget}
+              />
+            </div>
           </div>
         </div>
       )}

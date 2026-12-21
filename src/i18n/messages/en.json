@@ -284,6 +284,14 @@
       "variable": "Variable",
       "card": "Card / Installments"
     },
+    "summary": {
+      "title": "Month summary",
+      "income": "Came in",
+      "expenses": "Spent",
+      "savings": "Saved",
+      "netBalance": "Left over",
+      "subtracted": "− {label}"
+    },
     "groupCount": "({count})",
     "seeAll": "See all {count} →",
     "rowMeta": "{date} · {category}",

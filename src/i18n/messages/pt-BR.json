@@ -284,6 +284,14 @@
       "variable": "Variáveis",
       "card": "Cartão / Parcelas"
     },
+    "summary": {
+      "title": "Resumo do mês",
+      "income": "Entrou",
+      "expenses": "Saiu",
+      "savings": "Guardou",
+      "netBalance": "Sobrou",
+      "subtracted": "− {label}"
+    },
     "groupCount": "({count})",
     "seeAll": "Ver todos os {count} →",
     "rowMeta": "{date} · {category}",

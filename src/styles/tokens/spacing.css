@@ -64,6 +64,9 @@
      the second. The second row is flexible so a tall Despesas grows it, never
      the first — which would open a gap between Entradas and Guardou. */
   --month-rows: auto 1fr;
+  /* The columns beside the "Resumo do mês" rail, which the anchor draws at a
+     fixed 322px — its width, not a step on any scale. */
+  --month-layout: minmax(0, 1fr) 20.125rem; /* 322 */
 
   /* Collapse and expand (design skill §8): a body animates grid-template-rows
      between these two, on a wrapper with overflow hidden and min-height 0. */
