@@ -16,7 +16,7 @@ a new catalogue plus a registry entry and changes nothing in this file.
 | net balance | `netBalance` — what the month leaves |
 | goal | `goal`, `Goal` |
 | goal status | `GoalStatus` — `completed`, `reached`, `overdue`, `on-track`, `behind`. Derived, never stored except `completed` (`Goal.status`) |
-| forecast | `forecast` — a savings entry with `confirmed: false`, money planned but not moved; `forecastTotal` adds those up to a goal's deadline to its confirmed total |
+| forecast | `forecast` — a savings entry with `confirmed: false`, money planned but not moved; `forecastTotal` adds those from the current month up to a goal's deadline to its confirmed total |
 | remaining amount | `remainingAmount` — what the target still lacks from the confirmed total |
 | monthly need | `monthlyNeed` — what to set aside each month to reach a goal by its deadline |
 | objectives | `objectives` — the seeded savings category for money put aside towards a plan. Not `goals`: a `Goal` is its own entity, tracked against a target, and one name means one thing |

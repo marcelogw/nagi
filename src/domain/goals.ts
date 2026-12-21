@@ -4,8 +4,8 @@
  * Pure — the month a status is judged in is passed in, never read from a clock.
  *
  * Progress counts confirmed entries only. The forecast adds the unconfirmed
- * ones dated up to the deadline; it is the progress bar's lighter band and
- * what "on track" is judged on (`docs/decisions.md`, "A goal is on track when
+ * ones dated from the current month up to the deadline; it is the progress
+ * bar's lighter band and what "on track" is judged on (`docs/decisions.md`, "A goal is on track when
  * its forecast reaches the target").
  */
 import type { Goal, SavingsEntry } from './entities'
@@ -30,15 +30,18 @@ export function confirmedTotal(goal: Goal, entries: SavingsEntry[]): Cents {
 }
 
 /**
- * The confirmed total plus the goal's unconfirmed entries up to its deadline
- * — every unconfirmed one when it has none. An unconfirmed entry past the
- * deadline arrives too late to count toward it.
+ * The confirmed total plus the goal's unconfirmed entries from `month` up to
+ * its deadline — with no deadline, from `month` on. An unconfirmed entry past
+ * the deadline arrives too late to count; one in a month already past was
+ * planned and never moved, so it no longer counts either (`docs/decisions.md`,
+ * "A forecast in a past month no longer counts").
  */
-export function forecastTotal(goal: Goal, entries: SavingsEntry[]): Cents {
+export function forecastTotal(goal: Goal, entries: SavingsEntry[], month: Month): Cents {
   const forecast = entries.filter(
     (entry) =>
       entry.goalId === goal.id &&
       !entry.confirmed &&
+      diffMonths(month, entry.month) >= 0 &&
       (goal.deadline === undefined || diffMonths(entry.month, goal.deadline) >= 0),
   )
   return sum([confirmedTotal(goal, entries), ...amountsOf(forecast)])
@@ -66,8 +69,8 @@ export function progress(goal: Goal, entries: SavingsEntry[]): number {
 }
 
 /** The lighter band under the fill: the forecast as a share of the target, 0 to 1. */
-export function forecastProgress(goal: Goal, entries: SavingsEntry[]): number {
-  return shareOfTarget(goal, forecastTotal(goal, entries))
+export function forecastProgress(goal: Goal, entries: SavingsEntry[], month: Month): number {
+  return shareOfTarget(goal, forecastTotal(goal, entries, month))
 }
 
 /**
@@ -102,5 +105,5 @@ export function goalStatus(goal: Goal, entries: SavingsEntry[], month: Month): G
   if (goal.status === 'completed') return 'completed'
   if (confirmedTotal(goal, entries) >= goal.targetAmount) return 'reached'
   if (goal.deadline !== undefined && diffMonths(month, goal.deadline) < 0) return 'overdue'
-  return forecastTotal(goal, entries) >= goal.targetAmount ? 'on-track' : 'behind'
+  return forecastTotal(goal, entries, month) >= goal.targetAmount ? 'on-track' : 'behind'
 }

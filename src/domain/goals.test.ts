@@ -58,13 +58,26 @@ describe('forecastTotal', () => {
       saved(100000, '2026-12', false),
       saved(100000, '2027-01', false),
     ]
-    expect(forecastTotal(goal, entries)).toBe(500000)
+    expect(forecastTotal(goal, entries, m('2026-07'))).toBe(500000)
   })
 
-  it('adds every unconfirmed entry when the goal has no deadline', () => {
+  it('leaves out unconfirmed entries from months already past — planned, never moved', () => {
+    const entries = [
+      saved(300000, '2026-05'),
+      saved(100000, '2026-06', false),
+      saved(100000, '2026-07', false),
+    ]
+    expect(forecastTotal(goal, entries, m('2026-07'))).toBe(400000)
+  })
+
+  it('adds every unconfirmed entry from the month on when the goal has no deadline', () => {
     const open = makeGoal({ deadline: undefined })
-    const entries = [saved(100000, '2026-05'), saved(100000, '2031-01', false)]
-    expect(forecastTotal(open, entries)).toBe(200000)
+    const entries = [
+      saved(100000, '2026-05'),
+      saved(100000, '2026-06', false),
+      saved(100000, '2031-01', false),
+    ]
+    expect(forecastTotal(open, entries, m('2026-07'))).toBe(200000)
   })
 })
 
@@ -82,7 +95,7 @@ describe('progress and forecastProgress', () => {
   it('are shares of the target from confirmed and forecast totals', () => {
     const entries = [saved(300000, '2026-05'), saved(300000, '2026-10', false)]
     expect(progress(goal, entries)).toBe(0.25)
-    expect(forecastProgress(goal, entries)).toBe(0.5)
+    expect(forecastProgress(goal, entries, m('2026-07'))).toBe(0.5)
   })
 
   it('stop at 1 past the target', () => {
@@ -92,7 +105,7 @@ describe('progress and forecastProgress', () => {
   it('read as full for a target of zero, never dividing by it', () => {
     const nothing = makeGoal({ targetAmount: cents(0) })
     expect(progress(nothing, [])).toBe(1)
-    expect(forecastProgress(nothing, [])).toBe(1)
+    expect(forecastProgress(nothing, [], m('2026-07'))).toBe(1)
   })
 })
 
@@ -178,12 +191,17 @@ describe('goalStatus', () => {
     expect(goalStatus(goal, entries, july)).toBe('on-track')
   })
 
+  it('is behind when only a stale, never-confirmed entry would have reached the target', () => {
+    const entries = [saved(600000, '2026-05'), saved(600000, '2026-06', false)]
+    expect(goalStatus(goal, entries, july)).toBe('behind')
+  })
+
   it('is behind when the forecast falls short', () => {
     const entries = [saved(600000, '2026-05'), saved(600000, '2027-01', false)]
     expect(goalStatus(goal, entries, july)).toBe('behind')
   })
 
-  it('judges a goal without a deadline on its whole forecast', () => {
+  it('judges a goal without a deadline on its forecast from the month on', () => {
     const open = makeGoal({ deadline: undefined })
     expect(goalStatus(open, [], july)).toBe('behind')
     expect(goalStatus(open, [saved(1200000, '2031-01', false, open.id)], july)).toBe('on-track')
