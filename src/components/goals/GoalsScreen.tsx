@@ -12,6 +12,7 @@ import {
   GOAL_FILTERS,
   sortGoals,
   type GoalFilter,
+  type GoalView,
   type GoalSort,
 } from '@/domain/goal-list'
 import { currentMonth } from '@/domain/month'
@@ -89,13 +90,8 @@ export function GoalsScreen() {
     return sorted.map((goal) => ({ goal, view: describeGoal(goal, entries, month) }))
   }, [goals, entries, month, filter, sort, locale])
 
-  const contributeView = useMemo(
-    () =>
-      contributeTargetForDisplay
-        ? describeGoal(contributeTargetForDisplay, entries, month)
-        : undefined,
-    [contributeTargetForDisplay, entries, month],
-  )
+  // Frozen as the dialog opens: the save it makes must not redraw it while it animates out.
+  const [contributeView, setContributeView] = useState<GoalView | undefined>(undefined)
 
   function handleComplete(goal: Goal) {
     completeGoal(goal.id)
@@ -212,7 +208,10 @@ export function GoalsScreen() {
                   goal={goal}
                   view={goalView}
                   handlers={{
-                    onContribute: () => setContributeTarget(goal),
+                    onContribute: () => {
+                      setContributeView(goalView)
+                      setContributeTarget(goal)
+                    },
                     onEdit: () => setFormTarget({ goal, focus: 'name' }),
                     onChangeDeadline: () => setFormTarget({ goal, focus: 'deadline' }),
                     onDelete: () => setDeleteTarget(goal),

@@ -150,7 +150,7 @@ describe('GoalsScreen', () => {
     ).toBeInTheDocument()
   })
 
-  it('draws no button for the history that is not built yet', () => {
+  it('draws Save but no button for the history that is not built yet', () => {
     render(<GoalsScreen />)
 
     const reserve = screen.getByTestId('goal-card-reserve')

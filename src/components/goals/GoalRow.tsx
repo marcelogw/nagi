@@ -35,7 +35,11 @@ export function GoalRow({ goal, view, handlers }: GoalRowProps) {
       <GoalTile icon={goal.icon} done={view.reachedTarget} />
 
       <div className="flex min-w-0 flex-1 flex-col gap-0.5 wide:w-50 wide:flex-none">
-        <span className="truncate font-heading text-body font-bold text-foreground">
+        <span
+          id={`goal-name-${goal.id}`}
+          tabIndex={-1}
+          className="truncate font-heading text-body font-bold text-foreground outline-none"
+        >
           {goal.name}
         </span>
         <span className="flex items-center gap-1.5 text-caption text-foreground-subtle">

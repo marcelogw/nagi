@@ -172,8 +172,12 @@ function ContributionForm({
     setValues((current) => ({ ...current, ...changes }))
   }
 
+  // The sheet stays clickable while it animates out: a second click must not save twice.
+  const savedRef = useRef(false)
+
   function handleSubmit(event: FormEvent) {
     event.preventDefault()
+    if (savedRef.current) return
     setSubmitted(true)
     if (!result.ok) {
       amountRef.current?.focus()
@@ -182,6 +186,7 @@ function ContributionForm({
     // The date is read again at save time: a form left open past midnight saves today.
     const saved = validateContribution(values, goal, categories, today())
     if (!saved.ok) return
+    savedRef.current = true
     createSavingsEntry(saved.draft)
     const amount = format.currency(saved.draft.amount)
     showToast({
