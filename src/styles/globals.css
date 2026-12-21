@@ -203,6 +203,7 @@
   --color-primary-foreground: var(--primary-foreground);
   --color-primary-text: var(--primary-text);
   --color-primary-tint: var(--primary-tint);
+  --color-primary-forecast: var(--primary-forecast);
 
   --color-success: var(--success);
   --color-success-text: var(--success-text);
@@ -389,6 +390,11 @@
      motion reuses the -fast fades. */
   --animate-toast-in: toast-in var(--duration-base) var(--ease-settle) both;
   --animate-toast-out: toast-out var(--duration-base) var(--ease-settle) both;
+
+  /* Progress draws in, design skill §8: the one long duration, only for data
+     that grows. A bar scales out from its leading edge; reduced motion skips
+     it (`motion-reduce:animate-none`), the bar simply being there. */
+  --animate-grow-x: grow-x var(--duration-slower) var(--ease-settle) both;
 }
 
 /* The one keyframe of the shell. `@keyframes` has no utility form — this is the
@@ -398,6 +404,15 @@
   from {
     opacity: 0;
     transform: translateY(var(--space-2));
+  }
+}
+
+/* A progress bar's fill and band, scaling out from the leading edge — the
+   element carries `origin-left`, which is the edge a right-to-left locale
+   would flip with `origin-right`. */
+@keyframes grow-x {
+  from {
+    transform: scaleX(0);
   }
 }
 

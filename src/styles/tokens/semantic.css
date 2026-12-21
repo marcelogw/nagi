@@ -41,6 +41,10 @@
   --primary-foreground: oklch(0.99 0 0);
   --primary-text: var(--blue-700); /* azul como TEXTO sobre --primary-tint (AA) — ver nota abaixo */
   --primary-tint: var(--blue-050); /* icon chips, subtle bg */
+  /* A goal's forecast band under its progress fill (ui-kit/metas.card.html):
+     the brand blue a third strength over the card. Derived, so .dark gets its
+     own from its own --primary and --surface without a second line. */
+  --primary-forecast: color-mix(in oklab, var(--primary) 30%, var(--surface));
 
   /* Success (teal) */
   --success: var(--teal-500); /* FILLS / large-bold / data-viz — NÃO para conteúdo dentro do tint */

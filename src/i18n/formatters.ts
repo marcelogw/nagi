@@ -170,6 +170,13 @@ export function useFormatters() {
     /** A weekday's full name — the `abbr` a screen reader reads for a calendar column. */
     weekdayLong: (date: IsoDate) => format.dateTime(isoDateToDate(date), { weekday: 'long' }),
 
+    /**
+     * A whole percent, 0 to 100, as the locale writes one — `65%`, `65 %`.
+     * The caller has already rounded (`wholePercent`), so no digits follow.
+     */
+    percent: (whole: number) =>
+      format.number(whole / 100, { style: 'percent', maximumFractionDigits: 0 }),
+
     /** Words joined as the locale lists them — `name and day`, `nome e dia`. */
     list: (items: readonly string[]) => format.list(items, { type: 'conjunction' }),
   }
