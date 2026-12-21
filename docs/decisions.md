@@ -1504,10 +1504,9 @@ same parts as the other two:
 
 - **Placement.** From 960px up, under Entradas behind a divider — the
   anchor's two-column layout. Below it, after Despesas, the order
-  `responsivo.card.html` stacks them in. Below 960px that order is visual
-  only (`order-last`): keyboard and screen-reader order stay Entradas →
-  Guardou → Despesas. Open: a grid placement that puts the DOM in the narrow
-  order instead.
+  `responsivo.card.html` stacks them in. The DOM is in that narrow order, so
+  keyboard and screen-reader order match it at every width; grid placement
+  draws the wide layout (#177).
 - **Rows.** Every savings entry of the month, grouped by category in the
   catalogue's order, a group's total beside it; the amount in
   `--primary-text`, the head in the primary tint with `piggy-bank`. A row's
@@ -1524,6 +1523,41 @@ same parts as the other two:
   waits for `domain/totals.ts` (EPIC-009).
 
 ---
+
+### A goal's history
+
+_2026-12-21 · to confirm with the maintainer_
+
+"Movimentações · {name}" (`ui-kit/metas.card.html`, `openHistorico`), built
+from `ModalSheet` like the other read-only panels (card #177):
+
+- **Addressable.** `/goals/$goalId` opens it over /goals — a child route of
+  the lazy goals route, marked `staticData.overlay` so the shell does not
+  cross-fade the screen under it, and filter, sort and view survive.
+  Closing goes back a step when it was opened in the app, and replaces the
+  URL with /goals when it came from a link. An id that names no goal lands
+  on /goals with no message.
+- **What a movement is.** A confirmed savings entry linked to the goal —
+  exactly what the card's saved total counts, so the panel's "{n}
+  contributions · {amount} saved" always matches the card. Forecasts are
+  plans and are not listed.
+- **Where it is stored.** The movements summed by trimmed `location`,
+  largest first, a tie by name. The return shown is the one most recently
+  noted for that place (the mockup's loop happens to keep the oldest).
+  Money saved with no place is a place of its own, "No place given" /
+  "Sem local informado". With no movements the section is not drawn — the
+  mockup would show its label over nothing — and the history says "No
+  movements yet".
+- **Left out of the mockup's row.** Who saved it (Nagi has no household
+  members yet), and the per-movement Edit and Delete: the mockup's Edit is
+  itself "em breve", and Delete there has no confirmation or undo, which
+  every other delete here has. A savings entry is still edited and deleted
+  from its month.
+- **Reactivate.** Not drawn anywhere. A completed goal's history gets a
+  "Reactivate" / "Reativar" button in the footer (outline, full width on the
+  phone sheet); it puts the goal back in progress, toasts "“{name}” is back
+  in progress", and closes the panel.
+- **Width.** The shared modal width (456px), not the mockup's 480px.
 
 ## Open
 
