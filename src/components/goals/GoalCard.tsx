@@ -150,7 +150,7 @@ export function GoalCard({ goal, view, handlers }: GoalCardProps) {
               goal={goal}
               view={view}
               onComplete={handlers.onComplete}
-              onChangeDeadline={handlers.onEdit}
+              onChangeDeadline={handlers.onChangeDeadline}
             />
           </div>
         </>

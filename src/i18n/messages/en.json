@@ -336,7 +336,8 @@
     "screen": {
       "title": "Goals",
       "subtitle": "How much you have put aside for each goal — and how the forecast looks.",
-      "count": "{count, plural, one {# goal} other {# goals}}"
+      "count": "{count, plural, one {# goal} other {# goals}}",
+      "new": "New goal"
     },
     "filter": {
       "label": "Filter goals",
@@ -422,6 +423,38 @@
       "body": "The goal is removed. The money already saved stays in your entries — only the tracking of the goal goes.",
       "cancel": "Cancel",
       "confirm": "Delete"
+    },
+    "form": {
+      "createTitle": "New goal",
+      "editTitle": "Edit goal",
+      "description": "Name the goal, how much it needs and, if it has one, by when.",
+      "nameLabel": "Goal name",
+      "namePlaceholder": "e.g. End-of-year trip",
+      "targetLabel": "Target amount",
+      "deadlineLabel": "Deadline",
+      "noDeadline": "No deadline",
+      "deadlineMonth": "Deadline month",
+      "deadlineYear": "Deadline year",
+      "iconLabel": "Icon",
+      "cancel": "Cancel",
+      "create": "Create goal",
+      "save": "Save",
+      "errors": {
+        "nameRequired": "Give the goal a name.",
+        "targetRequired": "Enter how much the goal needs.",
+        "targetUnreadable": "Enter an amount like {example}.",
+        "targetNotPositive": "The target must be more than zero.",
+        "yearUnreadable": "Enter the year with four digits.",
+        "deadlinePast": "The deadline cannot be before {month}."
+      },
+      "toast": {
+        "created": "Goal created",
+        "updated": "Goal updated"
+      }
+    },
+    "completed": {
+      "toast": "“{name}” marked as done",
+      "undo": "Undo"
     }
   }
 }

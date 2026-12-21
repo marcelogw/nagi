@@ -1,8 +1,9 @@
-import { Target } from 'lucide-react'
+import { CheckCircle2, Plus, Target } from 'lucide-react'
 import { useMemo, useRef, useState } from 'react'
 import { useLocale, useTranslations } from 'use-intl'
 import { SegmentedControl } from '@/components/forms/SegmentedControl'
 import { EmptyState } from '@/components/states/EmptyState'
+import { Button } from '@/components/ui/button'
 import type { Goal } from '@/domain/entities'
 import {
   describeGoal,
@@ -16,9 +17,11 @@ import {
 import { currentMonth } from '@/domain/month'
 import { useLedgerStore } from '@/stores/ledger-store'
 import { usePlanningStore } from '@/stores/planning-store'
+import { useToastStore } from '@/stores/toast-store'
 import { cn } from '@/lib/utils'
 import { DeleteGoalDialog } from './DeleteGoalDialog'
 import { GoalCard } from './GoalCard'
+import { GoalFormDialog, type GoalFormFocus } from './GoalFormDialog'
 import { useGoalLabels } from './goalLabels'
 import { GoalRow } from './GoalRow'
 import { GoalsSummaryCard } from './GoalsSummaryCard'
@@ -26,13 +29,12 @@ import { GoalsToolbar, type GoalsView } from './GoalsToolbar'
 
 /**
  * /goals — `ui-kit/metas.card.html`: the summary, the goals as cards or a
- * list with their progress and forecast band, a filter and a sort, and
- * delete with confirmation.
+ * list with their progress and forecast band, a filter and a sort, "New
+ * goal" and Edit on the goal form, and delete with confirmation.
  *
- * The mockup's "New goal", "Save", Edit and the history open forms and a
- * detail that #176 and #177 build. Until then their buttons are not drawn:
- * a button that does nothing would look final. `GoalHandlers` already takes
- * them, so wiring one in is passing a handler.
+ * The mockup's "Save" and history open the contribution form and the detail
+ * that later cards build; until then their buttons are not drawn — a button
+ * that does nothing would look final. `GoalHandlers` already takes them.
  *
  * Filter, sort and view are screen state, not URL state: none of them
  * changes what the screen is about, only how it is laid out.
@@ -45,6 +47,8 @@ export function GoalsScreen() {
 
   const goals = usePlanningStore((state) => state.goals)
   const completeGoal = usePlanningStore((state) => state.completeGoal)
+  const reactivateGoal = usePlanningStore((state) => state.reactivateGoal)
+  const showToast = useToastStore((state) => state.show)
   const deleteGoal = usePlanningStore((state) => state.deleteGoal)
   const savingsByMonth = useLedgerStore((state) => state.savingsEntries)
 
@@ -52,6 +56,8 @@ export function GoalsScreen() {
   const [sort, setSort] = useState<GoalSort>('deadline')
   const [view, setView] = useState<GoalsView>('cards')
   const [deleteTarget, setDeleteTarget] = useState<Goal | null>(null)
+  // `goal: undefined` is "New goal".
+  const [formTarget, setFormTarget] = useState<{ goal?: Goal; focus: GoalFormFocus } | null>(null)
   const headingRef = useRef<HTMLHeadingElement>(null)
 
   // A closing dialog stays mounted for its exit animation, so it reads its
@@ -59,6 +65,9 @@ export function GoalsScreen() {
   const lastDeleteTargetRef = useRef<Goal | null>(null)
   if (deleteTarget) lastDeleteTargetRef.current = deleteTarget
   const deleteTargetForDisplay = deleteTarget ?? lastDeleteTargetRef.current
+  const lastFormTargetRef = useRef<{ goal?: Goal; focus: GoalFormFocus } | null>(null)
+  if (formTarget) lastFormTargetRef.current = formTarget
+  const formTargetForDisplay = formTarget ?? lastFormTargetRef.current
 
   const entries = useMemo(() => Object.values(savingsByMonth).flat(), [savingsByMonth])
   const summary = useMemo(() => goalsSummary(goals, entries, month), [goals, entries, month])
@@ -76,6 +85,13 @@ export function GoalsScreen() {
 
   function handleComplete(goal: Goal) {
     completeGoal(goal.id)
+    // Completing takes one click, so it can be taken back
+    // (`docs/decisions.md`, "Completing a goal can be undone").
+    showToast({
+      message: t('completed.toast', { name: goal.name }),
+      icon: CheckCircle2,
+      action: { label: t('completed.undo'), run: () => reactivateGoal(goal.id) },
+    })
     // The button that did it is gone with the overdue notice. Focus goes to
     // the goal's name, or to the screen's heading when the filter hid it.
     setTimeout(() => {
@@ -109,17 +125,28 @@ export function GoalsScreen() {
           </h2>
           <p className="text-body text-foreground-muted">{t('screen.subtitle')}</p>
         </div>
-        {goals.length > 0 ? (
-          <div className="whitespace-nowrap wide:w-fit">
-            <SegmentedControl
-              options={filterOptions}
-              value={filter}
-              onChange={setFilter}
-              label={t('filter.label')}
-              data-testid="goals-filter"
-            />
-          </div>
-        ) : null}
+        <div className="flex flex-wrap items-center gap-3">
+          {goals.length > 0 ? (
+            <div className="whitespace-nowrap wide:w-fit">
+              <SegmentedControl
+                options={filterOptions}
+                value={filter}
+                onChange={setFilter}
+                label={t('filter.label')}
+                data-testid="goals-filter"
+              />
+            </div>
+          ) : null}
+          <Button
+            type="button"
+            size="default"
+            data-testid="goals-new"
+            onClick={() => setFormTarget({ focus: 'name' })}
+          >
+            <Plus aria-hidden className="size-icon-sm" />
+            {t('screen.new')}
+          </Button>
+        </div>
       </div>
 
       {goals.length === 0 ? (
@@ -163,6 +190,8 @@ export function GoalsScreen() {
                   goal={goal}
                   view={goalView}
                   handlers={{
+                    onEdit: () => setFormTarget({ goal, focus: 'name' }),
+                    onChangeDeadline: () => setFormTarget({ goal, focus: 'deadline' }),
                     onDelete: () => setDeleteTarget(goal),
                     onComplete: () => handleComplete(goal),
                   }}
@@ -172,6 +201,17 @@ export function GoalsScreen() {
           )}
         </>
       )}
+
+      <GoalFormDialog
+        // A new key per target: the form reads its values once, on mount.
+        key={formTargetForDisplay?.goal?.id ?? 'new'}
+        open={formTarget !== null}
+        onOpenChange={(open) => {
+          if (!open) setFormTarget(null)
+        }}
+        goal={formTargetForDisplay?.goal}
+        focus={formTargetForDisplay?.focus}
+      />
 
       <DeleteGoalDialog
         goalName={deleteTargetForDisplay?.name ?? ''}

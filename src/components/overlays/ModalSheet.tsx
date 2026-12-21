@@ -1,4 +1,4 @@
-import { useRef, type ReactNode } from 'react'
+import { useRef, type ReactNode, type RefObject } from 'react'
 import { XIcon } from 'lucide-react'
 import { Dialog as DialogPrimitive } from 'radix-ui'
 import { useTranslations } from 'use-intl'
@@ -21,6 +21,11 @@ type ModalSheetProps = {
   compactFooter?: ReactNode
   /** Drawn before the title — the info panel's category tile. */
   leading?: ReactNode
+  /**
+   * The field focus lands on when the dialog opens. Left out, Radix's own
+   * choice: the first focusable element, which is the ✕.
+   */
+  initialFocus?: RefObject<HTMLElement | null>
   children: ReactNode
   'data-testid'?: string
 }
@@ -49,6 +54,7 @@ export function ModalSheet({
   footer,
   compactFooter,
   leading,
+  initialFocus,
   children,
   'data-testid': testId,
 }: ModalSheetProps) {
@@ -63,9 +69,13 @@ export function ModalSheet({
         <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-scrim state-open:animate-fade-in state-closed:animate-fade-out motion-reduce:state-open:animate-fade-in-fast motion-reduce:state-closed:animate-fade-out-fast" />
         <DialogPrimitive.Content
           data-testid={testId}
-          onOpenAutoFocus={() => {
+          onOpenAutoFocus={(event) => {
             opener.current =
               document.activeElement instanceof HTMLElement ? document.activeElement : null
+            if (initialFocus?.current) {
+              event.preventDefault()
+              initialFocus.current.focus()
+            }
           }}
           onCloseAutoFocus={(event) => {
             event.preventDefault()

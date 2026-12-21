@@ -8,6 +8,7 @@ import { messagesFor } from '@/i18n/locales'
 import { useLedgerStore } from '@/stores/ledger-store'
 import { usePlanningStore } from '@/stores/planning-store'
 import { useSettingsStore } from '@/stores/settings-store'
+import { useToastStore } from '@/stores/toast-store'
 import { render, screen, waitFor, within } from '@/test/render'
 import { GoalsScreen } from './GoalsScreen'
 
@@ -148,13 +149,13 @@ describe('GoalsScreen', () => {
     ).toBeInTheDocument()
   })
 
-  it('draws no button for the forms and history that are not built yet', () => {
+  it('draws no button for the contribution and history that are not built yet', () => {
     render(<GoalsScreen />)
 
     const reserve = screen.getByTestId('goal-card-reserve')
     expect(within(reserve).queryByRole('button', { name: /^save$/i })).not.toBeInTheDocument()
-    expect(within(reserve).queryByRole('button', { name: /edit/i })).not.toBeInTheDocument()
-    expect(within(reserve).getByTestId('goal-delete-reserve')).toBeInTheDocument()
+    expect(within(reserve).queryByRole('button', { name: /history/i })).not.toBeInTheDocument()
+    expect(within(reserve).getByRole('button', { name: 'Edit Emergency fund' })).toBeInTheDocument()
   })
 
   it('filters the done goals, and says so when none is', async () => {
@@ -198,5 +199,137 @@ describe('GoalsScreen', () => {
     await waitFor(() =>
       expect(screen.getByRole('heading', { level: 2, name: 'Goals' })).toHaveFocus(),
     )
+  })
+
+  describe('the goal form', () => {
+    const goal = (id: string) => usePlanningStore.getState().goals.find((g) => g.id === id)
+
+    it('creates a goal from "New goal", with the picked icon and deadline', async () => {
+      const { user } = render(<GoalsScreen />)
+
+      await user.click(screen.getByTestId('goals-new'))
+      const form = screen.getByRole('dialog', { name: 'New goal' })
+      expect(within(form).getByTestId('goal-name')).toHaveFocus()
+
+      await user.type(within(form).getByTestId('goal-name'), '  Trip  ')
+      await user.type(within(form).getByTestId('goal-target'), '9000')
+      await user.clear(within(form).getByTestId('goal-deadline-year'))
+      await user.type(within(form).getByTestId('goal-deadline-year'), '2027')
+      await user.click(within(form).getByRole('button', { name: 'plane' }))
+      await user.click(screen.getByTestId('goal-form-save'))
+
+      const created = usePlanningStore.getState().goals.find((g) => g.name === 'Trip')
+      expect(created).toMatchObject({
+        icon: 'plane',
+        targetAmount: 900000,
+        deadline: '2027-12',
+        status: 'active',
+      })
+      await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+      expect(useToastStore.getState().toasts.at(-1)?.message).toBe('Goal created')
+    })
+
+    it('saves nothing until the form is right, and says why', async () => {
+      const { user } = render(<GoalsScreen />)
+
+      await user.click(screen.getByTestId('goals-new'))
+      await user.click(screen.getByTestId('goal-form-save'))
+
+      const form = screen.getByRole('dialog', { name: 'New goal' })
+      const copy = messagesFor('en').goals.form.errors
+      expect(form).toHaveTextContent(copy.nameRequired)
+      expect(form).toHaveTextContent(copy.targetRequired)
+      expect(usePlanningStore.getState().goals).toHaveLength(3)
+    })
+
+    it('refuses a deadline before the current month', async () => {
+      const { user } = render(<GoalsScreen />)
+
+      await user.click(screen.getByTestId('goals-new'))
+      const form = screen.getByRole('dialog', { name: 'New goal' })
+      await user.type(within(form).getByTestId('goal-name'), 'Late')
+      await user.type(within(form).getByTestId('goal-target'), '100')
+      await user.clear(within(form).getByTestId('goal-deadline-year'))
+      await user.type(within(form).getByTestId('goal-deadline-year'), '2025')
+      await user.click(screen.getByTestId('goal-form-save'))
+
+      expect(form).toHaveTextContent('The deadline cannot be before Jul 2026.')
+      expect(usePlanningStore.getState().goals).toHaveLength(3)
+    })
+
+    it('creates a goal without a deadline', async () => {
+      const { user } = render(<GoalsScreen />)
+
+      await user.click(screen.getByTestId('goals-new'))
+      const form = screen.getByRole('dialog', { name: 'New goal' })
+      await user.type(within(form).getByTestId('goal-name'), 'Someday')
+      await user.type(within(form).getByTestId('goal-target'), '100')
+      await user.click(within(form).getByTestId('goal-no-deadline'))
+      expect(within(form).getByTestId('goal-deadline-year')).toBeDisabled()
+      await user.click(screen.getByTestId('goal-form-save'))
+
+      const created = usePlanningStore.getState().goals.find((g) => g.name === 'Someday')
+      expect(created).toBeDefined()
+      expect(created?.deadline).toBeUndefined()
+    })
+
+    it('edits a goal from its own values, keeping its colour', async () => {
+      const { user } = render(<GoalsScreen />)
+
+      await user.click(screen.getByRole('button', { name: 'Edit Emergency fund' }))
+      const form = screen.getByRole('dialog', { name: 'Edit goal' })
+      const name = within(form).getByTestId('goal-name')
+      expect(name).toHaveValue('Emergency fund')
+      expect(within(form).getByTestId('goal-deadline-year')).toHaveValue('2026')
+
+      await user.clear(name)
+      await user.type(name, 'Rainy day')
+      await user.click(screen.getByTestId('goal-form-save'))
+
+      expect(goal('reserve')).toMatchObject({
+        name: 'Rainy day',
+        color: RESERVE.color,
+        targetAmount: RESERVE.targetAmount,
+        deadline: '2026-12',
+      })
+      expect(useToastStore.getState().toasts.at(-1)?.message).toBe('Goal updated')
+    })
+
+    it('renames an overdue goal without moving its deadline', async () => {
+      const { user } = render(<GoalsScreen />)
+
+      await user.click(screen.getByRole('button', { name: 'Edit Language course' }))
+      const name = within(screen.getByRole('dialog')).getByTestId('goal-name')
+      await user.clear(name)
+      await user.type(name, 'Spanish')
+      await user.click(screen.getByTestId('goal-form-save'))
+
+      expect(goal('course')).toMatchObject({ name: 'Spanish', deadline: '2026-05' })
+    })
+
+    it('opens on the deadline from "Change deadline"', async () => {
+      const { user } = render(<GoalsScreen />)
+
+      const course = screen.getByTestId('goal-card-course')
+      await user.click(within(course).getByRole('button', { name: /change deadline/i }))
+
+      expect(screen.getByTestId('goal-deadline-month')).toHaveFocus()
+    })
+  })
+
+  it('offers to undo completing a goal', async () => {
+    const { user } = render(<GoalsScreen />)
+
+    await user.click(screen.getByRole('button', { name: /mark as done/i }))
+    const toast = useToastStore.getState().toasts.at(-1)
+    expect(toast?.message).toBe('“Language course” marked as done')
+
+    toast?.action?.run()
+    expect(goal('course')).toMatchObject({ status: 'active' })
+    expect(goal('course')?.completedAt).toBeUndefined()
+
+    function goal(id: string) {
+      return usePlanningStore.getState().goals.find((g) => g.id === id)
+    }
   })
 })

@@ -1,7 +1,7 @@
-import { useId, type ComponentPropsWithoutRef, type ReactNode } from 'react'
+import { useId, type ComponentProps, type ReactNode } from 'react'
 import { cn } from '@/lib/utils'
 
-type InputProps = Omit<ComponentPropsWithoutRef<'input'>, 'children'> & {
+type InputProps = Omit<ComponentProps<'input'>, 'children'> & {
   /** Rendered as a real `<label for>`. Omit it only where a surrounding control already names the field. */
   label?: string
   /** A Lucide icon, drawn at `--icon-sm` inside the leading edge of the field. */

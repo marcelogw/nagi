@@ -336,7 +336,8 @@
     "screen": {
       "title": "Metas",
       "subtitle": "Quanto você já juntou para cada objetivo — e como vai a previsão.",
-      "count": "{count, plural, =0 {nenhuma meta} one {# meta} other {# metas}}"
+      "count": "{count, plural, =0 {nenhuma meta} one {# meta} other {# metas}}",
+      "new": "Nova meta"
     },
     "filter": {
       "label": "Filtrar metas",
@@ -422,6 +423,38 @@
       "body": "A meta será removida. O dinheiro já guardado continua nos seus lançamentos — só o acompanhamento do objetivo some.",
       "cancel": "Cancelar",
       "confirm": "Excluir"
+    },
+    "form": {
+      "createTitle": "Nova meta",
+      "editTitle": "Editar meta",
+      "description": "Dê um nome à meta, quanto ela precisa e, se tiver, até quando.",
+      "nameLabel": "Nome da meta",
+      "namePlaceholder": "ex.: Viagem de fim de ano",
+      "targetLabel": "Valor alvo",
+      "deadlineLabel": "Prazo",
+      "noDeadline": "Sem prazo",
+      "deadlineMonth": "Mês do prazo",
+      "deadlineYear": "Ano do prazo",
+      "iconLabel": "Ícone",
+      "cancel": "Cancelar",
+      "create": "Criar meta",
+      "save": "Salvar",
+      "errors": {
+        "nameRequired": "Dê um nome à meta.",
+        "targetRequired": "Informe quanto a meta precisa.",
+        "targetUnreadable": "Informe um valor como {example}.",
+        "targetNotPositive": "O valor alvo precisa ser maior que zero.",
+        "yearUnreadable": "Informe o ano com quatro dígitos.",
+        "deadlinePast": "O prazo não pode ser antes de {month}."
+      },
+      "toast": {
+        "created": "Meta criada",
+        "updated": "Meta atualizada"
+      }
+    },
+    "completed": {
+      "toast": "“{name}” concluída",
+      "undo": "Desfazer"
     }
   }
 }

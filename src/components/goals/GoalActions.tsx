@@ -8,8 +8,10 @@ export type GoalHandlers = {
   onContribute?: () => void
   /** Opens the goal's history (#177). Left out, there is no button. */
   onInfo?: () => void
-  /** Opens the goal form (#176). Left out, there is no button. */
+  /** Opens the goal form. Left out, there is no button. */
   onEdit?: () => void
+  /** Opens the goal form on its deadline — the overdue notice's "Change deadline". */
+  onChangeDeadline?: () => void
   onDelete: () => void
   onComplete: () => void
 }
