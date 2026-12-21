@@ -70,13 +70,19 @@ export type ContributionValues = {
 /**
  * A fresh form: no amount, and the place and return of the goal's latest
  * contribution that named a place — the mockup prefills the last place, and
- * its return with it.
+ * its return with it. Only money actually put away counts: a forecast, or an
+ * entry dated after `today`, is a plan, not where the money is
+ * (`docs/decisions.md`, "The Guardar form prefills from the last real
+ * contribution").
  */
 export function contributionValuesOf(
   goal: Goal,
   entries: readonly SavingsEntry[],
+  today: IsoDate,
 ): ContributionValues {
-  const last = placedEntriesOf(goal, entries)[0]
+  const last = placedEntriesOf(goal, entries).find(
+    (entry) => entry.confirmed && entry.date <= today,
+  )
   return {
     amount: { status: 'empty' },
     location: last?.location?.trim() ?? '',

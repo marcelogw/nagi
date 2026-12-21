@@ -106,7 +106,7 @@ describe('contributionValuesOf', () => {
       placed('a', '2026-03-12', 'Tesouro Selic', { yieldRate: '10,5% a.a.' }),
       placed('b', '2026-06-05', 'Conta Nubank', { yieldRate: '100% CDI' }),
     ]
-    expect(contributionValuesOf(goal, entries)).toEqual({
+    expect(contributionValuesOf(goal, entries, TODAY)).toEqual({
       amount: { status: 'empty' },
       location: 'Conta Nubank',
       yieldRate: '100% CDI',
@@ -118,11 +118,39 @@ describe('contributionValuesOf', () => {
       placed('a', '2026-03-12', 'Tesouro Selic', { yieldRate: '10,5% a.a.' }),
       placed('b', '2026-06-05', 'Conta Nubank'),
     ]
-    expect(contributionValuesOf(goal, entries).yieldRate).toBe('')
+    expect(contributionValuesOf(goal, entries, TODAY).yieldRate).toBe('')
+  })
+
+  it('skips a forecast and an entry dated after today, taking the last real one', () => {
+    const entries = [
+      placed('real', '2026-06-05', 'Conta Nubank', { yieldRate: '100% CDI' }),
+      placed('forecast', '2026-07-01', 'Tesouro Selic', { confirmed: false }),
+      placed('future', '2026-08-01', 'CDB Inter', { yieldRate: '110% CDI' }),
+    ]
+    expect(contributionValuesOf(goal, entries, TODAY)).toMatchObject({
+      location: 'Conta Nubank',
+      yieldRate: '100% CDI',
+    })
+  })
+
+  it('counts a contribution made today', () => {
+    const entries = [placed('today', TODAY, 'Conta Nubank')]
+    expect(contributionValuesOf(goal, entries, TODAY).location).toBe('Conta Nubank')
+  })
+
+  it('starts blank when every placed entry is a forecast or still ahead', () => {
+    const entries = [
+      placed('forecast', '2026-07-01', 'Tesouro Selic', { confirmed: false }),
+      placed('future', '2026-08-01', 'CDB Inter'),
+    ]
+    expect(contributionValuesOf(goal, entries, TODAY)).toMatchObject({
+      location: '',
+      yieldRate: '',
+    })
   })
 
   it('starts blank for a goal with no place yet', () => {
-    expect(contributionValuesOf(goal, [makeSavingsEntry({ goalId: goal.id })])).toEqual({
+    expect(contributionValuesOf(goal, [makeSavingsEntry({ goalId: goal.id })], TODAY)).toEqual({
       amount: { status: 'empty' },
       location: '',
       yieldRate: '',

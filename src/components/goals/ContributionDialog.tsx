@@ -156,7 +156,7 @@ function ContributionForm({
 
   // Read once, as the form opens: the entry this save adds must not move the prefill.
   const [values, setValues] = useState<ContributionValues>(() =>
-    contributionValuesOf(goal, entries),
+    contributionValuesOf(goal, entries, today()),
   )
   const [places] = useState(() => contributionPlaces(goal, entries))
   const chips = useMemo(() => contributionChips(remaining), [remaining])
