@@ -1375,10 +1375,9 @@ _2026-12-21 · to confirm with the maintainer_
 `GoalsScreen` and `domain/goal-list.ts` (#175), where `metas.card.html` left a
 choice open:
 
-- **"Save" and History are not drawn yet.** They open the contribution form
-  and the detail that later cards build; a button that does nothing would
-  look final. Each is a handler the screen does not pass yet. "New goal" and
-  Edit open the goal form since #176.
+- **History is not drawn yet.** It opens the detail a later card builds
+  (#177); a button that does nothing would look final. "New goal" and Edit
+  open the goal form since #176, "Save" the contribution since #178.
 - **With no goals, the summary and the filter are hidden** and the empty state
   stands alone — a summary of nothing and a filter over nothing say nothing.
 - **Percentages round down**, clamped to 0–100, so an open goal never reads
@@ -1482,7 +1481,8 @@ The form's smaller rules, where the mockup left a choice open:
 - As in the goal form, errors show after the first save attempt rather than
   the mockup's disabled button. A blank place or return is left off the entry.
 - The modal is the drawn 456px form width every form here uses, not the
-  mockup's 412px.
+  mockup's 412px, and the amount is the shared `AmountField` at its usual
+  size rather than the mockup's larger figure.
 
 ---
 

@@ -455,6 +455,28 @@
     "completed": {
       "toast": "“{name}” marked as done",
       "undo": "Undo"
+    },
+    "contribution": {
+      "title": "Save for “{name}”",
+      "description": "How much to put into this goal now, where the money is left and, if you like, what it yields.",
+      "progress": "{saved} of {target} · {remaining} to go",
+      "amountLabel": "How much do you want to save now?",
+      "complete": "Complete · {amount}",
+      "locationLabel": "Place",
+      "locationNote": "— where the money will stay",
+      "locationPlaceholder": "e.g. Savings account, Treasury bonds…",
+      "yieldLabel": "Yield",
+      "yieldNote": "— optional, for your own records",
+      "yieldPlaceholder": "e.g. 100% of CDI · 10.5% a year",
+      "cancel": "Cancel",
+      "save": "Save",
+      "errors": {
+        "amountRequired": "Enter how much to save.",
+        "amountUnreadable": "Enter an amount like {example}.",
+        "amountNotPositive": "The amount must be more than zero."
+      },
+      "toast": "{amount} saved into “{name}”",
+      "toastWithLocation": "{amount} saved into “{name}” · {location}"
     }
   }
 }

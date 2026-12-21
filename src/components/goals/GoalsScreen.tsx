@@ -19,6 +19,7 @@ import { useLedgerStore } from '@/stores/ledger-store'
 import { usePlanningStore } from '@/stores/planning-store'
 import { useToastStore } from '@/stores/toast-store'
 import { cn } from '@/lib/utils'
+import { ContributionDialog } from './ContributionDialog'
 import { DeleteGoalDialog } from './DeleteGoalDialog'
 import { GoalCard } from './GoalCard'
 import { GoalFormDialog, type GoalFormFocus } from './GoalFormDialog'
@@ -30,11 +31,12 @@ import { GoalsToolbar, type GoalsView } from './GoalsToolbar'
 /**
  * /goals — `ui-kit/metas.card.html`: the summary, the goals as cards or a
  * list with their progress and forecast band, a filter and a sort, "New
- * goal" and Edit on the goal form, and delete with confirmation.
+ * goal" and Edit on the goal form, "Save" on the contribution form, and
+ * delete with confirmation.
  *
- * The mockup's "Save" and history open the contribution form and the detail
- * that later cards build; until then their buttons are not drawn — a button
- * that does nothing would look final. `GoalHandlers` already takes them.
+ * The mockup's history opens the detail a later card builds (#177); until
+ * then its button is not drawn — a button that does nothing would look
+ * final. `GoalHandlers` already takes it.
  *
  * Filter, sort and view are screen state, not URL state: none of them
  * changes what the screen is about, only how it is laid out.
@@ -58,6 +60,7 @@ export function GoalsScreen() {
   const [deleteTarget, setDeleteTarget] = useState<Goal | null>(null)
   // `goal: undefined` is "New goal".
   const [formTarget, setFormTarget] = useState<{ goal?: Goal; focus: GoalFormFocus } | null>(null)
+  const [contributeTarget, setContributeTarget] = useState<Goal | null>(null)
   const headingRef = useRef<HTMLHeadingElement>(null)
 
   // A closing dialog stays mounted for its exit animation, so it reads its
@@ -68,6 +71,9 @@ export function GoalsScreen() {
   const lastFormTargetRef = useRef<{ goal?: Goal; focus: GoalFormFocus } | null>(null)
   if (formTarget) lastFormTargetRef.current = formTarget
   const formTargetForDisplay = formTarget ?? lastFormTargetRef.current
+  const lastContributeTargetRef = useRef<Goal | null>(null)
+  if (contributeTarget) lastContributeTargetRef.current = contributeTarget
+  const contributeTargetForDisplay = contributeTarget ?? lastContributeTargetRef.current
 
   const entries = useMemo(() => Object.values(savingsByMonth).flat(), [savingsByMonth])
   const summary = useMemo(() => goalsSummary(goals, entries, month), [goals, entries, month])
@@ -82,6 +88,14 @@ export function GoalsScreen() {
     )
     return sorted.map((goal) => ({ goal, view: describeGoal(goal, entries, month) }))
   }, [goals, entries, month, filter, sort, locale])
+
+  const contributeView = useMemo(
+    () =>
+      contributeTargetForDisplay
+        ? describeGoal(contributeTargetForDisplay, entries, month)
+        : undefined,
+    [contributeTargetForDisplay, entries, month],
+  )
 
   function handleComplete(goal: Goal) {
     completeGoal(goal.id)
@@ -198,6 +212,7 @@ export function GoalsScreen() {
                   goal={goal}
                   view={goalView}
                   handlers={{
+                    onContribute: () => setContributeTarget(goal),
                     onEdit: () => setFormTarget({ goal, focus: 'name' }),
                     onChangeDeadline: () => setFormTarget({ goal, focus: 'deadline' }),
                     onDelete: () => setDeleteTarget(goal),
@@ -222,6 +237,23 @@ export function GoalsScreen() {
         // "Change deadline" goes with the overdue notice its save clears.
         fallbackFocus={() =>
           document.getElementById(`goal-name-${formTargetForDisplay?.goal?.id ?? ''}`) ??
+          headingRef.current
+        }
+      />
+
+      <ContributionDialog
+        // A new key per goal: the form reads its prefill once, on mount.
+        key={`contribute-${contributeTargetForDisplay?.id ?? ''}`}
+        open={contributeTarget !== null}
+        onOpenChange={(open) => {
+          if (!open) setContributeTarget(null)
+        }}
+        goal={contributeTargetForDisplay ?? undefined}
+        view={contributeView}
+        entries={entries}
+        // A save can take the goal to its target, which removes its "Save".
+        fallbackFocus={() =>
+          document.getElementById(`goal-name-${contributeTargetForDisplay?.id ?? ''}`) ??
           headingRef.current
         }
       />

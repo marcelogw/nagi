@@ -455,6 +455,28 @@
     "completed": {
       "toast": "“{name}” concluída",
       "undo": "Desfazer"
+    },
+    "contribution": {
+      "title": "Guardar para “{name}”",
+      "description": "Quanto colocar nesta meta agora, onde o dinheiro fica e, se quiser, quanto rende.",
+      "progress": "{saved} de {target} · falta {remaining}",
+      "amountLabel": "Quanto você quer guardar agora?",
+      "complete": "Completar · {amount}",
+      "locationLabel": "Local",
+      "locationNote": "— onde o dinheiro vai ficar",
+      "locationPlaceholder": "ex.: Conta Nubank, Tesouro Selic…",
+      "yieldLabel": "Rendimento",
+      "yieldNote": "— opcional, só para seu controle",
+      "yieldPlaceholder": "ex.: 100% CDI · 10,5% a.a.",
+      "cancel": "Cancelar",
+      "save": "Guardar",
+      "errors": {
+        "amountRequired": "Informe quanto guardar.",
+        "amountUnreadable": "Informe um valor como {example}.",
+        "amountNotPositive": "O valor precisa ser maior que zero."
+      },
+      "toast": "{amount} guardado em “{name}”",
+      "toastWithLocation": "{amount} guardado em “{name}” · {location}"
     }
   }
 }

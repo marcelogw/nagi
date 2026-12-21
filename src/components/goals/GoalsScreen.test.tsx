@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { IsoDate } from '@/domain/date'
 import type { Goal, SavingsEntry } from '@/domain/entities'
 import type { Uuid } from '@/domain/ids'
 import type { Cents } from '@/domain/money'
@@ -149,13 +150,20 @@ describe('GoalsScreen', () => {
     ).toBeInTheDocument()
   })
 
-  it('draws no button for the contribution and history that are not built yet', () => {
+  it('draws no button for the history that is not built yet', () => {
     render(<GoalsScreen />)
 
     const reserve = screen.getByTestId('goal-card-reserve')
-    expect(within(reserve).queryByRole('button', { name: /^save$/i })).not.toBeInTheDocument()
+    expect(within(reserve).getByRole('button', { name: /^save$/i })).toBeInTheDocument()
     expect(within(reserve).queryByRole('button', { name: /history/i })).not.toBeInTheDocument()
     expect(within(reserve).getByRole('button', { name: 'Edit Emergency fund' })).toBeInTheDocument()
+  })
+
+  it('offers no "Save" on a goal that reached its target', () => {
+    render(<GoalsScreen />)
+
+    const laptop = screen.getByTestId('goal-card-laptop')
+    expect(within(laptop).queryByRole('button', { name: /^save$/i })).not.toBeInTheDocument()
   })
 
   it('filters the done goals, and says so when none is', async () => {
@@ -343,5 +351,106 @@ describe('GoalsScreen', () => {
 
     expect(() => toast?.action?.run()).not.toThrow()
     expect(usePlanningStore.getState().goals.map((g) => g.id)).not.toContain('course')
+  })
+  describe('the contribution', () => {
+    const copy = messagesFor('en').goals.contribution
+
+    it('saves a confirmed entry for the goal, dated today, from a quick amount', async () => {
+      const { user } = render(<GoalsScreen />)
+
+      await user.click(
+        within(screen.getByTestId('goal-card-reserve')).getByRole('button', { name: /^save$/i }),
+      )
+      const form = screen.getByRole('dialog', { name: 'Save for “Emergency fund”' })
+      expect(form).toHaveTextContent('R$15,600.00 of R$24,000.00 · R$8,400.00 to go')
+      expect(within(form).getByTestId('contribution-amount')).toHaveFocus()
+      // 8,400 is missing: 100, 250 and 500, and nothing to complete above 2,000.
+      expect(within(form).queryByTestId('contribution-complete')).not.toBeInTheDocument()
+
+      await user.click(within(form).getByRole('button', { name: 'R$250.00' }))
+      await user.type(within(form).getByTestId('contribution-location'), ' Savings account ')
+      await user.click(screen.getByTestId('contribution-save'))
+
+      const july = useLedgerStore.getState().savingsEntries[m('2026-07')] ?? []
+      expect(july.at(-1)).toMatchObject({
+        name: 'Emergency fund',
+        goalId: 'reserve',
+        amount: 25000,
+        date: '2026-07-16',
+        categoryId: 'objectives',
+        confirmed: true,
+        location: 'Savings account',
+      })
+      expect(july.at(-1)).not.toHaveProperty('yieldRate')
+      await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+      expect(useToastStore.getState().toasts.at(-1)?.message).toBe(
+        'R$250.00 saved into “Emergency fund” · Savings account',
+      )
+    })
+
+    it('offers to complete what is missing when it is 2,000 or less', async () => {
+      const { user } = render(<GoalsScreen />)
+
+      await user.click(
+        within(screen.getByTestId('goal-card-course')).getByRole('button', { name: /^save$/i }),
+      )
+      const complete = screen.getByTestId('contribution-complete')
+      expect(complete).toHaveTextContent('Complete · R$1,800.00')
+      await user.click(complete)
+      expect(screen.getByTestId('contribution-amount')).toHaveValue('1,800.00')
+    })
+
+    it('starts on the last place and its yield, and suggests every place used', async () => {
+      seed(
+        [RESERVE],
+        [
+          makeSavingsEntry({
+            id: 'old' as Uuid,
+            goalId: RESERVE.id,
+            date: '2026-03-12' as IsoDate,
+            location: 'Treasury',
+            yieldRate: '10.5% a year',
+          }),
+          makeSavingsEntry({
+            id: 'new' as Uuid,
+            goalId: RESERVE.id,
+            date: '2026-06-05' as IsoDate,
+            location: 'Savings account',
+            yieldRate: '100% CDI',
+          }),
+        ],
+      )
+      const { user } = render(<GoalsScreen />)
+
+      await user.click(screen.getByRole('button', { name: /^save$/i }))
+      const form = screen.getByRole('dialog')
+      expect(within(form).getByTestId('contribution-location')).toHaveValue('Savings account')
+      expect(within(form).getByTestId('contribution-yield')).toHaveValue('100% CDI')
+      const options = [...document.querySelectorAll('datalist option')].map(
+        (option) => (option as HTMLOptionElement).value,
+      )
+      expect(options).toEqual(['Savings account', 'Treasury'])
+    })
+
+    it('saves nothing until there is an amount, and says why', async () => {
+      const { user } = render(<GoalsScreen />)
+
+      await user.click(
+        within(screen.getByTestId('goal-card-reserve')).getByRole('button', { name: /^save$/i }),
+      )
+      await user.click(screen.getByTestId('contribution-save'))
+
+      expect(screen.getByRole('dialog')).toHaveTextContent(copy.errors.amountRequired)
+      expect(screen.getByTestId('contribution-amount')).toHaveFocus()
+      expect(useLedgerStore.getState().savingsEntries[m('2026-07')]).toHaveLength(1)
+    })
+
+    it('opens from the list row too', async () => {
+      const { user } = render(<GoalsScreen />)
+
+      await user.click(screen.getByTestId('goals-view-list'))
+      await user.click(screen.getByRole('button', { name: 'Save into Emergency fund' }))
+      expect(screen.getByRole('dialog', { name: 'Save for “Emergency fund”' })).toBeInTheDocument()
+    })
   })
 })
