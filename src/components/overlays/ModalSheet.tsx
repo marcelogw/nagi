@@ -79,8 +79,12 @@ export function ModalSheet({
         <DialogPrimitive.Content
           data-testid={testId}
           onOpenAutoFocus={(event) => {
+            // Opened by a link, nothing had focus: the body is no opener.
             opener.current =
-              document.activeElement instanceof HTMLElement ? document.activeElement : null
+              document.activeElement instanceof HTMLElement &&
+              document.activeElement !== document.body
+                ? document.activeElement
+                : null
             if (initialFocus?.current) {
               event.preventDefault()
               initialFocus.current.focus()

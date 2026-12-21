@@ -87,8 +87,12 @@ export function GoalsScreen({ historyGoalId, onOpenHistory, onCloseHistory }: Go
   if (contributeTarget) lastContributeTargetRef.current = contributeTarget
   const contributeTargetForDisplay = contributeTarget ?? lastContributeTargetRef.current
   const lastHistoryGoalRef = useRef<Goal | undefined>(undefined)
-  if (historyGoal) lastHistoryGoalRef.current = historyGoal
-  const historyGoalForDisplay = historyGoal ?? lastHistoryGoalRef.current
+  // Frozen as the panel opens: reactivating must not redraw it (its footer
+  // goes) while it animates out.
+  if (historyGoal && lastHistoryGoalRef.current?.id !== historyGoal.id) {
+    lastHistoryGoalRef.current = historyGoal
+  }
+  const historyGoalForDisplay = lastHistoryGoalRef.current
 
   const entries = useMemo(() => Object.values(savingsByMonth).flat(), [savingsByMonth])
   const summary = useMemo(() => goalsSummary(goals, entries, month), [goals, entries, month])

@@ -18,7 +18,7 @@ type GoalHistoryDialogProps = {
   fallbackFocus?: () => HTMLElement | null
 }
 
-const sectionLabel = 'm-0 text-caption tracking-caps text-foreground-subtle uppercase'
+const sectionLabel = 'm-0 text-caption font-medium tracking-caps text-foreground-subtle uppercase'
 
 /**
  * "Movimentações · {name}" (`metas.card.html`, `openHistorico`): where the

@@ -48,7 +48,9 @@ export function goalHistory(goal: Goal, entries: readonly SavingsEntry[]): GoalH
   const byPlace = new Map<string, SavingsEntry[]>()
   for (const entry of movements) {
     const location = (entry.location ?? '').trim()
-    byPlace.set(location, [...(byPlace.get(location) ?? []), entry])
+    const placed = byPlace.get(location)
+    if (placed) placed.push(entry)
+    else byPlace.set(location, [entry])
   }
   const places = [...byPlace]
     .map(([location, placed]) => ({
