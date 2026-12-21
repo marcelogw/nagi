@@ -14,6 +14,7 @@ import type {
   RecurrenceTemplate,
   SavingsEntry,
 } from '@/domain/entities'
+import { unlinkGoal as unlinkGoalDomain } from '@/domain/goals'
 import { newId, type Uuid } from '@/domain/ids'
 import {
   addEntry,
@@ -152,6 +153,8 @@ export type LedgerState = LedgerData & {
   reassignCategory: (fromId: CategoryId, toId: CategoryId) => void
   /** The same, for a card — used when a credit card is deleted, alongside `planning-store.reassignCard`. */
   reassignCard: (fromId: CardId, toId: CardId) => void
+  /** Takes `goalId` off every savings entry set aside for it, keeping the entries — used when a goal is deleted. */
+  unlinkGoal: (goalId: Uuid) => void
   /**
    * Pushes the horizon out to `month` when it falls short of it — what saving
    * an installment plan that ends past the horizon does ("The horizon is
@@ -319,6 +322,12 @@ export const useLedgerStore = create<LedgerState>()(
             state.expenses = reassignEntriesCard(state.expenses, fromId, toId)
             state.recurrences = reassignRecurrencesCard(state.recurrences, fromId, toId)
           })
+        },
+
+        unlinkGoal: (goalId) => {
+          const current = get().savingsEntries
+          const savingsEntries = unlinkGoalDomain(current, goalId)
+          if (savingsEntries !== current) set({ savingsEntries })
         },
       }
     }),

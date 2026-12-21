@@ -1,11 +1,14 @@
 import { del, get, keys, set } from 'idb-keyval'
 import { SYSTEM_CATEGORY_IDS } from '@/domain/entities'
-import { beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Timestamp } from '@/domain/date'
 import type { CardId, Goal, Installment } from '@/domain/entities'
+import { GoalNotFoundError, InvalidGoalTargetError, PastGoalDeadlineError } from '@/domain/goals'
+import { makeSavingsEntry } from '@/domain/testing/fixtures'
 import type { Uuid } from '@/domain/ids'
 import type { Cents } from '@/domain/money'
 import type { Month } from '@/domain/month'
+import { useLedgerStore } from './ledger-store'
 import { PLANNING_STORAGE_KEY, usePlanningStore } from './planning-store'
 
 describe('usePlanningStore', () => {
@@ -143,6 +146,107 @@ describe('usePlanningStore', () => {
       usePlanningStore.getState().reassignCard('nubank' as CardId, 'itau' as CardId)
 
       expect(usePlanningStore.getState().installments[0]?.cardId).toBe('itau')
+    })
+  })
+
+  describe('goals', () => {
+    const draft = {
+      name: 'Trip',
+      icon: 'plane',
+      color: 'brand-ink',
+      targetAmount: 500000 as Cents,
+      deadline: '2026-12' as Month,
+    } as const
+    const store = () => usePlanningStore.getState()
+
+    beforeEach(() => {
+      vi.useFakeTimers({ toFake: ['Date'] })
+      vi.setSystemTime(new Date(2026, 6, 15))
+      useLedgerStore.setState({ savingsEntries: {} })
+    })
+    afterEach(() => {
+      vi.useRealTimers()
+    })
+
+    it('creates an active goal', () => {
+      const goal = store().createGoal(draft)
+
+      expect(store().goals).toEqual([goal])
+      expect(goal).toMatchObject({ ...draft, status: 'active' })
+      expect(goal).not.toHaveProperty('completedAt')
+    })
+
+    it('refuses a deadline before the current month and writes nothing', () => {
+      expect(() => store().createGoal({ ...draft, deadline: '2026-06' as Month })).toThrow(
+        PastGoalDeadlineError,
+      )
+      expect(store().goals).toEqual([])
+    })
+
+    it('updates a goal', () => {
+      const goal = store().createGoal(draft)
+
+      store().updateGoal(goal.id, { name: 'Japan', deadline: undefined })
+
+      const { deadline: _deadline, ...rest } = goal
+      expect(store().goals).toEqual([{ ...rest, name: 'Japan' }])
+    })
+
+    it('completes and reactivates a goal, keeping completedAt only while completed', () => {
+      const goal = store().createGoal(draft)
+
+      store().completeGoal(goal.id)
+      expect(store().goals[0]).toMatchObject({ status: 'completed' })
+      expect(store().goals[0]?.completedAt).toBeDefined()
+
+      store().reactivateGoal(goal.id)
+      expect(store().goals[0]).toEqual(goal)
+    })
+
+    it('deletes a goal and keeps its savings entries, unlinked', () => {
+      const goal = store().createGoal(draft)
+      const keep = store().createGoal({ ...draft, name: 'Car' })
+      const linked = makeSavingsEntry({ id: 'linked' as Uuid, goalId: goal.id })
+      const other = makeSavingsEntry({ id: 'other' as Uuid, goalId: keep.id })
+      useLedgerStore.setState({ savingsEntries: { [linked.month]: [linked, other] } })
+
+      store().deleteGoal(goal.id)
+
+      expect(store().goals).toEqual([keep])
+      const { goalId: _goalId, ...unlinked } = linked
+      expect(useLedgerStore.getState().savingsEntries).toEqual({
+        [linked.month]: [unlinked, other],
+      })
+    })
+
+    it('deletes a goal with no savings entries without writing the ledger', () => {
+      const goal = store().createGoal(draft)
+      const before = useLedgerStore.getState().savingsEntries
+
+      store().deleteGoal(goal.id)
+
+      expect(store().goals).toEqual([])
+      expect(useLedgerStore.getState().savingsEntries).toBe(before)
+    })
+
+    it('refuses an invalid target on update and changes nothing', () => {
+      const goal = store().createGoal(draft)
+
+      expect(() => store().updateGoal(goal.id, { targetAmount: 0 as Cents })).toThrow(
+        InvalidGoalTargetError,
+      )
+      expect(store().goals).toEqual([goal])
+    })
+
+    it('throws GoalNotFoundError for an unknown goal and changes nothing', () => {
+      const goal = store().createGoal(draft)
+      const missing = 'missing' as Uuid
+
+      expect(() => store().updateGoal(missing, { name: 'x' })).toThrow(GoalNotFoundError)
+      expect(() => store().completeGoal(missing)).toThrow(GoalNotFoundError)
+      expect(() => store().reactivateGoal(missing)).toThrow(GoalNotFoundError)
+      expect(() => store().deleteGoal(missing)).toThrow(GoalNotFoundError)
+      expect(store().goals).toEqual([goal])
     })
   })
 })
