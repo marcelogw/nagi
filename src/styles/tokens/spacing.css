@@ -60,6 +60,10 @@
      than Entradas — the anchor's `1fr 1.1fr`, a proportion rather than a step
      on any scale. */
   --month-columns: 1fr 1.1fr;
+  /* Entradas over Guardou in the first column, Despesas spanning both rows in
+     the second. The second row is flexible so a tall Despesas grows it, never
+     the first — which would open a gap between Entradas and Guardou. */
+  --month-rows: auto 1fr;
 
   /* Collapse and expand (design skill §8): a body animates grid-template-rows
      between these two, on a wrapper with overflow hidden and min-height 0. */

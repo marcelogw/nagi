@@ -147,6 +147,22 @@ describe('MonthlyViewScreen', () => {
       expect(screen.getByTestId('entry-new-fab')).toBeInTheDocument()
     })
 
+    it('comes after Despesas in the reading order, as the columns stack on a phone', () => {
+      useLedgerStore.setState({
+        savingsEntries: { [DECEMBER]: [saved('s1', 'Viagem', 50000, 'objectives')] },
+      })
+      render(<MonthlyViewScreen month={DECEMBER} onMonthChange={noop} />)
+
+      const columns = screen
+        .getAllByTestId(/^monthly-view-(income|expense|savings)$/)
+        .map((column) => column.dataset.testid)
+      expect(columns).toEqual([
+        'monthly-view-income',
+        'monthly-view-expense',
+        'monthly-view-savings',
+      ])
+    })
+
     it('says nothing was saved when the month has other entries but no savings', () => {
       useLedgerStore.setState({
         expenses: { [DECEMBER]: [expense('e1', 'Groceries', 51230, 'groceries')] },

@@ -299,36 +299,40 @@ export function MonthlyViewScreen({ month, onMonthChange }: MonthlyViewScreenPro
         // Keyed by month: a group's open and "see all" state belongs to the month it was set in.
         <div
           key={month}
-          className="grid grid-cols-1 items-start gap-4 wide:grid-cols-(--month-columns)"
+          className="grid grid-cols-1 items-start gap-4 wide:grid-cols-(--month-columns) wide:grid-rows-(--month-rows)"
         >
-          {/* From 960px up, Guardou sits under Entradas behind a divider, as
-              the anchor's two-column layout draws it; below it the wrapper
-              dissolves and Guardou follows Despesas (`responsivo.card.html`). */}
-          <div className="contents wide:flex wide:min-w-0 wide:flex-col wide:gap-5">
-            <Column
-              kind="income"
-              groups={incomeGroups}
-              onInfo={setInfoTarget}
-              onEdit={setFormTarget}
-              onDelete={setDeleteTarget}
-            />
+          {/* The DOM — and so the reading and focus order — is Entradas,
+              Despesas, Guardou, which is how the columns stack below 960px
+              (`responsivo.card.html`). From 960px up, grid placement puts
+              Guardou under Entradas behind a divider, as the anchor's
+              two-column layout draws it, and Despesas beside both. */}
+          <Column
+            kind="income"
+            className="wide:col-start-1 wide:row-start-1"
+            groups={incomeGroups}
+            onInfo={setInfoTarget}
+            onEdit={setFormTarget}
+            onDelete={setDeleteTarget}
+          />
+          <Column
+            kind="expense"
+            className="wide:col-start-2 wide:row-span-2 wide:row-start-1"
+            groups={expenseGroups}
+            onInfo={setInfoTarget}
+            onEdit={setFormTarget}
+            onDelete={setDeleteTarget}
+          />
+          {/* pt-1 tops the row gap up to the gap-5 either side of the divider. */}
+          <div className="flex min-w-0 flex-col gap-5 wide:col-start-1 wide:row-start-2 wide:pt-1">
             <div aria-hidden className="mx-1 hidden h-px bg-border wide:block" />
             <Column
               kind="savings"
-              className="order-last wide:order-none"
               groups={savingsGroups}
               onInfo={setInfoTarget}
               onEdit={setFormTarget}
               onDelete={setDeleteTarget}
             />
           </div>
-          <Column
-            kind="expense"
-            groups={expenseGroups}
-            onInfo={setInfoTarget}
-            onEdit={setFormTarget}
-            onDelete={setDeleteTarget}
-          />
         </div>
       )}
 
