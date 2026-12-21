@@ -2,13 +2,12 @@
 import { expect, test, type Page } from '@playwright/test'
 
 /**
- * /goals — cards #175 and #176: the summary, the goals as cards and as a
- * list, the filter, the sort, an overdue goal, the goal form, and delete
- * with confirmation.
+ * /goals — cards #175, #176 and #178: the summary, the goals as cards and
+ * as a list, the filter, the sort, an overdue goal, the goal form, the
+ * contribution, and delete with confirmation.
  *
- * Savings into a goal cannot be entered from /goals yet, so most tests write
- * goals and entries straight into IndexedDB in the shape the stores persist,
- * then load the screen. The clock is pinned to 16 July 2026, the month the mockup's data
+ * Most tests write goals and entries straight into IndexedDB in the shape
+ * the stores persist, then load the screen. The clock is pinned to 16 July 2026, the month the mockup's data
  * is read in.
  */
 
@@ -286,4 +285,48 @@ test('completing a goal can be undone from its toast', async ({ page }) => {
   await expect(course).toHaveAttribute('data-status', 'completed')
   await page.getByTestId('toast').getByRole('button', { name: 'Undo' }).click()
   await expect(course).toHaveAttribute('data-status', 'overdue')
+})
+
+test('a contribution completes a goal and survives a reload', async ({ page }) => {
+  await seed(page)
+  const course = page.getByTestId('goal-card-course')
+  await course.getByRole('button', { name: 'Save', exact: true }).click()
+  const form = page.getByRole('dialog', { name: 'Save for “Language course”' })
+  await expect(form).toContainText('R$1,200.00 of R$3,000.00 · R$1,800.00 to go')
+  await expect(form.getByTestId('contribution-amount')).toBeFocused()
+
+  await form.getByTestId('contribution-complete').click()
+  await expect(form.getByTestId('contribution-amount')).toHaveValue('1,800.00')
+  await form.getByTestId('contribution-location').fill('Savings account')
+  await form.getByTestId('contribution-yield').fill('100% CDI')
+  await page.getByTestId('contribution-save').click()
+
+  await expect(form).toHaveCount(0)
+  await expect(page.getByTestId('toast')).toContainText(
+    'R$1,800.00 saved into “Language course” · Savings account',
+  )
+  await expect(course).toHaveAttribute('data-status', 'reached')
+  await expect(course.getByRole('button', { name: 'Save', exact: true })).toHaveCount(0)
+
+  await page.reload()
+  await expect(page.getByTestId('goal-card-course')).toHaveAttribute('data-status', 'reached')
+})
+
+test('the next contribution starts on the last place and its yield', async ({ page }) => {
+  await seed(page)
+  const reserve = page.getByTestId('goal-card-reserve')
+  await reserve.getByRole('button', { name: 'Save', exact: true }).click()
+  let form = page.getByRole('dialog', { name: 'Save for “Emergency fund”' })
+  await form.getByTestId('contribution-amount').fill('100')
+  await form.getByTestId('contribution-location').fill('Treasury')
+  await form.getByTestId('contribution-yield').fill('10.5% a year')
+  await page.getByTestId('contribution-save').click()
+  await expect(form).toHaveCount(0)
+
+  await reserve.getByRole('button', { name: 'Save', exact: true }).click()
+  form = page.getByRole('dialog', { name: 'Save for “Emergency fund”' })
+  await expect(form.getByTestId('contribution-location')).toHaveValue('Treasury')
+  await expect(form.getByTestId('contribution-yield')).toHaveValue('10.5% a year')
+  await page.getByTestId('contribution-save').click()
+  await expect(form).toContainText('Enter how much to save.')
 })
