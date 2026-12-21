@@ -16,6 +16,7 @@ import {
   type Goal,
   type SavingsEntry,
 } from './entities'
+import { latestFirst } from './goal-history'
 import type { EntryDraft } from './ledger'
 import type { Cents, ParsedAmount } from './money'
 
@@ -53,7 +54,7 @@ export function contributionChips(remaining: Cents): ContributionChip[] {
 function placedEntriesOf(goal: Goal, entries: readonly SavingsEntry[]): SavingsEntry[] {
   return entries
     .filter((entry) => entry.goalId === goal.id && (entry.location ?? '').trim() !== '')
-    .toSorted((a, b) => b.date.localeCompare(a.date) || b.createdAt.localeCompare(a.createdAt))
+    .toSorted(latestFirst)
 }
 
 /** Every place money for this goal was left, each once, the most recent first — the "Local" suggestions. */
