@@ -348,3 +348,56 @@ test('a contribution shows up in its month, under Savings, with its place', asyn
   await expect(savings).toContainText('Jul 16 · Savings account')
   await expect(page.getByTestId('monthly-view-empty')).toHaveCount(0)
 })
+
+test('a goal opens its history at its own address, and closing keeps the screen', async ({
+  page,
+}) => {
+  await seed(page)
+  await page.getByTestId('goals-view-list').click()
+  const row = page.getByTestId('goal-row-reserve')
+  await row.hover()
+  const info = row.getByRole('button', { name: 'History of Emergency fund' })
+  await info.click()
+
+  const history = page.getByRole('dialog', { name: 'Movements · Emergency fund' })
+  await expect(history).toContainText('2 contributions · R$15,600.00 saved')
+  await expect(history.getByTestId('goal-history-movement')).toHaveCount(2)
+  await expect(history.getByTestId('goal-history-place')).toHaveText('No place givenR$15,600.00')
+  await expect(page).toHaveURL(/\/goals\/reserve$/)
+
+  await page.keyboard.press('Escape')
+  await expect(history).toHaveCount(0)
+  await expect(page).toHaveURL(/\/goals$/)
+  await expect(info).toBeFocused()
+  await expect(page.getByTestId('goals-list')).toHaveAttribute('data-view', 'list')
+
+  // Closing went back a step, so Back leaves /goals rather than reopening it.
+  await page.goBack()
+  await expect(page).toHaveURL(/\/dashboard$/)
+})
+
+test('a linked history survives a reload, and a completed goal is reactivated from it', async ({
+  page,
+}) => {
+  await seed(page)
+  const course = page.getByTestId('goal-card-course')
+  await course.getByRole('button', { name: 'Mark as done' }).click()
+  await expect(course).toHaveAttribute('data-status', 'completed')
+
+  await page.goto('/goals/course')
+  const history = page.getByRole('dialog', { name: 'Movements · Language course' })
+  await expect(history).toContainText('1 contribution · R$1,200.00 saved')
+
+  await history.getByTestId('goal-history-reactivate').click()
+  await expect(history).toHaveCount(0)
+  await expect(page).toHaveURL(/\/goals$/)
+  await expect(page.getByTestId('toast')).toContainText('“Language course” is back in progress')
+  await expect(page.getByTestId('goal-card-course')).toHaveAttribute('data-status', 'overdue')
+})
+
+test('a link to a goal that does not exist lands on the goals', async ({ page }) => {
+  await seed(page)
+  await page.goto('/goals/nowhere')
+  await expect(page).toHaveURL(/\/goals$/)
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+})

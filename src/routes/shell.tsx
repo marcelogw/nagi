@@ -25,6 +25,12 @@ export function ShellRoute() {
   const resolvedTheme = useAppliedTheme()
   const labels = useDestinationLabels()
   const pathname = useRouterState({ select: (state) => state.location.pathname })
+  // The screen's own path: an overlay route — a goal's history — opens over
+  // the screen, so it must not count as a new one to cross-fade into.
+  const screenPath = useRouterState({
+    select: (state) =>
+      state.matches.findLast((match) => !match.staticData.overlay)?.pathname ?? pathname,
+  })
   const activeId = activeDestinationId(pathname)
   const [headerSlot, setHeaderSlot] = useState<HTMLElement | null>(null)
 
@@ -87,7 +93,7 @@ export function ShellRoute() {
           {/* pb-16 clears the fixed tab bar so it never covers the end of a list;
             above the breakpoint the bar is gone and the padding is even. */}
           <main
-            key={pathname}
+            key={screenPath}
             className="flex min-w-0 flex-1 animate-content-enter flex-col gap-5 p-4 pb-16 motion-reduce:animate-none wide:p-6 wide:pb-6"
           >
             <Outlet />

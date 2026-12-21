@@ -125,6 +125,7 @@ const goalsRoute = createRoute({
 const goalHistoryRoute = createRoute({
   getParentRoute: () => goalsRoute,
   path: '$goalId',
+  staticData: { overlay: true },
   component: () => null,
 })
 
@@ -167,5 +168,13 @@ export const router = createRouter(routerOptions)
 declare module '@tanstack/react-router' {
   interface Register {
     router: typeof router
+  }
+  interface StaticDataRouteOption {
+    /**
+     * Drawn over its parent's screen rather than replacing it — the goal
+     * history over /goals. The shell keeps the screen still under it instead
+     * of cross-fading it as it does between screens.
+     */
+    overlay?: boolean
   }
 }
