@@ -84,4 +84,34 @@ describe('IconPicker', () => {
 
     expect(screen.getByRole('button', { name: 'shopping-cart' })).toHaveFocus()
   })
+
+  it('draws no search field when it is not searchable, and steps down a row of ten', async () => {
+    const { user } = render(
+      <IconPicker
+        iconNames={[
+          'tag',
+          'car',
+          'bus',
+          'cat',
+          'coffee',
+          'film',
+          'fuel',
+          'gift',
+          'pill',
+          'plane',
+          'shirt',
+        ]}
+        value="tag"
+        onChange={vi.fn()}
+        label="Icon"
+        columns={10}
+        searchable={false}
+      />,
+    )
+    expect(screen.queryByRole('textbox')).not.toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'tag' }))
+    await user.keyboard('{ArrowDown}')
+    expect(screen.getByRole('button', { name: 'shirt' })).toHaveFocus()
+  })
 })

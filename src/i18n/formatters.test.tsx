@@ -136,6 +136,16 @@ describe('format.monthShort / monthName', () => {
     expect(formatted()).toHaveTextContent('dez 2026 | dezembro')
   })
 
+  it('abbreviates the month alone, without the dot', () => {
+    function Abbr() {
+      const format = useFormatters()
+      return <output>{format.monthAbbr('2026-12' as Month)}</output>
+    }
+    render(<Abbr />, { locale: 'pt-BR' })
+
+    expect(formatted()).toHaveTextContent(/^dez$/)
+  })
+
   it('capitalises the month name where a label opens with it', () => {
     function Start() {
       const format = useFormatters()

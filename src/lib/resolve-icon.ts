@@ -1,7 +1,10 @@
 import {
+  Baby,
+  Bike,
   BookOpen,
   Briefcase,
   Bus,
+  Camera,
   Car,
   Cat,
   Coffee,
@@ -11,22 +14,30 @@ import {
   Fuel,
   Gift,
   GraduationCap,
+  Heart,
   HeartPulse,
   House,
   Landmark,
-  Pill,
+  Laptop,
   PiggyBank,
+  Pill,
   Plane,
   PlugZap,
   Shield,
   Shirt,
   ShoppingCart,
+  Smartphone,
+  Sofa,
   Sparkle,
+  Sparkles,
   Tag,
+  Target,
+  TreePalm,
   TrendingUp,
   Undo2,
   Utensils,
   Wifi,
+  Wrench,
   type LucideIcon,
 } from 'lucide-react'
 
@@ -50,7 +61,7 @@ import {
  * normal main chunk like any other component.
  *
  * Add an icon here in the same change that adds it to a screen's curated
- * list (`CATEGORY_ICON_CHOICES` today) or to a seeded default's `icon` — never
+ * list (`CATEGORY_ICON_CHOICES`, `GOAL_ICON_CHOICES`) or to a seeded default's `icon` — never
  * reach for the barrel or a dynamic import to avoid the one extra line.
  * `shield`, `sparkle`, `trending-up` and `undo-2` are here for the second
  * reason: the design dataset assigns them to the income and savings defaults,
@@ -59,9 +70,12 @@ import {
  * curated list and belongs to `categorias.card.html`.
  */
 const ICONS: Record<string, LucideIcon> = {
+  baby: Baby,
+  bike: Bike,
   'book-open': BookOpen,
   briefcase: Briefcase,
   bus: Bus,
+  camera: Camera,
   car: Car,
   cat: Cat,
   coffee: Coffee,
@@ -71,22 +85,30 @@ const ICONS: Record<string, LucideIcon> = {
   fuel: Fuel,
   gift: Gift,
   'graduation-cap': GraduationCap,
+  heart: Heart,
   'heart-pulse': HeartPulse,
   house: House,
   landmark: Landmark,
-  pill: Pill,
+  laptop: Laptop,
   'piggy-bank': PiggyBank,
+  pill: Pill,
   plane: Plane,
   'plug-zap': PlugZap,
   shield: Shield,
   shirt: Shirt,
   'shopping-cart': ShoppingCart,
+  smartphone: Smartphone,
+  sofa: Sofa,
   sparkle: Sparkle,
+  sparkles: Sparkles,
   tag: Tag,
+  target: Target,
+  'tree-palm': TreePalm,
   'trending-up': TrendingUp,
   'undo-2': Undo2,
   utensils: Utensils,
   wifi: Wifi,
+  wrench: Wrench,
 }
 
 /**

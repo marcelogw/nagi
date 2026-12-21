@@ -129,6 +129,13 @@ export function useFormatters() {
         .join(' '),
 
     /**
+     * A month's abbreviation alone — `Dec`, `dez` — without the dot, as the
+     * goal form's deadline select draws it next to a separate year field.
+     */
+    monthAbbr: (month: Month) =>
+      format.dateTime(monthToDate(month), { month: 'short' }).replace('.', ''),
+
+    /**
      * A month's name alone — `December`, `dezembro`. As the locale writes it
      * mid-sentence; `sentenceStart` capitalises it for a label that opens with
      * it ("Dezembro em diante").

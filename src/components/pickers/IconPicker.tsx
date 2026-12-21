@@ -1,18 +1,28 @@
 import { useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import { Search } from 'lucide-react'
 import { resolveIcon } from '@/lib/resolve-icon'
+import { cn } from '@/lib/utils'
 
-const GRID_COLUMNS = 8
+/**
+ * The grid's two drawn shapes: the category form's eight columns under a
+ * search field (`categorias.card.html`), and the goal form's ten with none
+ * (`metas.card.html`). Static class names, so Tailwind can see them.
+ */
+const GRID_CLASS = { 8: 'grid-cols-8', 10: 'grid-cols-10' } as const
 
 type IconPickerProps = {
   /** Curated, screen-owned list of kebab-case lucide icon names (e.g. 'shopping-cart'). */
-  iconNames: string[]
+  iconNames: readonly string[]
   value: string
   onChange: (icon: string) => void
   label: string
-  searchPlaceholder: string
-  emptyMessage: string
-}
+  /** Columns in the grid. Eight by default, the category form's. */
+  columns?: keyof typeof GRID_CLASS
+} & (
+  | { searchable?: true; searchPlaceholder: string; emptyMessage: string }
+  /** The goal form's list is short enough to see whole: no search field. */
+  | { searchable: false; searchPlaceholder?: never; emptyMessage?: never }
+)
 
 /**
  * ponytail: roving tabindex covers the four arrow keys, not the full APG grid
@@ -23,6 +33,8 @@ export function IconPicker({
   value,
   onChange,
   label,
+  columns = 8,
+  searchable = true,
   searchPlaceholder,
   emptyMessage,
 }: IconPickerProps) {
@@ -57,8 +69,8 @@ export function IconPicker({
     const delta = {
       ArrowRight: 1,
       ArrowLeft: -1,
-      ArrowDown: GRID_COLUMNS,
-      ArrowUp: -GRID_COLUMNS,
+      ArrowDown: columns,
+      ArrowUp: -columns,
     }[event.key]
     if (delta === undefined) return
 
@@ -72,25 +84,27 @@ export function IconPicker({
 
   return (
     <div className="flex flex-col gap-2">
-      <div className="relative">
-        <Search
-          aria-hidden
-          className="pointer-events-none absolute left-2 top-1/2 size-icon-xs -translate-y-1/2 text-foreground-subtle"
-        />
-        <input
-          type="text"
-          className="w-full rounded-md border border-border-strong bg-surface py-2 pr-3 pl-8 text-body text-foreground transition-colors duration-fast ease-settle focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring motion-reduce:transition-none"
-          aria-label={label}
-          placeholder={searchPlaceholder}
-          value={query}
-          onChange={(event) => setQuery(event.target.value)}
-        />
-      </div>
+      {searchable ? (
+        <div className="relative">
+          <Search
+            aria-hidden
+            className="pointer-events-none absolute left-2 top-1/2 size-icon-xs -translate-y-1/2 text-foreground-subtle"
+          />
+          <input
+            type="text"
+            className="w-full rounded-md border border-border-strong bg-surface py-2 pr-3 pl-8 text-body text-foreground transition-colors duration-fast ease-settle focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring motion-reduce:transition-none"
+            aria-label={label}
+            placeholder={searchPlaceholder}
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+          />
+        </div>
+      ) : null}
 
       {filtered.length > 0 ? (
         <div
           ref={gridRef}
-          className="grid max-h-30 grid-cols-8 gap-1 overflow-y-auto p-1"
+          className={cn('grid max-h-30 gap-1 overflow-y-auto p-1', GRID_CLASS[columns])}
           role="group"
           aria-label={label}
           onKeyDown={handleGridKeyDown}
