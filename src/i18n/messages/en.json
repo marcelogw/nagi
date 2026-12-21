@@ -276,6 +276,7 @@
     },
     "columns": {
       "income": "Income",
+      "savings": "Savings",
       "expense": "Expenses"
     },
     "expenseGroups": {
@@ -286,6 +287,7 @@
     "groupCount": "({count})",
     "seeAll": "See all {count} →",
     "rowMeta": "{date} · {category}",
+    "rowMetaPlace": "{date} · {place}",
     "empty": {
       "title": "{month} is still empty",
       "message": "Nothing has been entered this month. Add your income and spending to see how the month is closing."
@@ -294,6 +296,10 @@
       "income": {
         "title": "No income this month",
         "message": "Income you record for this month shows up here."
+      },
+      "savings": {
+        "title": "Nothing saved this month",
+        "message": "Money you put away this month shows up here."
       },
       "expense": {
         "title": "No expenses this month",
@@ -306,6 +312,8 @@
       "date": "Date",
       "category": "Category",
       "card": "Card",
+      "place": "Place",
+      "yield": "Yield",
       "installment": "Installment",
       "installmentOf": "{number} of {total}",
       "note": "Note",

@@ -276,6 +276,7 @@
     },
     "columns": {
       "income": "Entradas",
+      "savings": "Guardou",
       "expense": "Despesas"
     },
     "expenseGroups": {
@@ -286,6 +287,7 @@
     "groupCount": "({count})",
     "seeAll": "Ver todos os {count} →",
     "rowMeta": "{date} · {category}",
+    "rowMetaPlace": "{date} · {place}",
     "empty": {
       "title": "{month} ainda está vazio",
       "message": "Nada foi lançado neste mês. Adicione sua renda e seus gastos para ver como o mês está fechando."
@@ -294,6 +296,10 @@
       "income": {
         "title": "Nenhuma entrada neste mês",
         "message": "As entradas que você lançar neste mês aparecem aqui."
+      },
+      "savings": {
+        "title": "Nada guardado neste mês",
+        "message": "O que você guardar neste mês aparece aqui."
       },
       "expense": {
         "title": "Nenhuma despesa neste mês",
@@ -306,6 +312,8 @@
       "date": "Data",
       "category": "Categoria",
       "card": "Cartão",
+      "place": "Local",
+      "yield": "Rendimento",
       "installment": "Parcela",
       "installmentOf": "{number} de {total}",
       "note": "Nota",

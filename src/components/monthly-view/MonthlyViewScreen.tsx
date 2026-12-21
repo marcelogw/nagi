@@ -3,6 +3,7 @@ import {
   ArrowUpRight,
   CreditCard,
   Lock,
+  PiggyBank,
   Plus,
   ReceiptText,
   Shuffle,
@@ -14,6 +15,7 @@ import { createPortal } from 'react-dom'
 import { useTranslations } from 'use-intl'
 import { useDefaultCategoryLabels, categoryLabel } from '@/components/categories/categoryLabels'
 import { ListRow } from '@/components/data-display/ListRow'
+import type { MoneyTone } from '@/components/data-display/MoneyText'
 import { DeleteEntryDialog } from '@/components/entries/DeleteEntryDialog'
 import { EntryFormDialog } from '@/components/entries/EntryFormDialog'
 import { useHeaderSlot } from '@/components/shell/header-slot'
@@ -21,7 +23,7 @@ import { EmptyState } from '@/components/states/EmptyState'
 import { Button } from '@/components/ui/button'
 import type { CategoryId, Expense } from '@/domain/entities'
 import type { EditTarget } from '@/domain/entry-form'
-import type { LedgerEntry, MonthRow } from '@/domain/ledger'
+import type { MonthRow, StoredEntry } from '@/domain/ledger'
 import type { Cents } from '@/domain/money'
 import { effectiveHorizon, type Month } from '@/domain/month'
 import {
@@ -29,15 +31,16 @@ import {
   groupExpenses,
   rowCardId,
   rowFields,
+  savingsPlace,
   selectableMonths,
   type ExpenseGroupKind,
 } from '@/domain/monthly-view'
-import { useMonthRows } from '@/hooks/use-month-rows'
+import { useMonthRows, useMonthSavingsRows } from '@/hooks/use-month-rows'
 import { useFormatters } from '@/i18n/formatters'
 import { resolveIcon } from '@/lib/resolve-icon'
 import { cn } from '@/lib/utils'
 import { useCatalogStore } from '@/stores/catalog-store'
-import { useLedgerStore, type EntryKind } from '@/stores/ledger-store'
+import { useLedgerStore } from '@/stores/ledger-store'
 import { CategoryGroupCard } from './CategoryGroupCard'
 import { EntryInfoDialog } from './EntryInfoDialog'
 import { MonthSelect } from './MonthSelect'
@@ -49,7 +52,11 @@ type MonthlyViewScreenProps = {
   onMonthChange: (month: Month) => void
 }
 
-type RowTarget = Extract<EditTarget, { kind: EntryKind }>
+/** The three columns, by the entry kind each holds — the entry form's three segments. */
+type ColumnKind = EditTarget['kind']
+
+/** What a row's info panel opens on: the row it draws, and the entry its actions act on. */
+type InfoTarget = { row: MonthRow<StoredEntry>; target: EditTarget }
 
 /** How a category reads on screen: its label and, when it has one, its icon. */
 type CategoryDisplay = (id: CategoryId) => { label: string; Icon: LucideIcon | undefined }
@@ -84,16 +91,17 @@ export function MonthlyViewRoute() {
 
 /**
  * `/months/$month` — the monthly view, as far as the ledger reaches: the
- * Entradas and Despesas columns of the approved anchor
- * (`ui-kit/visao-mensal.card.html`) in collapsible cards with the group's
- * total, every row carrying info → edit → delete. Entradas groups by category;
- * Despesas as Fixas, Variáveis and Cartão / Parcelas (`docs/decisions.md`).
+ * Entradas, Guardou and Despesas columns of the approved anchor
+ * (`ui-kit/visao-mensal.card.html`, its two-column layout) in collapsible
+ * cards with the group's total, every row carrying info → edit → delete.
+ * Entradas and Guardou group by category; Despesas as Fixas, Variáveis and
+ * Cartão / Parcelas (`docs/decisions.md`).
  *
  * The header carries the month selector (`MonthSelect`), offering the
  * month's year up to the horizon. What the anchor draws beyond that has a
- * named owner and is not built here: the Guardou column and "Resumo do mês"
- * (EPIC-007) and "Para onde foi o dinheiro" (charts). With the summary rail
- * gone, the two columns take the width it held.
+ * named owner and is not built here: "Resumo do mês" (EPIC-009, with
+ * `domain/totals.ts`) and "Para onde foi o dinheiro" (charts). With the
+ * summary rail gone, the two columns take the width it held.
  *
  * Every row is derived — stored entries, the rules' occurrences and the
  * installment plans' months, `3/12` beside them (`useMonthRows`) — and grouped by `groupByCategory` and `groupExpenses`, so nothing is sorted or
@@ -113,12 +121,17 @@ export function MonthlyViewScreen({ month, onMonthChange }: MonthlyViewScreenPro
 
   const incomeRows = useMonthRows('income', month)
   const expenseRows = useMonthRows('expense', month)
+  const savingsRows = useMonthSavingsRows(month)
   const cards = useCatalogStore((state) => state.creditCards)
   const incomeByCategory = useMemo(
     () => groupByCategory(incomeRows, categories),
     [incomeRows, categories],
   )
   const expenseByKind = useMemo(() => groupExpenses(expenseRows), [expenseRows])
+  const savingsByCategory = useMemo(
+    () => groupByCategory(savingsRows, categories),
+    [savingsRows, categories],
+  )
 
   // Entradas groups by category; Despesas by Fixas · Variáveis · Cartão /
   // Parcelas, its rows naming their category — or their card, in Cartão.
@@ -131,9 +144,36 @@ export function MonthlyViewScreen({ month, onMonthChange }: MonthlyViewScreenPro
       total: group.total,
       rows: group.rows.map((row) => ({
         row,
+        target: { kind: 'income', row },
         Icon,
         meta: t('rowMeta', { date: format.dayShort(row.date), category: label }),
       })),
+    }
+  })
+  // Guardou groups by category too; a row names where the money was left
+  // when it says, as the anchor's "Conta poupança" does, else its category.
+  const savingsGroups: ColumnGroup[] = savingsByCategory.map((group) => {
+    const { label, Icon } = display(group.categoryId)
+    return {
+      key: group.categoryId,
+      label,
+      Icon,
+      total: group.total,
+      rows: group.rows.flatMap((row) => {
+        if (row.source !== 'entry') return []
+        const place = savingsPlace(row.entry)
+        const date = format.dayShort(row.date)
+        return [
+          {
+            row,
+            target: { kind: 'savings', entry: row.entry },
+            Icon,
+            meta: place
+              ? t('rowMetaPlace', { date, place })
+              : t('rowMeta', { date, category: label }),
+          },
+        ]
+      }),
     }
   })
   const cardName = (row: MonthRow<Expense>) => {
@@ -153,27 +193,29 @@ export function MonthlyViewScreen({ month, onMonthChange }: MonthlyViewScreenPro
     // The anchor draws Cartão / Parcelas folded: a statement is read by its total.
     defaultOpen: group.kind !== 'card',
     rows: group.rows.map((row) => {
-      if (group.kind === 'card') return { row, Icon: CreditCard, meta: cardName(row) }
+      const target: EditTarget = { kind: 'expense', row }
+      if (group.kind === 'card') return { row, target, Icon: CreditCard, meta: cardName(row) }
       const { label, Icon } = display(rowFields(row).categoryId)
-      return { row, Icon, meta: label }
+      return { row, target, Icon, meta: label }
     }),
   }))
-  const isEmpty = incomeRows.length === 0 && expenseRows.length === 0
+  // A month holding only savings is not empty: Guardou is a third of what it shows.
+  const isEmpty = incomeRows.length === 0 && expenseRows.length === 0 && savingsRows.length === 0
 
-  const [formTarget, setFormTarget] = useState<RowTarget | 'new' | null>(null)
-  const [deleteTarget, setDeleteTarget] = useState<RowTarget | null>(null)
-  const [infoTarget, setInfoTarget] = useState<RowTarget | null>(null)
+  const [formTarget, setFormTarget] = useState<EditTarget | 'new' | null>(null)
+  const [deleteTarget, setDeleteTarget] = useState<EditTarget | null>(null)
+  const [infoTarget, setInfoTarget] = useState<InfoTarget | null>(null)
 
   // A closing dialog stays mounted for its exit animation, so each one reads
   // its last target rather than the null that closing it set — otherwise the
   // panel empties, or flips from edit to create, while it fades out.
-  const lastForm = useRef<RowTarget | 'new' | null>(null)
+  const lastForm = useRef<EditTarget | 'new' | null>(null)
   if (formTarget) lastForm.current = formTarget
   const formShown = formTarget ?? lastForm.current
-  const lastDelete = useRef<RowTarget | null>(null)
+  const lastDelete = useRef<EditTarget | null>(null)
   if (deleteTarget) lastDelete.current = deleteTarget
   const deleteShown = deleteTarget ?? lastDelete.current
-  const lastInfo = useRef<RowTarget | null>(null)
+  const lastInfo = useRef<InfoTarget | null>(null)
   if (infoTarget) lastInfo.current = infoTarget
   const infoShown = infoTarget ?? lastInfo.current
 
@@ -186,10 +228,12 @@ export function MonthlyViewScreen({ month, onMonthChange }: MonthlyViewScreenPro
 
   const infoCategory = infoShown ? display(rowFields(infoShown.row).categoryId) : undefined
   const InfoIcon = infoCategory?.Icon
+  const infoTargetShown = infoShown?.target
   const infoCard =
-    infoShown?.kind === 'expense' && rowCardId(infoShown.row) !== undefined
-      ? cardName(infoShown.row)
+    infoTargetShown?.kind === 'expense' && rowCardId(infoTargetShown.row) !== undefined
+      ? cardName(infoTargetShown.row)
       : null
+  const infoSaving = infoTargetShown?.kind === 'savings' ? infoTargetShown.entry : null
 
   return (
     <div className="flex flex-col gap-5" data-testid="monthly-view" data-month={month}>
@@ -257,13 +301,27 @@ export function MonthlyViewScreen({ month, onMonthChange }: MonthlyViewScreenPro
           key={month}
           className="grid grid-cols-1 items-start gap-4 wide:grid-cols-(--month-columns)"
         >
-          <Column
-            kind="income"
-            groups={incomeGroups}
-            onInfo={setInfoTarget}
-            onEdit={setFormTarget}
-            onDelete={setDeleteTarget}
-          />
+          {/* From 960px up, Guardou sits under Entradas behind a divider, as
+              the anchor's two-column layout draws it; below it the wrapper
+              dissolves and Guardou follows Despesas (`responsivo.card.html`). */}
+          <div className="contents wide:flex wide:min-w-0 wide:flex-col wide:gap-5">
+            <Column
+              kind="income"
+              groups={incomeGroups}
+              onInfo={setInfoTarget}
+              onEdit={setFormTarget}
+              onDelete={setDeleteTarget}
+            />
+            <div aria-hidden className="mx-1 hidden h-px bg-border wide:block" />
+            <Column
+              kind="savings"
+              className="order-last wide:order-none"
+              groups={savingsGroups}
+              onInfo={setInfoTarget}
+              onEdit={setFormTarget}
+              onDelete={setDeleteTarget}
+            />
+          </div>
           <Column
             kind="expense"
             groups={expenseGroups}
@@ -306,14 +364,16 @@ export function MonthlyViewScreen({ month, onMonthChange }: MonthlyViewScreenPro
         icon={InfoIcon ? <InfoIcon aria-hidden className="size-icon-md" /> : null}
         category={infoCategory?.label ?? ''}
         card={infoCard}
+        place={infoSaving ? (savingsPlace(infoSaving) ?? null) : null}
+        yieldRate={infoSaving?.yieldRate?.trim() || null}
       />
     </div>
   )
 }
 
-/** Each column's head, as the anchor colours it: income in its teal tint, expense neutral. */
+/** Each column's head, as the anchor colours it: income in its teal tint, Guardou in the primary's, expense neutral. */
 const COLUMN_HEAD: Record<
-  EntryKind,
+  ColumnKind,
   { Icon: LucideIcon; head: string; icon: string; label: string }
 > = {
   income: {
@@ -322,12 +382,25 @@ const COLUMN_HEAD: Record<
     icon: 'text-success-text',
     label: 'text-success-text',
   },
+  savings: {
+    Icon: PiggyBank,
+    head: 'bg-primary-tint',
+    icon: 'text-primary-text',
+    label: 'text-primary-text',
+  },
   expense: {
     Icon: ArrowUpRight,
     head: 'bg-surface-muted',
     icon: 'text-foreground-muted',
     label: 'text-foreground',
   },
+}
+
+/** Each column's amount colour — the anchor draws Guardou's in the primary's text tone. */
+const AMOUNT_TONE: Record<ColumnKind, MoneyTone> = {
+  income: 'income',
+  savings: 'savings',
+  expense: 'expense',
 }
 
 /** The icon of each Despesas group, as the anchor draws them. */
@@ -344,45 +417,70 @@ type ColumnGroup = {
   Icon: LucideIcon | undefined
   total: Cents
   defaultOpen?: boolean
-  rows: { row: MonthRow<LedgerEntry>; Icon: LucideIcon | undefined; meta: string }[]
+  rows: ColumnRow[]
+}
+
+/** One row as a column draws it: what it shows, and what its actions act on. */
+type ColumnRow = {
+  row: MonthRow<StoredEntry>
+  target: EditTarget
+  Icon: LucideIcon | undefined
+  meta: string
 }
 
 type ColumnProps = {
-  kind: EntryKind
+  kind: ColumnKind
   groups: ColumnGroup[]
-  onInfo: (target: RowTarget) => void
-  onEdit: (target: RowTarget) => void
-  onDelete: (target: RowTarget) => void
+  /** Placement only — the order the column takes in the narrow, single-column flow. */
+  className?: string
+  onInfo: (target: InfoTarget) => void
+  onEdit: (target: EditTarget) => void
+  onDelete: (target: EditTarget) => void
 }
 
 /**
- * One of the two columns. With nothing recorded on its side, it says so in a
- * neutral empty state: the month as a whole is not empty (that case takes the
- * whole screen, in coral), so only the column's own head is repeated in it.
+ * One of the three columns. With nothing recorded on its side, it says so in
+ * a neutral empty state: the month as a whole is not empty (that case takes
+ * the whole screen, in coral), so only the column's own head is repeated in it.
  */
-function Column({ kind, groups, onInfo, onEdit, onDelete }: ColumnProps) {
+function Column({ kind, groups, className, onInfo, onEdit, onDelete }: ColumnProps) {
   const t = useTranslations('monthlyView')
   const head = COLUMN_HEAD[kind]
   // Spelled out per kind, never assembled: `check-messages` reads literal keys.
-  const empty =
-    kind === 'income'
-      ? { title: t('emptyColumn.income.title'), message: t('emptyColumn.income.message') }
-      : { title: t('emptyColumn.expense.title'), message: t('emptyColumn.expense.message') }
+  const text: Record<ColumnKind, { title: string; emptyTitle: string; emptyMessage: string }> = {
+    income: {
+      title: t('columns.income'),
+      emptyTitle: t('emptyColumn.income.title'),
+      emptyMessage: t('emptyColumn.income.message'),
+    },
+    savings: {
+      title: t('columns.savings'),
+      emptyTitle: t('emptyColumn.savings.title'),
+      emptyMessage: t('emptyColumn.savings.message'),
+    },
+    expense: {
+      title: t('columns.expense'),
+      emptyTitle: t('emptyColumn.expense.title'),
+      emptyMessage: t('emptyColumn.expense.message'),
+    },
+  }
+  const { title, emptyTitle, emptyMessage } = text[kind]
 
   return (
-    <section className="flex min-w-0 flex-col gap-3" data-testid={`monthly-view-${kind}`}>
+    <section
+      className={cn('flex min-w-0 flex-col gap-3', className)}
+      data-testid={`monthly-view-${kind}`}
+    >
       <div className={cn('flex items-center gap-2 rounded-md px-3 py-3', head.head)}>
         <head.Icon aria-hidden className={cn('size-icon-md shrink-0', head.icon)} />
-        <h3 className={cn('font-heading text-subhead font-extrabold', head.label)}>
-          {kind === 'income' ? t('columns.income') : t('columns.expense')}
-        </h3>
+        <h3 className={cn('font-heading text-subhead font-extrabold', head.label)}>{title}</h3>
       </div>
 
       {groups.length === 0 ? (
         <EmptyState
           icon={<head.Icon aria-hidden className="size-icon-xl" />}
-          title={empty.title}
-          message={empty.message}
+          title={emptyTitle}
+          message={emptyMessage}
           headingLevel="h4"
           testId={`monthly-view-${kind}-empty`}
         />
@@ -398,10 +496,8 @@ function Column({ kind, groups, onInfo, onEdit, onDelete }: ColumnProps) {
           defaultOpen={group.defaultOpen}
           data-testid={`month-group-${group.key}`}
         >
-          {group.rows.map(({ row, Icon, meta }) => {
+          {group.rows.map(({ row, target, Icon, meta }) => {
             const fields = rowFields(row)
-            // The union is per kind; the column knows which one it holds.
-            const target = { kind, row } as RowTarget
             return (
               <ListRow
                 key={rowKey(row)}
@@ -410,7 +506,7 @@ function Column({ kind, groups, onInfo, onEdit, onDelete }: ColumnProps) {
                 title={fields.name}
                 meta={meta}
                 amount={fields.amount}
-                amountTone={kind === 'income' ? 'income' : 'expense'}
+                amountTone={AMOUNT_TONE[kind]}
                 recurring={row.source === 'rule'}
                 installment={
                   row.source === 'installment'
@@ -420,7 +516,7 @@ function Column({ kind, groups, onInfo, onEdit, onDelete }: ColumnProps) {
                       }
                     : undefined
                 }
-                onInfo={() => onInfo(target)}
+                onInfo={() => onInfo({ row, target })}
                 onEdit={() => onEdit(target)}
                 onDelete={() => onDelete(target)}
               />
@@ -432,7 +528,7 @@ function Column({ kind, groups, onInfo, onEdit, onDelete }: ColumnProps) {
   )
 }
 
-function rowKey(row: MonthRow<LedgerEntry>): string {
+function rowKey(row: MonthRow<StoredEntry>): string {
   if (row.source === 'entry') return row.entry.id
   if (row.source === 'installment') return `${row.occurrence.installment.id}:${row.date}`
   return `${row.occurrence.recurrence.id}:${row.date}`

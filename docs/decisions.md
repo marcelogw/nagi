@@ -1477,12 +1477,48 @@ The form's smaller rules, where the mockup left a choice open:
   then "Completar · {missing}" when that is at most 2000; a quick amount that
   is exactly what is missing becomes that chip rather than repeating it.
 - "Local" suggests every place already used for this goal, most recent first,
-  and starts on the latest one, with its return.
+  and starts on the latest one, with its return (see "The Guardar form
+  prefills from the last real contribution").
 - As in the goal form, errors show after the first save attempt rather than
   the mockup's disabled button. A blank place or return is left off the entry.
 - The modal is the drawn 456px form width every form here uses, not the
   mockup's 412px, and the amount is the shared `AmountField` at its usual
   size rather than the mockup's larger figure.
+
+### The Guardar form prefills from the last real contribution
+
+_2026-12-21 · to confirm with the maintainer_
+
+"Local" and "Rendimento" start on the goal's latest contribution that named a
+place **and is confirmed and dated today or earlier**. A forecast, or an entry
+dated ahead, is a plan — it says where money may go, not where it is — so it
+does not move the prefill. Nothing real to start on leaves both blank. The
+"Local" suggestions still list every place the goal has used.
+
+### The monthly view's Guardou column
+
+_2026-12-21 · to confirm with the maintainer_
+
+The anchor's Guardou column (`ui-kit/visao-mensal.card.html`), built from the
+same parts as the other two:
+
+- **Placement.** From 960px up, under Entradas behind a divider — the
+  anchor's two-column layout. Below it, after Despesas, the order
+  `responsivo.card.html` stacks them in.
+- **Rows.** Every savings entry of the month, grouped by category in the
+  catalogue's order, a group's total beside it; the amount in
+  `--primary-text`, the head in the primary tint with `piggy-bank`. A row's
+  meta is its date and where the money was left, when the entry says — as the
+  anchor's "Conta poupança" — else its category. Forecasts are listed like
+  confirmed entries: nothing in the design marks them yet.
+- **Actions.** Info → edit → delete, as every row: edit opens the entry form
+  on Guardou, delete asks first. The info panel is a single entry's, plus
+  Local and Rendimento when the entry has them.
+- **Empty.** A month holding only savings is not empty. A month with other
+  entries and no savings keeps the Guardou head over the neutral empty state
+  ("Nothing saved this month"), as "One empty column" does for the other two.
+- "Resumo do mês" — Entrou · Saiu · Guardou · Sobrou — is not built here; it
+  waits for `domain/totals.ts` (EPIC-009).
 
 ---
 

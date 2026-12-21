@@ -5,7 +5,13 @@ import type { Uuid } from '@/domain/ids'
 import type { Cents } from '@/domain/money'
 import type { IsoDate } from '@/domain/date'
 import type { Month } from '@/domain/month'
-import { makeExpense, makeIncome, makeInstallment, makeRecurrence } from '@/domain/testing/fixtures'
+import {
+  makeExpense,
+  makeIncome,
+  makeInstallment,
+  makeRecurrence,
+  makeSavingsEntry,
+} from '@/domain/testing/fixtures'
 import { render, screen, within } from '@/test/render'
 import { useCatalogStore } from '@/stores/catalog-store'
 import { useLedgerStore } from '@/stores/ledger-store'
@@ -43,6 +49,18 @@ function expense(id: string, name: string, amount: number, categoryId: string, d
     name,
     amount: amount as Cents,
     categoryId: cat(categoryId),
+  })
+}
+
+function saved(id: string, name: string, amount: number, categoryId: string, extra = {}) {
+  return makeSavingsEntry({
+    id: id as Uuid,
+    month: DECEMBER,
+    date: '2026-12-12' as IsoDate,
+    name,
+    amount: amount as Cents,
+    categoryId: cat(categoryId),
+    ...extra,
   })
 }
 
@@ -111,6 +129,93 @@ describe('MonthlyViewScreen', () => {
     const expenses = screen.getByTestId('monthly-view-expense-empty')
     expect(within(expenses).getByRole('heading')).toHaveTextContent('No expenses this month')
     expect(screen.queryByTestId('monthly-view-income-empty')).toBeNull()
+  })
+
+  describe('the Guardou column', () => {
+    it('makes a month holding only savings not empty, its rows under Guardou', () => {
+      useLedgerStore.setState({
+        savingsEntries: { [DECEMBER]: [saved('s1', 'Viagem', 50000, 'objectives')] },
+      })
+      render(<MonthlyViewScreen month={DECEMBER} onMonthChange={noop} />, { locale: 'pt-BR' })
+
+      expect(screen.queryByTestId('monthly-view-empty')).toBeNull()
+      const column = screen.getByTestId('monthly-view-savings')
+      expect(within(column).getByRole('heading', { level: 3 })).toHaveTextContent('Guardou')
+      expect(column).toHaveTextContent('Viagem')
+      expect(screen.getByTestId('monthly-view-income-empty')).toBeInTheDocument()
+      expect(screen.getByTestId('monthly-view-expense-empty')).toBeInTheDocument()
+      expect(screen.getByTestId('entry-new-fab')).toBeInTheDocument()
+    })
+
+    it('says nothing was saved when the month has other entries but no savings', () => {
+      useLedgerStore.setState({
+        expenses: { [DECEMBER]: [expense('e1', 'Groceries', 51230, 'groceries')] },
+      })
+      render(<MonthlyViewScreen month={DECEMBER} onMonthChange={noop} />, { locale: 'pt-BR' })
+
+      const empty = screen.getByTestId('monthly-view-savings-empty')
+      expect(within(empty).getByRole('heading')).toHaveTextContent('Nada guardado neste mês')
+    })
+
+    it('groups savings by category, in the catalogue’s order, with each group’s total', () => {
+      useLedgerStore.setState({
+        savingsEntries: {
+          [DECEMBER]: [
+            saved('s1', 'Tesouro Selic', 50000, 'investments'),
+            saved('s2', 'Emergência', 150000, 'reserve'),
+            saved('s3', 'Reforço', 20000, 'reserve'),
+          ],
+        },
+      })
+      render(<MonthlyViewScreen month={DECEMBER} onMonthChange={noop} />, { locale: 'pt-BR' })
+
+      const column = screen.getByTestId('monthly-view-savings')
+      const groups = within(column).getAllByTestId(/^month-group-/)
+      expect(groups.map((group) => group.dataset.testid)).toEqual([
+        'month-group-reserve',
+        'month-group-investments',
+      ])
+      expect(groups[0]).toHaveTextContent(/Reserva\s*\(2\)\s*R\$\s?1\.700,00/)
+    })
+
+    it('names where the money was left when the entry says, else its category, in the primary’s tone', () => {
+      useLedgerStore.setState({
+        savingsEntries: {
+          [DECEMBER]: [
+            saved('s1', 'Viagem', 50000, 'objectives', { location: 'Conta Nubank' }),
+            saved('s2', 'Reserva extra', 20000, 'reserve'),
+          ],
+        },
+      })
+      render(<MonthlyViewScreen month={DECEMBER} onMonthChange={noop} />, { locale: 'pt-BR' })
+
+      const column = screen.getByTestId('monthly-view-savings')
+      expect(column).toHaveTextContent('12 dez · Conta Nubank')
+      expect(column).toHaveTextContent('12 dez · Reserva')
+      // Both rows' amounts, and nothing else, in the primary's text tone.
+      const tinted = column.querySelectorAll('.text-primary-text.numeric')
+      expect([...tinted].map((amount) => amount.textContent)).toEqual([
+        expect.stringMatching(/^R\$\s?200,00$/),
+        expect.stringMatching(/^R\$\s?500,00$/),
+      ])
+    })
+
+    it('opens a savings row in the Guardou form, and deletes it through its confirmation', async () => {
+      useLedgerStore.setState({
+        savingsEntries: { [DECEMBER]: [saved('s1', 'Emergency', 30000, 'reserve')] },
+      })
+      const { user } = render(<MonthlyViewScreen month={DECEMBER} onMonthChange={noop} />)
+
+      await user.click(screen.getByRole('button', { name: 'Edit Emergency' }))
+      const form = await screen.findByTestId('entry-form')
+      expect(within(form).getByTestId('entry-name')).toHaveValue('Emergency')
+      expect(within(form).queryByRole('radiogroup', { name: 'Repeats' })).toBeNull()
+      await user.keyboard('{Escape}')
+
+      await user.click(screen.getByRole('button', { name: 'Delete Emergency' }))
+      await user.click(await screen.findByTestId('entry-delete-confirm'))
+      expect(ledger().savingsEntries[DECEMBER] ?? []).toEqual([])
+    })
   })
 
   it('groups income by category, and Despesas as Fixas, Variáveis and Cartão / Parcelas', () => {
@@ -504,6 +609,38 @@ describe('MonthlyViewScreen', () => {
       expect(panel).toHaveTextContent('Category')
       expect(panel).not.toHaveTextContent('Card')
       expect(panel).not.toHaveTextContent('Note')
+    })
+
+    it('shows a savings entry’s place and yield, and leaves them out when not given', async () => {
+      useLedgerStore.setState({
+        savingsEntries: {
+          [DECEMBER]: [
+            saved('s1', 'Viagem', 50000, 'objectives', {
+              location: 'Conta Nubank',
+              yieldRate: '100% CDI',
+            }),
+            saved('s2', 'Reserva extra', 20000, 'reserve'),
+          ],
+        },
+      })
+      const { user } = render(<MonthlyViewScreen month={DECEMBER} onMonthChange={noop} />, {
+        locale: 'pt-BR',
+      })
+
+      await user.click(screen.getByRole('button', { name: 'Detalhes de Viagem' }))
+      const panel = await screen.findByTestId('entry-info')
+      expect(panel).toHaveTextContent(/Valor\s*R\$\s?500,00/)
+      expect(panel).toHaveTextContent('CategoriaObjetivos')
+      expect(panel).toHaveTextContent('LocalConta Nubank')
+      expect(panel).toHaveTextContent('Rendimento100% CDI')
+      expect(panel).not.toHaveTextContent('Cartão')
+      await user.keyboard('{Escape}')
+
+      await user.click(screen.getByRole('button', { name: 'Detalhes de Reserva extra' }))
+      await vi.waitFor(() =>
+        expect(screen.getByTestId('entry-info')).not.toHaveTextContent('Local'),
+      )
+      expect(screen.getByTestId('entry-info')).not.toHaveTextContent('Rendimento')
     })
 
     it('shows an installment plan’s month as one instalment, numbered, on its card', async () => {

@@ -330,3 +330,21 @@ test('the next contribution starts on the last place and its yield', async ({ pa
   await page.getByTestId('contribution-save').click()
   await expect(form).toContainText('Enter how much to save.')
 })
+
+test('a contribution shows up in its month, under Savings, with its place', async ({ page }) => {
+  await seed(page)
+  const course = page.getByTestId('goal-card-course')
+  await course.getByRole('button', { name: 'Save', exact: true }).click()
+  const form = page.getByRole('dialog', { name: 'Save for “Language course”' })
+  await form.getByTestId('contribution-amount').fill('250')
+  await form.getByTestId('contribution-location').fill('Savings account')
+  await page.getByTestId('contribution-save').click()
+  await expect(form).toHaveCount(0)
+
+  await page.goto('/months/2026-07')
+  const savings = page.getByTestId('monthly-view-savings')
+  await expect(savings.getByRole('heading', { name: 'Savings' })).toBeVisible()
+  await expect(savings).toContainText('Language course')
+  await expect(savings).toContainText('Jul 16 · Savings account')
+  await expect(page.getByTestId('monthly-view-empty')).toHaveCount(0)
+})

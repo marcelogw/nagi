@@ -3,7 +3,7 @@ import { useMemo, type ReactNode } from 'react'
 import { useTranslations } from 'use-intl'
 import { ModalSheet } from '@/components/overlays/ModalSheet'
 import type { Recurrence } from '@/domain/entities'
-import type { LedgerEntry, MonthRow } from '@/domain/ledger'
+import type { MonthRow, StoredEntry } from '@/domain/ledger'
 import type { Cents } from '@/domain/money'
 import { differingMonths, type DifferingMonth, type TemplateField } from '@/domain/monthly-view'
 import { useFormatters } from '@/i18n/formatters'
@@ -13,14 +13,18 @@ import { useLedgerStore } from '@/stores/ledger-store'
 type EntryInfoDialogProps = {
   open: boolean
   onOpenChange: (open: boolean) => void
-  /** The row whose details are shown. */
-  row: MonthRow<LedgerEntry> | null
+  /** The row whose details are shown — an income, an expense or a savings entry. */
+  row: MonthRow<StoredEntry> | null
   /** The category's icon, `size-icon-md`, for the tile before the title. */
   icon: ReactNode
   /** The row's category, already labelled. */
   category: string
   /** The card the row is on, already named — `null` off a card. */
   card: string | null
+  /** Where a savings entry's money was left — `null` when it does not say. */
+  place?: string | null
+  /** The return noted for a savings entry — `null` when none was. */
+  yieldRate?: string | null
 }
 
 /**
@@ -40,7 +44,9 @@ type EntryInfoDialogProps = {
  * components"): an entry reads Valor · Data · Categoria · Cartão, a plan's
  * month Valor (one instalment) · Parcela · Categoria · Cartão, and either
  * ends with its Nota across the full width. Cartão shows only on a card, Nota
- * only when there is one; timestamps are not shown.
+ * only when there is one; timestamps are not shown. A savings entry reads as
+ * a single entry, with the Local and Rendimento its contribution recorded,
+ * each only when given.
  */
 export function EntryInfoDialog({
   open,
@@ -49,6 +55,8 @@ export function EntryInfoDialog({
   icon,
   category,
   card,
+  place = null,
+  yieldRate = null,
 }: EntryInfoDialogProps) {
   const t = useTranslations('monthlyView.info')
   const ruleId = row?.source === 'rule' ? row.occurrence.recurrence.id : null
@@ -84,7 +92,7 @@ export function EntryInfoDialog({
       {row === null ? null : rule ? (
         <RuleInfo rule={rule} />
       ) : row.source === 'rule' ? null : (
-        <SingleInfo row={row} category={category} card={card} />
+        <SingleInfo row={row} category={category} card={card} place={place} yieldRate={yieldRate} />
       )}
     </ModalSheet>
   )
@@ -94,10 +102,14 @@ function SingleInfo({
   row,
   category,
   card,
+  place,
+  yieldRate,
 }: {
-  row: Exclude<MonthRow<LedgerEntry>, { source: 'rule' }>
+  row: Exclude<MonthRow<StoredEntry>, { source: 'rule' }>
   category: string
   card: string | null
+  place: string | null
+  yieldRate: string | null
 }) {
   const t = useTranslations('monthlyView.info')
   const format = useFormatters()
@@ -130,6 +142,8 @@ function SingleInfo({
       )}
       <Field label={t('category')}>{category}</Field>
       {card === null ? null : <Field label={t('card')}>{card}</Field>}
+      {place === null ? null : <Field label={t('place')}>{place}</Field>}
+      {yieldRate === null ? null : <Field label={t('yield')}>{yieldRate}</Field>}
       {note ? (
         <Field label={t('note')} wide>
           <span className="break-words whitespace-pre-line">{note}</span>
