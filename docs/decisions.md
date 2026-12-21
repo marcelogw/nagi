@@ -1454,6 +1454,36 @@ Summing every file, as before, would charge a lazy screen exactly what it cost
 in the first download, and splitting would buy nothing. Dashboard and Settings
 join the lazy list when they are built.
 
+### A goal contribution is a confirmed savings entry
+
+_2026-12-21 · confirmed by the maintainer_
+
+"Guardar para “{name}”" (`metas.card.html`, `openAporte`; #178) saves a
+`SavingsEntry` — no entity of its own — linked to the goal by `goalId`:
+
+- **Two optional fields on `SavingsEntry`**: `location?` ("Local" — where the
+  money was left) and `yieldRate?` ("Rendimento"), both free text. The return
+  is bookkeeping only: nothing parses or calculates with it. Optional, so
+  stored data needs no migration and `LEDGER_STORE_VERSION` stays.
+- **The entry is named after the goal** and goes into the seeded `objectives`
+  category, or into `other-savings` when `objectives` was deleted or retyped.
+  The modal draws neither field.
+- **Always confirmed, dated today**, in the current month. The design draws no
+  forecast toggle here; a planned contribution is a question for later, not a
+  toggle to invent.
+
+The form's smaller rules, where the mockup left a choice open:
+
+- The quick amounts are 100, 250 and 500 while they fit in what is missing,
+  then "Completar · {missing}" when that is at most 2000; a quick amount that
+  is exactly what is missing becomes that chip rather than repeating it.
+- "Local" suggests every place already used for this goal, most recent first,
+  and starts on the latest one, with its return.
+- As in the goal form, errors show after the first save attempt rather than
+  the mockup's disabled button. A blank place or return is left off the entry.
+- The modal is the drawn 456px form width every form here uses, not the
+  mockup's 412px.
+
 ---
 
 ## Open

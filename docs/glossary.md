@@ -17,6 +17,9 @@ a new catalogue plus a registry entry and changes nothing in this file.
 | goal | `goal`, `Goal` |
 | goal status | `GoalStatus` — `completed`, `reached`, `overdue`, `on-track`, `behind`. Derived, never stored except `completed` (`Goal.status`) |
 | forecast | `forecast` — a savings entry with `confirmed: false`, money planned but not moved; `forecastTotal` adds those from the current month up to a goal's deadline to its confirmed total |
+| contribution | `contribution` — money put into a goal from /goals; stored as a confirmed savings entry with `goalId`, never an entity of its own |
+| location | `location` on `SavingsEntry` — free text naming where the money was left |
+| yield rate | `yieldRate` on `SavingsEntry` — free-text note of the return, never calculated |
 | remaining amount | `remainingAmount` — what the target still lacks from the confirmed total |
 | monthly need | `monthlyNeed` — what to set aside each month to reach a goal by its deadline |
 | objectives | `objectives` — the seeded savings category for money put aside towards a plan. Not `goals`: a `Goal` is its own entity, tracked against a target, and one name means one thing |
@@ -77,6 +80,8 @@ is not a translation table and does not grow when the app gains a language.
 | Só <mês> · <mês> em diante | scope — `month`, `onwards` |
 | Balde · Entrada · Despesa · Guardar | the category form's type control — category type and its three values |
 | Sobrou | net balance |
+| Guardar (on a goal) · aporte | contribution |
+| Local · Rendimento | location · yield rate, on a contribution's savings entry |
 | Meta | goal |
 | No ritmo · Atingida · Concluída · Previsão · Falta | goal status `on-track`, `reached`, `completed` (the mockup's "Concluídas" filter also takes `reached`); the forecast; the remaining amount |
 | Parcelamento | installment plan |

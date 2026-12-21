@@ -258,6 +258,18 @@ export type SavingsEntry = Entry & {
   goalId?: Uuid
   /** `false` = forecast, `true` = actually transferred. Goal progress counts only confirmed entries. */
   confirmed: boolean
+  /**
+   * Where the money was left — "Conta Nubank", "Tesouro Selic" — as typed in
+   * a goal contribution's "Local". Free text: the place is the user's own
+   * name for it, never an entity of its own.
+   */
+  location?: string
+  /**
+   * The return the user noted for it — "100% CDI", "10,5% a.a.". Free text,
+   * bookkeeping only: nothing parses or calculates with it
+   * (`docs/decisions.md`, "A goal contribution is a confirmed savings entry").
+   */
+  yieldRate?: string
 }
 
 export type Goal = {
