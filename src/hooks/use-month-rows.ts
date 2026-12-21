@@ -1,6 +1,8 @@
 import { useMemo } from 'react'
+import type { SavingsEntry } from '@/domain/entities'
 import { monthRows, type MonthRow } from '@/domain/ledger'
 import { effectiveHorizon, type Month } from '@/domain/month'
+import { savingsRows } from '@/domain/monthly-view'
 import {
   ENTRY_COLLECTION,
   useLedgerStore,
@@ -28,4 +30,14 @@ export function useMonthRows<K extends EntryKind>(kind: K, month: Month): MonthR
     () => monthRows(entries, rules, kind, month, effectiveHorizon(horizon), installments),
     [entries, rules, kind, month, horizon, installments],
   )
+}
+
+/**
+ * A month's savings entries as the Guardou column's rows, in date order
+ * (`domain/monthly-view.ts`, `savingsRows`). Memoised on the month's bucket
+ * alone — nothing else produces a savings row.
+ */
+export function useMonthSavingsRows(month: Month): MonthRow<SavingsEntry>[] {
+  const entries = useLedgerStore((state) => state.savingsEntries[month])
+  return useMemo(() => savingsRows(entries), [entries])
 }

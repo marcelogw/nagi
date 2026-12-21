@@ -5,8 +5,9 @@ import type {
   Expense,
   Recurrence,
   RecurrenceTemplate,
+  SavingsEntry,
 } from './entities'
-import type { LedgerEntry, MonthRow } from './ledger'
+import type { MonthRow, StoredEntry } from './ledger'
 import type { Cents } from './money'
 import { diffMonths, monthsOfYear, type Month } from './month'
 import { effectiveTemplate } from './recurrence'
@@ -29,7 +30,7 @@ export type RowFields = {
  * A row's name, amount and category — the entry's own, the template in effect
  * that month, or the installment plan's, at one instalment's amount.
  */
-export function rowFields<T extends LedgerEntry>(row: MonthRow<T>): RowFields {
+export function rowFields<T extends StoredEntry>(row: MonthRow<T>): RowFields {
   if (row.source === 'installment') {
     const { name, amountPerInstallment, categoryId } = row.occurrence.installment
     return { name, amount: amountPerInstallment, categoryId }
@@ -39,7 +40,7 @@ export function rowFields<T extends LedgerEntry>(row: MonthRow<T>): RowFields {
 }
 
 /** One collapsible group of a column: a category, its rows and their sum. */
-export type CategoryGroup<T extends LedgerEntry> = {
+export type CategoryGroup<T extends StoredEntry> = {
   categoryId: CategoryId
   rows: MonthRow<T>[]
   total: Cents
@@ -56,7 +57,7 @@ export type CategoryGroup<T extends LedgerEntry> = {
  * Inside a group the rows keep the order they came in: `monthRows` already
  * sorts by date. A category with no row in the month has no group.
  */
-export function groupByCategory<T extends LedgerEntry>(
+export function groupByCategory<T extends StoredEntry>(
   rows: readonly MonthRow<T>[],
   categories: readonly Category[],
 ): CategoryGroup<T>[] {
@@ -80,6 +81,29 @@ export function groupByCategory<T extends LedgerEntry>(
     if (right !== undefined) return 1
     return a.categoryId.localeCompare(b.categoryId)
   })
+}
+
+/**
+ * A month's savings entries as the Guardou column's rows, in date order — the
+ * order `monthRows` gives the other two columns, and on the same date the
+ * order they were stored in. Only stored entries: no rule produces savings
+ * ("Recurring savings are out of v1") and no plan pays into one.
+ */
+export function savingsRows(
+  entries: readonly SavingsEntry[] | undefined,
+): MonthRow<SavingsEntry>[] {
+  return (entries ?? [])
+    .map((entry): MonthRow<SavingsEntry> => ({ source: 'entry', date: entry.date, entry }))
+    .toSorted((a, b) => a.date.localeCompare(b.date))
+}
+
+/**
+ * Where a savings entry's money was left, as its row and info panel name it —
+ * the contribution's "Local", trimmed — or `undefined` when none was given.
+ */
+export function savingsPlace(entry: SavingsEntry): string | undefined {
+  const place = entry.location?.trim()
+  return place ? place : undefined
 }
 
 /** The card a row is on — the expense's own, the template's in effect that month, or the plan's. */

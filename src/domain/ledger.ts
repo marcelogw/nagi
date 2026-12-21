@@ -361,10 +361,11 @@ export function assertIncomeHasNoCard(
 // --------------------------------------------------------------------- read
 
 /**
- * One row of a month's income or expense list: a stored entry, a rule's
- * occurrence, or — in an expense list only — an installment plan's month.
+ * One row of a month's list: a stored entry, a rule's occurrence, or — in an
+ * expense list only — an installment plan's month. A savings list holds
+ * stored entries only (`monthly-view.ts`, `savingsRows`).
  */
-export type MonthRow<T extends LedgerEntry> =
+export type MonthRow<T extends StoredEntry> =
   | { source: 'entry'; date: IsoDate; entry: T }
   | { source: 'rule'; date: IsoDate; occurrence: RecurrenceOccurrence }
   | { source: 'installment'; date: IsoDate; occurrence: InstallmentOccurrence }

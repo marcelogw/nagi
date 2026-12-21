@@ -22,10 +22,12 @@ import {
   groupExpenses,
   rowCardId,
   rowFields,
+  savingsPlace,
+  savingsRows,
   selectableMonths,
 } from './monthly-view'
 import { expandMonth } from './recurrence'
-import { makeExpense, makeInstallment, makeRecurrence } from './testing/fixtures'
+import { makeExpense, makeInstallment, makeRecurrence, makeSavingsEntry } from './testing/fixtures'
 
 const m = (value: string) => value as Month
 const cents = (value: number) => value as Cents
@@ -259,5 +261,54 @@ describe('selectableMonths', () => {
       m('2027-02'),
       m('2027-03'),
     ])
+  })
+})
+
+describe('savingsRows', () => {
+  it('makes every savings entry a stored row, in date order, stable on the same date', () => {
+    const late = makeSavingsEntry({ id: 'late' as Uuid, date: '2026-12-20' as IsoDate })
+    const first = makeSavingsEntry({ id: 'first' as Uuid, date: '2026-12-05' as IsoDate })
+    const second = makeSavingsEntry({ id: 'second' as Uuid, date: '2026-12-05' as IsoDate })
+
+    const rows = savingsRows([late, first, second])
+
+    expect(rows.map((row) => row.source)).toEqual(['entry', 'entry', 'entry'])
+    expect(rows.map((row) => (row.source === 'entry' ? row.entry.id : null))).toEqual([
+      'first',
+      'second',
+      'late',
+    ])
+    expect(rows[0]?.date).toBe('2026-12-05')
+  })
+
+  it('has no row for a month with no bucket', () => {
+    expect(savingsRows(undefined)).toEqual([])
+  })
+
+  it('groups by category like the other columns, with the entry’s own fields', () => {
+    const reserve = 'reserve' as CategoryId
+    const rows = savingsRows([
+      makeSavingsEntry({ id: 'a' as Uuid, amount: cents(150000), categoryId: reserve }),
+      makeSavingsEntry({ id: 'b' as Uuid, amount: cents(50000), categoryId: reserve }),
+    ])
+
+    const [group] = groupByCategory(rows, [{ ...category(reserve, 0), type: 'savings' }])
+    expect(group?.total).toBe(200000)
+    expect(rows[0] && rowFields(rows[0])).toEqual({
+      name: 'Reserve',
+      amount: 150000,
+      categoryId: reserve,
+    })
+  })
+})
+
+describe('savingsPlace', () => {
+  it('names the place the money was left, trimmed', () => {
+    expect(savingsPlace(makeSavingsEntry({ location: '  Conta Nubank ' }))).toBe('Conta Nubank')
+  })
+
+  it('is undefined when no place, or only blanks, was given', () => {
+    expect(savingsPlace(makeSavingsEntry())).toBeUndefined()
+    expect(savingsPlace(makeSavingsEntry({ location: '   ' }))).toBeUndefined()
   })
 })
