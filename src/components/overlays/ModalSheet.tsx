@@ -21,6 +21,8 @@ type ModalSheetProps = {
   compactFooter?: ReactNode
   /** Drawn before the title — the info panel's category tile. */
   leading?: ReactNode
+  /** A line drawn under the title — the contribution's "R$ x of R$ y · R$ z to go". */
+  subtitle?: ReactNode
   /**
    * The field focus lands on when the dialog opens. Left out, Radix's own
    * choice: the first focusable element, which is the ✕.
@@ -59,6 +61,7 @@ export function ModalSheet({
   footer,
   compactFooter,
   leading,
+  subtitle,
   initialFocus,
   fallbackFocus,
   children,
@@ -102,9 +105,18 @@ export function ModalSheet({
             )}
           >
             {leading}
-            <DialogPrimitive.Title className="min-w-0 flex-1 font-heading text-subhead font-bold text-foreground">
-              {title}
-            </DialogPrimitive.Title>
+            {subtitle !== undefined ? (
+              <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+                <DialogPrimitive.Title className="font-heading text-subhead font-bold text-foreground">
+                  {title}
+                </DialogPrimitive.Title>
+                {subtitle}
+              </div>
+            ) : (
+              <DialogPrimitive.Title className="min-w-0 flex-1 font-heading text-subhead font-bold text-foreground">
+                {title}
+              </DialogPrimitive.Title>
+            )}
             <DialogPrimitive.Description className="sr-only">
               {description}
             </DialogPrimitive.Description>

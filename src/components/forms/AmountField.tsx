@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, type Ref } from 'react'
 import { Input } from '@/components/forms/Input'
 import { parseAmount, type Cents, type ParsedAmount } from '@/domain/money'
 import { useFormatters } from '@/i18n/formatters'
@@ -19,6 +19,8 @@ type AmountFieldProps = {
   placeholder?: string
   id?: string
   testId?: string
+  /** The `<input>` itself — for a dialog that opens with focus on the amount. */
+  ref?: Ref<HTMLInputElement>
 }
 
 /** The parsed amount's value as this field's `value` would hold it. */
@@ -55,6 +57,7 @@ export function AmountField({
   placeholder,
   id,
   testId = 'amount',
+  ref,
 }: AmountFieldProps) {
   const format = useFormatters()
 
@@ -79,6 +82,7 @@ export function AmountField({
 
   return (
     <Input
+      ref={ref}
       id={id}
       data-testid={testId}
       label={label}
