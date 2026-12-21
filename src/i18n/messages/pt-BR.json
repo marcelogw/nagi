@@ -331,5 +331,97 @@
       "restore": "Restaurar",
       "restoreLabel": "Restaurar {month}"
     }
+  },
+  "goals": {
+    "screen": {
+      "title": "Metas",
+      "subtitle": "Quanto você já juntou para cada objetivo — e como vai a previsão.",
+      "count": "{count, plural, =0 {nenhuma meta} one {# meta} other {# metas}}"
+    },
+    "filter": {
+      "label": "Filtrar metas",
+      "all": "Todas",
+      "in-progress": "Em andamento",
+      "done": "Concluídas"
+    },
+    "sort": {
+      "label": "Ordenar metas",
+      "menu": {
+        "deadline": "Prazo mais próximo",
+        "progress": "Maior progresso",
+        "remaining": "Falta menos",
+        "target": "Maior alvo",
+        "name": "Nome (A–Z)"
+      },
+      "short": {
+        "deadline": "Prazo",
+        "progress": "Progresso",
+        "remaining": "Falta menos",
+        "target": "Maior alvo",
+        "name": "Nome"
+      }
+    },
+    "view": {
+      "label": "Modo de exibição",
+      "cards": "Ver em cartões",
+      "list": "Ver em lista"
+    },
+    "summary": {
+      "saved": "Você já juntou",
+      "ofTarget": "{count, plural, =0 {de {target} em nenhuma meta} one {de {target} em # meta} other {de {target} em # metas}}",
+      "progressLabel": "Progresso total das metas",
+      "note": "{percent} do total alcançado · a faixa mais clara nas barras é a <muted>previsão até o prazo</muted>.",
+      "thisMonth": "Guardado este mês",
+      "done": "Metas concluídas",
+      "doneOf": "de {count}"
+    },
+    "card": {
+      "deadline": "Prazo · {month}",
+      "noDeadline": "Sem prazo",
+      "ofTarget": "de {target}",
+      "progressLabel": "Progresso de {name}",
+      "progressValue": "{saved} guardado, previsão de {forecast} até o prazo",
+      "reachedLabel": "Meta atingida",
+      "reached": "Meta atingida — objetivo completo.",
+      "completedShort": "Concluída antes de atingir o objetivo.",
+      "forecastBy": "Previsão para {month}:",
+      "forecast": "Previsão:",
+      "thisMonth": "{amount} este mês",
+      "remaining": "Falta <muted>{amount}</muted>",
+      "contribute": "Guardar",
+      "contributeHint": "Guardar dinheiro nesta meta",
+      "history": "Ver histórico"
+    },
+    "status": {
+      "noDeadline": "Sem prazo — guarde no seu ritmo.",
+      "onTrack": "No ritmo para bater a meta no prazo.",
+      "behind": "{count, plural, =0 {Guarde <strong>{amount}</strong>/mês para chegar.} one {Guarde <strong>{amount}</strong>/mês por # mês para chegar.} other {Guarde <strong>{amount}</strong>/mês por # meses para chegar.}}",
+      "onTrackShort": "No ritmo",
+      "remainingShort": "Falta <muted>{amount}</muted>",
+      "reachedShort": "Atingida",
+      "completedShort": "Concluída"
+    },
+    "overdue": {
+      "badge": "Venceu em {month}",
+      "complete": "Marcar como concluída",
+      "changeDeadline": "Mudar o prazo"
+    },
+    "actions": {
+      "contribute": "Guardar em {name}",
+      "info": "Histórico de {name}",
+      "edit": "Editar {name}",
+      "delete": "Excluir {name}"
+    },
+    "empty": {
+      "title": "Nada por aqui ainda",
+      "noGoals": "Crie sua primeira meta para começar a acompanhar o quanto está juntando.",
+      "noneDone": "Você ainda não concluiu nenhuma meta. Continue guardando — chega lá."
+    },
+    "delete": {
+      "title": "Excluir “{name}”?",
+      "body": "A meta será removida. O dinheiro já guardado continua nos seus lançamentos — só o acompanhamento do objetivo some.",
+      "cancel": "Cancelar",
+      "confirm": "Excluir"
+    }
   }
 }

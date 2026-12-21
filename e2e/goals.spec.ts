@@ -1,0 +1,226 @@
+/// <reference lib="dom" />
+import { expect, test, type Page } from '@playwright/test'
+
+/**
+ * /goals — card #175: the summary, the goals as cards and as a list, the
+ * filter, the sort, an overdue goal, and delete with confirmation.
+ *
+ * Goals cannot be created from the UI until #176, so each test writes them
+ * straight into IndexedDB in the shape the stores persist, then loads the
+ * screen. The clock is pinned to 16 July 2026, the month the mockup's data
+ * is read in.
+ */
+
+const TODAY = new Date(2026, 6, 16, 10, 0)
+const NOW = '2026-01-01T00:00:00.000Z'
+
+type SeedGoal = {
+  id: string
+  name: string
+  icon: string
+  targetAmount: number
+  deadline?: string
+  status?: 'active' | 'completed'
+}
+
+const GOALS: SeedGoal[] = [
+  {
+    id: 'reserve',
+    name: 'Emergency fund',
+    icon: 'shield',
+    targetAmount: 2400000,
+    deadline: '2026-12',
+  },
+  { id: 'trip', name: 'Year-end trip', icon: 'plane', targetAmount: 900000, deadline: '2026-12' },
+  { id: 'laptop', name: 'New laptop', icon: 'laptop', targetAmount: 650000, deadline: '2026-07' },
+  { id: 'car', name: 'Car down payment', icon: 'car', targetAmount: 4000000 },
+  {
+    id: 'course',
+    name: 'Language course',
+    icon: 'graduation-cap',
+    targetAmount: 300000,
+    deadline: '2026-05',
+  },
+]
+
+/** Confirmed unless said otherwise: [goal, month, cents, confirmed?]. */
+const SAVINGS: [string, string, number, boolean?][] = [
+  ['reserve', '2026-05', 1460000],
+  ['reserve', '2026-07', 100000],
+  ['reserve', '2026-09', 360000, false],
+  ['trip', '2026-06', 375000],
+  ['trip', '2026-07', 40000],
+  ['trip', '2026-10', 500000, false],
+  ['laptop', '2026-06', 650000],
+  ['car', '2026-05', 830000],
+  ['car', '2026-11', 420000, false],
+  ['course', '2026-04', 120000],
+]
+
+async function seed(page: Page) {
+  const goals = GOALS.map((goal) => ({
+    color: '#2F6FED',
+    status: 'active',
+    createdAt: NOW,
+    ...goal,
+    ...(goal.status === 'completed' ? { completedAt: NOW } : {}),
+  }))
+  const savingsEntries: Record<string, unknown[]> = {}
+  SAVINGS.forEach(([goalId, month, amount, confirmed = true], index) => {
+    ;(savingsEntries[month] ??= []).push({
+      id: `savings-${index}`,
+      month,
+      date: `${month}-05`,
+      name: 'Saved',
+      amount,
+      categoryId: 'objectives',
+      goalId,
+      confirmed,
+      createdAt: NOW,
+      updatedAt: NOW,
+    })
+  })
+  const records = {
+    'nagi-planning': JSON.stringify({ state: { installments: [], goals }, version: 2 }),
+    'nagi-ledger': JSON.stringify({
+      state: {
+        incomes: {},
+        expenses: {},
+        savingsEntries,
+        recurrences: [],
+        horizon: '2026-12',
+      },
+      version: 3,
+    }),
+  }
+
+  await page.goto('/dashboard')
+  await expect(page.getByTestId('app-shell')).toBeVisible()
+  await page.evaluate(
+    (values) =>
+      new Promise<void>((resolve, reject) => {
+        const request = indexedDB.open('keyval-store')
+        request.onerror = () => reject(request.error)
+        request.onsuccess = () => {
+          const db = request.result
+          const tx = db.transaction('keyval', 'readwrite')
+          for (const [key, value] of Object.entries(values))
+            tx.objectStore('keyval').put(value, key)
+          tx.oncomplete = () => {
+            db.close()
+            resolve()
+          }
+          tx.onerror = () => reject(tx.error)
+        }
+      }),
+    records,
+  )
+  await page.goto('/goals')
+  await expect(page.getByTestId('goals-screen')).toBeVisible()
+}
+
+test.beforeEach(async ({ page }) => {
+  await page.clock.setFixedTime(TODAY)
+})
+
+test('a fresh install shows the empty state', async ({ page }) => {
+  await page.goto('/goals')
+  await expect(page.getByTestId('goals-empty')).toBeVisible()
+  await expect(page.getByTestId('goals-summary')).toHaveCount(0)
+})
+
+test('the summary adds every goal up', async ({ page }) => {
+  await seed(page)
+  const summary = page.getByTestId('goals-summary')
+  // 1,560,000 + 415,000 + 650,000 + 830,000 + 120,000 cents saved.
+  await expect(summary).toContainText('R$35,750')
+  await expect(summary).toContainText('of R$82,500.00 across 5 goals')
+  await expect(summary).toContainText('43% of the total reached')
+  await expect(summary).toContainText('R$1,400')
+  await expect(summary).toContainText('1 of 5')
+})
+
+test('each goal reads its status', async ({ page }) => {
+  await seed(page)
+  await expect(page.getByTestId('goal-card-reserve')).toHaveAttribute('data-status', 'behind')
+  await expect(page.getByTestId('goal-card-reserve')).toContainText(
+    'Save R$1,680.00/month for 5 months to get there.',
+  )
+  await expect(page.getByTestId('goal-card-trip')).toHaveAttribute('data-status', 'on-track')
+  await expect(page.getByTestId('goal-card-trip')).toContainText(
+    'On track to reach it by the deadline.',
+  )
+  await expect(page.getByTestId('goal-card-laptop')).toContainText(
+    'Goal reached — target complete.',
+  )
+  await expect(page.getByTestId('goal-card-car')).toContainText(
+    'No deadline — save at your own pace.',
+  )
+  await expect(page.getByTestId('goal-card-course')).toContainText('Was due May 2026')
+})
+
+test('an overdue goal can be marked as done', async ({ page }) => {
+  await seed(page)
+  const course = page.getByTestId('goal-card-course')
+  await course.getByRole('button', { name: 'Mark as done' }).click()
+  await expect(course).toHaveAttribute('data-status', 'completed')
+  // Done short of its target: no "target complete" seal, the bar keeps its 40%.
+  await expect(course).toContainText('Marked as done before reaching the target.')
+  await expect(course).not.toContainText('Goal reached — target complete.')
+  await expect(course.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '40')
+  await expect(course.getByRole('heading', { name: 'Language course' })).toBeFocused()
+  await expect(page.getByTestId('goals-summary')).toContainText('2 of 5')
+})
+
+test('the filter and the sort change what is shown and in what order', async ({ page }) => {
+  await seed(page)
+  const ids = async () =>
+    page
+      .getByTestId('goals-list')
+      .locator('[data-testid^="goal-card-"]')
+      .evaluateAll((cards) => cards.map((card) => card.getAttribute('data-testid')))
+
+  expect(await ids()).toEqual([
+    'goal-card-course',
+    'goal-card-laptop',
+    'goal-card-reserve',
+    'goal-card-trip',
+    'goal-card-car',
+  ])
+
+  await page.getByTestId('goals-filter').getByText('Done', { exact: true }).click()
+  expect(await ids()).toEqual(['goal-card-laptop'])
+  await expect(page.getByTestId('goals-count')).toHaveText('1 goal')
+
+  await page.getByTestId('goals-filter').getByText('In progress', { exact: true }).click()
+  await page.getByTestId('goals-sort').click()
+  await page.getByRole('menuitemradio', { name: 'Name (A–Z)' }).click()
+  await expect(page.getByTestId('goals-sort')).toHaveText('Name')
+  expect(await ids()).toEqual([
+    'goal-card-car',
+    'goal-card-reserve',
+    'goal-card-course',
+    'goal-card-trip',
+  ])
+})
+
+test('the list view shows a row per goal', async ({ page }) => {
+  await seed(page)
+  await page.getByTestId('goals-view-list').click()
+  await expect(page.getByTestId('goals-list')).toHaveAttribute('data-view', 'list')
+  await expect(page.getByTestId('goal-row-trip')).toContainText('On track')
+  await expect(page.getByTestId('goal-row-laptop')).toContainText('Reached')
+  await expect(page.getByTestId('goal-row-course')).toContainText('Was due May 2026')
+})
+
+test('deleting a goal asks first, then removes it', async ({ page }) => {
+  await seed(page)
+  await page.getByTestId('goal-card-trip').hover()
+  await page.getByTestId('goal-delete-trip').click()
+  const dialog = page.getByRole('alertdialog')
+  await expect(dialog).toContainText('Delete “Year-end trip”?')
+  await page.getByTestId('delete-goal-confirm').click()
+  await expect(page.getByTestId('goal-card-trip')).toHaveCount(0)
+  await expect(page.getByTestId('goals-summary')).toContainText('across 4 goals')
+  await expect(page.getByRole('heading', { level: 2, name: 'Goals' })).toBeFocused()
+})

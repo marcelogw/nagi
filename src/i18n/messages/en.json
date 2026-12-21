@@ -331,5 +331,97 @@
       "restore": "Restore",
       "restoreLabel": "Restore {month}"
     }
+  },
+  "goals": {
+    "screen": {
+      "title": "Goals",
+      "subtitle": "How much you have put aside for each goal — and how the forecast looks.",
+      "count": "{count, plural, one {# goal} other {# goals}}"
+    },
+    "filter": {
+      "label": "Filter goals",
+      "all": "All",
+      "in-progress": "In progress",
+      "done": "Done"
+    },
+    "sort": {
+      "label": "Sort goals",
+      "menu": {
+        "deadline": "Nearest deadline",
+        "progress": "Most progress",
+        "remaining": "Least missing",
+        "target": "Largest target",
+        "name": "Name (A–Z)"
+      },
+      "short": {
+        "deadline": "Deadline",
+        "progress": "Progress",
+        "remaining": "Least missing",
+        "target": "Largest target",
+        "name": "Name"
+      }
+    },
+    "view": {
+      "label": "Display",
+      "cards": "Show as cards",
+      "list": "Show as a list"
+    },
+    "summary": {
+      "saved": "You have saved",
+      "ofTarget": "{count, plural, one {of {target} in # goal} other {of {target} across # goals}}",
+      "progressLabel": "Progress across every goal",
+      "note": "{percent} of the total reached · the lighter band on the bars is the <muted>forecast up to the deadline</muted>.",
+      "thisMonth": "Saved this month",
+      "done": "Goals done",
+      "doneOf": "of {count}"
+    },
+    "card": {
+      "deadline": "Deadline · {month}",
+      "noDeadline": "No deadline",
+      "ofTarget": "of {target}",
+      "progressLabel": "Progress of {name}",
+      "progressValue": "{saved} saved, forecast of {forecast} by the deadline",
+      "reachedLabel": "Goal reached",
+      "reached": "Goal reached — target complete.",
+      "completedShort": "Marked as done before reaching the target.",
+      "forecastBy": "Forecast for {month}:",
+      "forecast": "Forecast:",
+      "thisMonth": "{amount} this month",
+      "remaining": "<muted>{amount}</muted> to go",
+      "contribute": "Save",
+      "contributeHint": "Put money into this goal",
+      "history": "See history"
+    },
+    "status": {
+      "noDeadline": "No deadline — save at your own pace.",
+      "onTrack": "On track to reach it by the deadline.",
+      "behind": "{count, plural, one {Save <strong>{amount}</strong>/month for # month to get there.} other {Save <strong>{amount}</strong>/month for # months to get there.}}",
+      "onTrackShort": "On track",
+      "remainingShort": "<muted>{amount}</muted> to go",
+      "reachedShort": "Reached",
+      "completedShort": "Completed"
+    },
+    "overdue": {
+      "badge": "Was due {month}",
+      "complete": "Mark as done",
+      "changeDeadline": "Change deadline"
+    },
+    "actions": {
+      "contribute": "Save into {name}",
+      "info": "History of {name}",
+      "edit": "Edit {name}",
+      "delete": "Delete {name}"
+    },
+    "empty": {
+      "title": "Nothing here yet",
+      "noGoals": "Create your first goal to start tracking how much you are putting aside.",
+      "noneDone": "You have not finished a goal yet. Keep saving — you will get there."
+    },
+    "delete": {
+      "title": "Delete “{name}”?",
+      "body": "The goal is removed. The money already saved stays in your entries — only the tracking of the goal goes.",
+      "cancel": "Cancel",
+      "confirm": "Delete"
+    }
   }
 }

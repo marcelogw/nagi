@@ -15,9 +15,12 @@ import { expect, test, type Page } from '@playwright/test'
 
 /** Which screen the router settled on, independent of copy and of the URL. */
 async function expectRoute(page: Page, route: string) {
-  // The monthly view is a real screen (#154); the rest are still placeholders.
-  if (route === 'month') {
-    await expect(page.getByTestId('monthly-view')).toBeVisible()
+  // The monthly view (#154) and goals (#175) are real screens; the rest are
+  // still placeholders.
+  const screens: Record<string, string> = { month: 'monthly-view', goals: 'goals-screen' }
+  const screen = screens[route]
+  if (screen) {
+    await expect(page.getByTestId(screen)).toBeVisible()
     return
   }
   await expect(page.getByTestId('route-placeholder')).toHaveAttribute('data-route', route)
@@ -53,10 +56,8 @@ test('the rail navigates, and back/forward retrace it', async ({ page }) => {
 })
 
 test('a deep link lands on the screen, and a reload stays on it', async ({ page }) => {
-  // /goals: the one destination still a RoutePlaceholder (#126/#127 built
-  // /categories and /cards into real screens; see the route tree in
-  // src/router.tsx). This test only cares that the router settles on the
-  // requested route across a fresh load and a reload, not what's on it.
+  // This test only cares that the router settles on the requested route
+  // across a fresh load and a reload, not what is on it.
   await page.goto('/goals')
   await expectRoute(page, 'goals')
 
@@ -78,7 +79,6 @@ test('the rail gives way to the tab bar below 960px', async ({ page }) => {
   await expect(page.getByTestId('nav-rail')).toBeHidden()
 
   // The tab bar is navigation, not decoration — it gets driven, not just seen.
-  // /goals rather than /cards: still a RoutePlaceholder, see the comment above.
   await tabBar.getByTestId('nav-link-goals').click()
   await expectRoute(page, 'goals')
 })

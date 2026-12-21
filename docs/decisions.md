@@ -1343,6 +1343,57 @@ _2026-12-21 · to confirm with the maintainer_
   before the goal goes, so no entry ever points at a missing goal
   (invariant 9).
 
+### An overdue goal reads as a warning badge
+
+_2026-12-21 · provisional · to confirm with the maintainer_
+
+The design draws no goal past its deadline (see above). Until it does, the
+/goals screen (#175) shows one with the existing `Badge` `warning` variant in
+place of the on-track / behind line: "Was due {month}" / "Venceu em {mês}",
+followed on the card by "Mark as done" and, once the goal form exists (#176),
+"Change deadline". The list row shows the badge alone. The forecast band and
+the "to go" amount stay, as for any open goal. Coral stays reserved for a
+reached goal.
+
+"Mark as done" can complete a goal short of its target, which the design does
+not draw either: its done goal always has the money. Such a goal keeps its real
+bar and percent, and in place of the coral seal ("Goal reached — target
+complete.") a neutral note reads "Marked as done before reaching the target." /
+"Concluída antes de atingir o objetivo."; the list row reads "Completed"
+without coral. Coral stays a target actually met. Completing takes one click,
+with no confirmation, and nothing on /goals reactivates a goal yet — both
+questions for the same answer.
+
+The English reads "Was due" rather than "Overdue since" because the month it
+names is the deadline, not the first month late. All of it lives in
+`GoalOverdueNotice`, so a drawing from the design replaces one component.
+
+### The /goals screen's smaller rules
+
+_2026-12-21 · to confirm with the maintainer_
+
+`GoalsScreen` and `domain/goal-list.ts` (#175), where `metas.card.html` left a
+choice open:
+
+- **"New goal", "Save", Edit and History are not drawn yet.** They open the
+  forms and the detail of #176 and #177; a button that does nothing would look
+  final. Each is a handler the screen does not pass yet.
+- **With no goals, the summary and the filter are hidden** and the empty state
+  stands alone — a summary of nothing and a filter over nothing say nothing.
+- **Percentages round down**, clamped to 0–100, so an open goal never reads
+  100% before it is reached.
+- **"This month" counts confirmed savings only**, like the saved total; a
+  planned entry is in the forecast, not in what was put aside.
+- **Sorting by deadline puts the nearest first** — a deadline already past
+  first of all — and goals without one last; ties go to the larger amount
+  still to save.
+- **Filter, sort and view are screen state**, not URL state, and reset when
+  the screen is left.
+- **The forecast band is a token**, `--primary-forecast`: the mockup's
+  `color-mix(in oklab, var(--primary) 30%, var(--surface))`, which follows
+  the dark theme on its own. The bars grow in with `animate-grow-x`, and not
+  at all under reduced motion.
+
 ---
 
 ## Open

@@ -7,6 +7,7 @@ import {
 } from '@tanstack/react-router'
 import { CardsScreen } from './components/cards/CardsScreen'
 import { CategoriesScreen } from './components/categories/CategoriesScreen'
+import { GoalsScreen } from './components/goals/GoalsScreen'
 import { MonthlyViewRoute } from './components/monthly-view/MonthlyViewScreen'
 import { currentMonth, diffMonths, effectiveHorizon, isMonth } from './domain/month'
 import { RootErrorRoute } from './routes/root-error'
@@ -107,7 +108,7 @@ const cardsRoute = createRoute({
 const goalsRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/goals',
-  component: () => <RoutePlaceholder route="goals" />,
+  component: GoalsScreen,
 })
 
 // A route, not a sheet held in state, so a goal is addressable — someone can be
