@@ -63,8 +63,13 @@ export async function renderRoute(path: string, options: Options = {}) {
   })
 
   const result = render(<RouterProvider router={router} />, options)
+  // Settled means idle, or a route errored. When the root's hydration gate
+  // fails under a lazy screen, the screen's chunk is never fetched, so its match
+  // stays `pending` behind the error screen until Retry reloads the route —
+  // the router never reports idle, and the error screen is what is on display.
   await waitFor(() => {
-    expect(router.state.status).toBe('idle')
+    const { status, matches } = router.state
+    expect(status === 'idle' || matches.some((match) => match.status === 'error')).toBe(true)
   })
 
   return { ...result, router }

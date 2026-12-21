@@ -2,12 +2,10 @@ import {
   createRootRoute,
   createRoute,
   createRouter,
+  lazyRouteComponent,
   Navigate,
   redirect,
 } from '@tanstack/react-router'
-import { CardsScreen } from './components/cards/CardsScreen'
-import { CategoriesScreen } from './components/categories/CategoriesScreen'
-import { GoalsScreen } from './components/goals/GoalsScreen'
 import { MonthlyViewRoute } from './components/monthly-view/MonthlyViewScreen'
 import { currentMonth, diffMonths, effectiveHorizon, isMonth } from './domain/month'
 import { RootErrorRoute } from './routes/root-error'
@@ -93,22 +91,31 @@ const monthRoute = createRoute({
   component: MonthlyViewRoute,
 })
 
+// The screens past the month are loaded on the way to them, not with the app.
+// What someone opens Nagi for is the month, so that is what the first download
+// carries; every other screen arrives as its own chunk when it is navigated to,
+// and the router waits for it before rendering, so nothing flashes. A new
+// screen joins this list rather than the first download — `check:bundle`
+// budgets the two separately.
 const categoriesRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/categories',
-  component: CategoriesScreen,
+  component: lazyRouteComponent(
+    () => import('./components/categories/CategoriesScreen'),
+    'CategoriesScreen',
+  ),
 })
 
 const cardsRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/cards',
-  component: CardsScreen,
+  component: lazyRouteComponent(() => import('./components/cards/CardsScreen'), 'CardsScreen'),
 })
 
 const goalsRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/goals',
-  component: GoalsScreen,
+  component: lazyRouteComponent(() => import('./components/goals/GoalsScreen'), 'GoalsScreen'),
 })
 
 // A route, not a sheet held in state, so a goal is addressable — someone can be

@@ -52,13 +52,12 @@ import {
  * object member lookup, so the first screen to actually mount `IconPicker`
  * pulled the whole set into the single production chunk — 257 KB, well over
  * budget on its own. Per-icon dynamic `import()`: correctly keeps each icon
- * out of the *initial* chunk, but `scripts/check-bundle.mjs` sums every file
- * under `dist/assets/*.js` without regard for what's lazy-loaded, and 1500+
- * separate tiny chunks each carrying their own gzip framing overhead summed
- * to 577 KB — worse than the barrel. A static map of named imports is the
- * one shape that keeps the *file count* small: only the icons actually
- * imported anywhere in the app exist in `dist/` at all, each folded into the
- * normal main chunk like any other component.
+ * out of the *initial* chunk, but 1500+ separate tiny chunks, each carrying
+ * its own gzip framing overhead, summed to 577 KB — worse than the barrel, and
+ * measured when `scripts/check-bundle.mjs` still summed every file. A static
+ * map of named imports is the one shape that keeps the *file count* small:
+ * only the icons actually imported anywhere in the app exist in `dist/` at
+ * all, each folded into the chunk of the code that imports it.
  *
  * Add an icon here in the same change that adds it to a screen's curated
  * list (`CATEGORY_ICON_CHOICES`, `GOAL_ICON_CHOICES`) or to a seeded default's `icon` — never

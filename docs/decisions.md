@@ -1431,6 +1431,29 @@ Completing a goal takes one click, with no confirmation, so its toast —
 pattern the entry delete uses). A "Reactivate" action in the goal's detail is
 #177's. Nothing else on /goals reactivates a goal.
 
+### Screens past the month load on the way to them
+
+_2026-12-21 · recommended option, to confirm with the maintainer_
+
+#176's goal form took the single JS chunk to 200.4 KB gzipped, past the
+200 KB `check:bundle` budget. The budget was not raised: /categories, /cards
+and /goals now load as their own chunks (`lazyRouteComponent`), and the month
+view — what Nagi is opened for — stays in the first download. The router waits
+for a screen's chunk before rendering it, so nothing flashes.
+
+That only helps if the budget measures what is split, so `check:bundle` now
+reads Vite's manifest:
+
+- **The first download** — the entry and its static imports — holds the
+  200 KB the whole app used to share (190.8 KB after the split).
+- **Every chunk loaded later** has its own 50 KB cap, so a heavy dependency
+  behind a lazy route still trips the wire. The largest today is /goals,
+  8.8 KB.
+
+Summing every file, as before, would charge a lazy screen exactly what it cost
+in the first download, and splitting would buy nothing. Dashboard and Settings
+join the lazy list when they are built.
+
 ---
 
 ## Open
