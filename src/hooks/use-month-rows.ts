@@ -1,8 +1,7 @@
 import { useMemo } from 'react'
-import type { SavingsEntry } from '@/domain/entities'
 import { monthRows, type MonthRow } from '@/domain/ledger'
 import { effectiveHorizon, type Month } from '@/domain/month'
-import { savingsRows } from '@/domain/monthly-view'
+import { savingsRows, type SavingsRow } from '@/domain/monthly-view'
 import {
   ENTRY_COLLECTION,
   useLedgerStore,
@@ -37,7 +36,7 @@ export function useMonthRows<K extends EntryKind>(kind: K, month: Month): MonthR
  * (`domain/monthly-view.ts`, `savingsRows`). Memoised on the month's bucket
  * alone — nothing else produces a savings row.
  */
-export function useMonthSavingsRows(month: Month): MonthRow<SavingsEntry>[] {
+export function useMonthSavingsRows(month: Month): SavingsRow[] {
   const entries = useLedgerStore((state) => state.savingsEntries[month])
   return useMemo(() => savingsRows(entries), [entries])
 }

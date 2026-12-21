@@ -83,17 +83,18 @@ export function groupByCategory<T extends StoredEntry>(
   })
 }
 
+/** A savings row — always a stored entry. */
+export type SavingsRow = Extract<MonthRow<SavingsEntry>, { source: 'entry' }>
+
 /**
  * A month's savings entries as the Guardou column's rows, in date order — the
  * order `monthRows` gives the other two columns, and on the same date the
  * order they were stored in. Only stored entries: no rule produces savings
  * ("Recurring savings are out of v1") and no plan pays into one.
  */
-export function savingsRows(
-  entries: readonly SavingsEntry[] | undefined,
-): MonthRow<SavingsEntry>[] {
+export function savingsRows(entries: readonly SavingsEntry[] | undefined): SavingsRow[] {
   return (entries ?? [])
-    .map((entry): MonthRow<SavingsEntry> => ({ source: 'entry', date: entry.date, entry }))
+    .map((entry): SavingsRow => ({ source: 'entry', date: entry.date, entry }))
     .toSorted((a, b) => a.date.localeCompare(b.date))
 }
 
@@ -101,7 +102,7 @@ export function savingsRows(
  * Where a savings entry's money was left, as its row and info panel name it —
  * the contribution's "Local", trimmed — or `undefined` when none was given.
  */
-export function savingsPlace(entry: SavingsEntry): string | undefined {
+export function savingsLocation(entry: SavingsEntry): string | undefined {
   const place = entry.location?.trim()
   return place ? place : undefined
 }
@@ -222,4 +223,10 @@ export function differingMonths(rule: Recurrence): DifferingMonth[] {
  */
 export function selectableMonths(month: Month, horizon: Month): Month[] {
   return monthsOfYear(month).filter((candidate) => diffMonths(candidate, horizon) >= 0)
+}
+
+/** The return noted for a savings entry, trimmed, or `undefined` when none was. */
+export function savingsYieldRate(entry: SavingsEntry): string | undefined {
+  const rate = entry.yieldRate?.trim()
+  return rate ? rate : undefined
 }

@@ -1504,7 +1504,10 @@ same parts as the other two:
 
 - **Placement.** From 960px up, under Entradas behind a divider — the
   anchor's two-column layout. Below it, after Despesas, the order
-  `responsivo.card.html` stacks them in.
+  `responsivo.card.html` stacks them in. Below 960px that order is visual
+  only (`order-last`): keyboard and screen-reader order stay Entradas →
+  Guardou → Despesas. Open: a grid placement that puts the DOM in the narrow
+  order instead.
 - **Rows.** Every savings entry of the month, grouped by category in the
   catalogue's order, a group's total beside it; the amount in
   `--primary-text`, the head in the primary tint with `piggy-bank`. A row's

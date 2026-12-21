@@ -22,7 +22,7 @@ type EntryInfoDialogProps = {
   /** The card the row is on, already named — `null` off a card. */
   card: string | null
   /** Where a savings entry's money was left — `null` when it does not say. */
-  place?: string | null
+  location?: string | null
   /** The return noted for a savings entry — `null` when none was. */
   yieldRate?: string | null
 }
@@ -55,7 +55,7 @@ export function EntryInfoDialog({
   icon,
   category,
   card,
-  place = null,
+  location = null,
   yieldRate = null,
 }: EntryInfoDialogProps) {
   const t = useTranslations('monthlyView.info')
@@ -92,7 +92,13 @@ export function EntryInfoDialog({
       {row === null ? null : rule ? (
         <RuleInfo rule={rule} />
       ) : row.source === 'rule' ? null : (
-        <SingleInfo row={row} category={category} card={card} place={place} yieldRate={yieldRate} />
+        <SingleInfo
+          row={row}
+          category={category}
+          card={card}
+          location={location}
+          yieldRate={yieldRate}
+        />
       )}
     </ModalSheet>
   )
@@ -102,13 +108,13 @@ function SingleInfo({
   row,
   category,
   card,
-  place,
+  location,
   yieldRate,
 }: {
   row: Exclude<MonthRow<StoredEntry>, { source: 'rule' }>
   category: string
   card: string | null
-  place: string | null
+  location: string | null
   yieldRate: string | null
 }) {
   const t = useTranslations('monthlyView.info')
@@ -142,8 +148,8 @@ function SingleInfo({
       )}
       <Field label={t('category')}>{category}</Field>
       {card === null ? null : <Field label={t('card')}>{card}</Field>}
-      {place === null ? null : <Field label={t('place')}>{place}</Field>}
-      {yieldRate === null ? null : <Field label={t('yield')}>{yieldRate}</Field>}
+      {location === null ? null : <Field label={t('location')}>{location}</Field>}
+      {yieldRate === null ? null : <Field label={t('yieldRate')}>{yieldRate}</Field>}
       {note ? (
         <Field label={t('note')} wide>
           <span className="break-words whitespace-pre-line">{note}</span>

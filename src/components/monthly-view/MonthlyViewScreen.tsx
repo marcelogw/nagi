@@ -31,7 +31,8 @@ import {
   groupExpenses,
   rowCardId,
   rowFields,
-  savingsPlace,
+  savingsLocation,
+  savingsYieldRate,
   selectableMonths,
   type ExpenseGroupKind,
 } from '@/domain/monthly-view'
@@ -159,20 +160,19 @@ export function MonthlyViewScreen({ month, onMonthChange }: MonthlyViewScreenPro
       label,
       Icon,
       total: group.total,
-      rows: group.rows.flatMap((row) => {
-        if (row.source !== 'entry') return []
-        const place = savingsPlace(row.entry)
+      rows: group.rows.map((row) => {
+        // `groupByCategory` hands back plain month rows; a savings row is always stored.
+        if (row.source !== 'entry') throw new Error('A savings row is always a stored entry')
+        const location = savingsLocation(row.entry)
         const date = format.dayShort(row.date)
-        return [
-          {
-            row,
-            target: { kind: 'savings', entry: row.entry },
-            Icon,
-            meta: place
-              ? t('rowMetaPlace', { date, place })
-              : t('rowMeta', { date, category: label }),
-          },
-        ]
+        return {
+          row,
+          target: { kind: 'savings', entry: row.entry },
+          Icon,
+          meta: location
+            ? t('rowMetaLocation', { date, location })
+            : t('rowMeta', { date, category: label }),
+        }
       }),
     }
   })
@@ -364,8 +364,8 @@ export function MonthlyViewScreen({ month, onMonthChange }: MonthlyViewScreenPro
         icon={InfoIcon ? <InfoIcon aria-hidden className="size-icon-md" /> : null}
         category={infoCategory?.label ?? ''}
         card={infoCard}
-        place={infoSaving ? (savingsPlace(infoSaving) ?? null) : null}
-        yieldRate={infoSaving?.yieldRate?.trim() || null}
+        location={infoSaving ? (savingsLocation(infoSaving) ?? null) : null}
+        yieldRate={infoSaving ? (savingsYieldRate(infoSaving) ?? null) : null}
       />
     </div>
   )

@@ -22,7 +22,8 @@ import {
   groupExpenses,
   rowCardId,
   rowFields,
-  savingsPlace,
+  savingsLocation,
+  savingsYieldRate,
   savingsRows,
   selectableMonths,
 } from './monthly-view'
@@ -302,13 +303,21 @@ describe('savingsRows', () => {
   })
 })
 
-describe('savingsPlace', () => {
+describe('savingsLocation', () => {
   it('names the place the money was left, trimmed', () => {
-    expect(savingsPlace(makeSavingsEntry({ location: '  Conta Nubank ' }))).toBe('Conta Nubank')
+    expect(savingsLocation(makeSavingsEntry({ location: '  Conta Nubank ' }))).toBe('Conta Nubank')
   })
 
   it('is undefined when no place, or only blanks, was given', () => {
-    expect(savingsPlace(makeSavingsEntry())).toBeUndefined()
-    expect(savingsPlace(makeSavingsEntry({ location: '   ' }))).toBeUndefined()
+    expect(savingsLocation(makeSavingsEntry())).toBeUndefined()
+    expect(savingsLocation(makeSavingsEntry({ location: '   ' }))).toBeUndefined()
+  })
+})
+
+describe('savingsYieldRate', () => {
+  it('is the noted return, trimmed, or undefined when blank', () => {
+    expect(savingsYieldRate(makeSavingsEntry({ yieldRate: ' 100% CDI ' }))).toBe('100% CDI')
+    expect(savingsYieldRate(makeSavingsEntry({ yieldRate: '  ' }))).toBeUndefined()
+    expect(savingsYieldRate(makeSavingsEntry())).toBeUndefined()
   })
 })
