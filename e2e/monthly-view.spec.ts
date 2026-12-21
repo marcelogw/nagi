@@ -188,6 +188,28 @@ test('the app header has no month selector outside the monthly view', async ({ p
   await expect(page.getByTestId('month-select-compact')).toHaveCount(0)
 })
 
+test('the month summary takes in, spends and leaves what the columns list', async ({ page }) => {
+  await gotoMonth(page, '2026-03')
+  await createEntry(page, { type: 'Income', amount: '9400', category: 'Salary', name: 'Salary' })
+  await createEntry(page, {
+    type: 'Expense',
+    amount: '6260',
+    category: 'Groceries',
+    name: 'Market',
+  })
+
+  const summary = page.getByTestId('month-summary')
+  await expect(summary.getByTestId('month-summary-income')).toContainText('R$9,400.00')
+  await expect(summary.getByTestId('month-summary-expenses')).toContainText('R$6,260.00')
+  const balance = summary.getByTestId('month-summary-net-balance')
+  await expect(balance).toContainText('R$3,140.00')
+  await expect(balance).toHaveAttribute('data-sign', 'positive')
+
+  await editAmount(page, 'Market', '10000')
+  await expect(balance).toContainText('-R$600.00')
+  await expect(balance).toHaveAttribute('data-sign', 'negative')
+})
+
 test.describe('a monthly rule', () => {
   test.beforeEach(async ({ page }) => {
     await gotoMonth(page, '2026-03')
@@ -410,6 +432,8 @@ test.describe('Add details — card and note', () => {
       await unfoldCardGroup(page)
       await expect(group(page, 'card')).toContainText('Laptop')
       await expect(group(page, 'card')).toContainText(badge)
+      // Each instalment is the month's spending, in the summary's one total.
+      await expect(page.getByTestId('month-summary-expenses')).toContainText('R$300.00')
     }
     await gotoMonth(page, '2026-05')
     await expect(page.getByTestId('monthly-view-empty')).toBeVisible()
