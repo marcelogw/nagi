@@ -15,6 +15,10 @@ a new catalogue plus a registry entry and changes nothing in this file.
 | savings entry | `savingsEntry`, `SavingsEntry` — set aside, not spent |
 | net balance | `netBalance` — what the month leaves |
 | goal | `goal`, `Goal` |
+| goal status | `GoalStatus` — `completed`, `reached`, `overdue`, `on-track`, `behind`. Derived, never stored except `completed` (`Goal.status`) |
+| forecast | `forecast` — a savings entry with `confirmed: false`, money planned but not moved; `forecastTotal` adds those up to a goal's deadline to its confirmed total |
+| remaining amount | `remainingAmount` — what the target still lacks from the confirmed total |
+| monthly need | `monthlyNeed` — what to set aside each month to reach a goal by its deadline |
 | objectives | `objectives` — the seeded savings category for money put aside towards a plan. Not `goals`: a `Goal` is its own entity, tracked against a target, and one name means one thing |
 | installment plan | `installmentPlan`, `InstallmentPlan`; one month's share is an `installment` |
 | credit card | `creditCard`, `CreditCard` |
@@ -74,6 +78,7 @@ is not a translation table and does not grow when the app gains a language.
 | Balde · Entrada · Despesa · Guardar | the category form's type control — category type and its three values |
 | Sobrou | net balance |
 | Meta | goal |
+| No ritmo · Atingida · Concluída · Previsão · Falta | goal status `on-track`, `reached`, `completed` (the mockup's "Concluídas" filter also takes `reached`); the forecast; the remaining amount |
 | Parcelamento | installment plan |
 | Pagamento · À vista · Parcelado · Parcelas | payment — `upfront`, `installments`; the plan's `totalInstallments` |
 | Fixas · Variáveis · Cartão / Parcelas | expense group — `fixed`, `variable`, `card` |

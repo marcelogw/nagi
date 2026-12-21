@@ -3,6 +3,7 @@ import type {
   CardId,
   Category,
   Expense,
+  Goal,
   Income,
   Installment,
   Recurrence,
@@ -85,6 +86,19 @@ export function makeSavingsEntry(overrides: Partial<SavingsEntry> = {}): Savings
     confirmed: true,
     createdAt: NOW,
     updatedAt: NOW,
+    ...overrides,
+  }
+}
+
+export function makeGoal(overrides: Partial<Goal> = {}): Goal {
+  return {
+    id: 'goal-1' as Uuid,
+    name: 'Emergency fund',
+    icon: 'shield',
+    color: 'brand-ink',
+    targetAmount: 1200000 as Cents,
+    status: 'active',
+    createdAt: NOW,
     ...overrides,
   }
 }

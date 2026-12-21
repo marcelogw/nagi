@@ -1270,6 +1270,45 @@ screen or variant, and the behaviour chosen is recorded here.
   header until Settings has its Theme control (maintainer's call,
   2026-12-20).
 
+### A goal is on track when its forecast reaches the target
+
+_2026-12-20 · to confirm with the maintainer_
+
+`domain/goals.ts` (#173) judges a goal the way `ui-kit/metas.card.html`
+draws it, not the way the predecessor's `goal-utils.ts` did:
+
+- **On track or behind** is whether the forecast reaches the target by the
+  deadline — "No ritmo" when `previsto >= alvo` in the mockup. The forecast is
+  the confirmed total plus the goal's unconfirmed savings entries dated up to
+  the deadline month. The predecessor compared confirmed money against a
+  straight line from `createdAt`, with a 10% tolerance; the design draws
+  neither the line nor the tolerance, so they are dropped.
+- **The deadline month is inclusive.** A goal due this month is still open
+  (`behind` or `on-track`); it is `overdue` only from the month after. The
+  monthly need counts months as the mockup's `mesesAte` does (July → December
+  is five) with a floor of one, so a goal due this month asks for all that is
+  missing, never a division by zero.
+- **A target of zero reads as reached and full**, not as 0% — nothing is left
+  to save. Whether a goal may be created with a zero target is the goal form's
+  question (#174), not this function's.
+- **A goal without a deadline is judged on its whole forecast** — "No ritmo"
+  or "Falta" in the mockup's list row, as with a deadline. The card's "Sem
+  prazo — guarde no seu ritmo." line keys off the missing deadline, not off a
+  status.
+- **Status order:** completed → reached → overdue → on track / behind. A
+  target met after the deadline reads `reached`, not `overdue`. A completed
+  goal has no monthly need.
+- **`overdue` has no drawing.** The mockup never shows a goal past its
+  deadline. The status exists so the domain can tell it apart; how the screen
+  shows it is a design question for #175, not to be approximated.
+- **Also to confirm:** an unconfirmed entry dated before the current month —
+  planned, never moved — still counts in the forecast. Dropping stale
+  forecasts would take the month in and bound the forecast below by it.
+
+Recorded rather than asked because the build does not stop on it: each rule is
+one line in a pure function with a test, cheap to turn if the maintainer
+prefers otherwise.
+
 ---
 
 ## Open
