@@ -1589,6 +1589,12 @@ _2026-12-21 · to confirm with the maintainer_
 - **The rail.** 322px on `--surface-subtle` behind a divider, bled to the
   edges of the content area as the anchor runs it to the window's. Only the
   summary sits in it: "Para onde foi o dinheiro" belongs to the charts.
+- **The rail starts at 1200px** (`--breakpoint-rail`), not at 960px. At
+  960px it would leave each column about 170px and cut the amounts; between
+  the two the summary is the top card, in its wide dress. The anchor is drawn
+  at 1320px and defines nothing narrower. The rail scrolls with the page
+  (the anchor scrolls it on its own), and the `responsivo` "Neste
+  dispositivo" badge is not drawn.
 
 ## Open
 

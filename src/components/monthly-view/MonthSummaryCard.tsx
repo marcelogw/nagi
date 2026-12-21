@@ -3,6 +3,7 @@ import type { ReactNode } from 'react'
 import { useId } from 'react'
 import { useTranslations } from 'use-intl'
 import { MoneyText, type MoneyTone } from '@/components/data-display/MoneyText'
+import type { Cents } from '@/domain/money'
 import type { MonthSummary } from '@/domain/totals'
 import { cn } from '@/lib/utils'
 
@@ -104,7 +105,7 @@ export function MonthSummaryCard({ summary }: MonthSummaryCardProps) {
 type SummaryLineProps = {
   icon: ReactNode
   label: string
-  value: MonthSummary['income']
+  value: Cents
   tone: MoneyTone
   /** Spelled "− Saiu" in the rail, where the cascade reads as a sum. */
   subtracted?: boolean

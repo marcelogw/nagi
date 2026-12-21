@@ -305,16 +305,16 @@ export function MonthlyViewScreen({ month, onMonthChange }: MonthlyViewScreenPro
         // Keyed by month: a group's open and "see all" state belongs to the month it was set in.
         <div
           key={month}
-          className="grid flex-1 grid-cols-1 content-start gap-4 wide:grid-cols-(--month-layout) wide:content-stretch wide:gap-0"
+          className="grid flex-1 grid-cols-1 content-start gap-4 rail:grid-cols-(--month-layout) rail:content-stretch rail:gap-0"
         >
           {/* "Resumo do mês": the summary card at the top of the scroll below
-              960px (`responsivo.card.html`), the anchor's right rail from 960px
+              1200px (`responsivo.card.html`), the anchor's right rail from there
               up — on its own tinted ground behind a divider, bled to the edges
               of <main> as the anchor runs it to the window's. */}
-          <aside className="flex flex-col wide:col-start-2 wide:row-start-1 wide:-mt-5 wide:-mr-6 wide:-mb-6 wide:border-l wide:border-border wide:bg-surface-subtle wide:px-5 wide:pt-5 wide:pb-6">
+          <aside className="flex flex-col rail:col-start-2 rail:row-start-1 rail:-mt-5 rail:-mr-6 rail:-mb-6 rail:border-l rail:border-border rail:bg-surface-subtle rail:px-5 rail:pt-5 rail:pb-6">
             <MonthSummaryCard summary={summary} />
           </aside>
-          <div className="grid grid-cols-1 items-start gap-4 wide:col-start-1 wide:row-start-1 wide:grid-cols-(--month-columns) wide:grid-rows-(--month-rows) wide:pr-5">
+          <div className="grid grid-cols-1 items-start gap-4 rail:col-start-1 rail:row-start-1 wide:grid-cols-(--month-columns) wide:grid-rows-(--month-rows) rail:pr-5">
             {/* The DOM — and so the reading and focus order — is Entradas,
                 Despesas, Guardou, which is how the columns stack below 960px
                 (`responsivo.card.html`). From 960px up, grid placement puts

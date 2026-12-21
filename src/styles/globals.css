@@ -355,6 +355,10 @@
      nearest stock step is how a layout quietly stops matching its artefact.
      Read it as "wide enough for the rail". */
   --breakpoint-wide: 60rem;
+  /* Where the month's columns fit beside the 322px "Resumo do mês" rail.
+     Between `wide` and here the summary stays the top card: at 960px the rail
+     would leave each column about 170px, too narrow for an amount. */
+  --breakpoint-rail: 75rem;
 
   /* "A casa fica, o mês muda": the shell never animates, only the content
      region, keyed on the route so it replays on every navigation. Tailwind can
