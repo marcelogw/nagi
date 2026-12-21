@@ -20,6 +20,9 @@ export default defineConfig({
       '@': fileURLToPath(new URL('./src', import.meta.url)),
     },
   },
+  // `scripts/check-bundle.mjs` reads it to tell the first download from the
+  // chunks a route loads on the way to its screen.
+  build: { manifest: true },
   // Vitest config lives here rather than in its own file: a separate
   // vitest.config.ts *replaces* this one instead of merging with it, so the
   // `@` alias above had to be repeated and immediately drifted.
