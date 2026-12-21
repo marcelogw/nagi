@@ -20,6 +20,8 @@ a new catalogue plus a registry entry and changes nothing in this file.
 | contribution | `contribution` — money put into a goal from /goals; stored as a confirmed savings entry with `goalId`, never an entity of its own |
 | location | `location` on `SavingsEntry` — free text naming where the money was left |
 | yield rate | `yieldRate` on `SavingsEntry` — free-text note of the return, never calculated |
+| goal history | `goalHistory`, `GoalHistory` — a goal's movements (its confirmed savings entries, newest first) and its places (the same money summed by `location`) |
+| reactivate | `reactivateGoal` — puts a completed goal back in progress |
 | remaining amount | `remainingAmount` — what the target still lacks from the confirmed total |
 | monthly need | `monthlyNeed` — what to set aside each month to reach a goal by its deadline |
 | objectives | `objectives` — the seeded savings category for money put aside towards a plan. Not `goals`: a `Goal` is its own entity, tracked against a target, and one name means one thing |
@@ -82,6 +84,8 @@ is not a translation table and does not grow when the app gains a language.
 | Sobrou | net balance |
 | Guardar (on a goal) · aporte | contribution |
 | Local · Rendimento | location · yield rate, on a contribution's savings entry |
+| Movimentações · Onde está guardado | goal history — its movements; its places |
+| Reativar | reactivate |
 | Meta | goal |
 | No ritmo · Atingida · Concluída · Previsão · Falta | goal status `on-track`, `reached`, `completed` (the mockup's "Concluídas" filter also takes `reached`); the forecast; the remaining amount |
 | Parcelamento | installment plan |

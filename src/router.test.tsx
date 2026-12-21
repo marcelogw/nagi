@@ -1,7 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { renderRoute } from '@/test/render'
+import { renderRoute, waitFor } from '@/test/render'
 import { currentMonth, lastMonthOfYear, type Month } from '@/domain/month'
+import { makeGoal } from '@/domain/testing/fixtures'
+import type { Uuid } from '@/domain/ids'
 import { useLedgerStore } from '@/stores/ledger-store'
+import { usePlanningStore } from '@/stores/planning-store'
 import { validateDashboardSearch } from './router'
 
 // Routing is navigation state, so these assert the URL the app settles on
@@ -16,7 +19,7 @@ describe('the route tree', () => {
     expect(router.state.location.pathname).toBe('/dashboard')
   })
 
-  it.each(['/dashboard', '/categories', '/cards', '/goals', '/settings', '/goals/abc123'])(
+  it.each(['/dashboard', '/categories', '/cards', '/goals', '/settings'])(
     'serves %s directly, so a deep link works',
     async (path) => {
       const router = await land(path)
@@ -24,6 +27,25 @@ describe('the route tree', () => {
       expect(router.state.location.pathname).toBe(path)
     },
   )
+})
+
+describe('a goal in the URL', () => {
+  afterEach(() => usePlanningStore.setState({ goals: [] }))
+
+  it("opens that goal's history over the goals, so a deep link works", async () => {
+    usePlanningStore.setState({ goals: [makeGoal({ id: 'reserve' as Uuid })] })
+
+    const { router, getByRole } = await renderRoute('/goals/reserve')
+
+    expect(router.state.location.pathname).toBe('/goals/reserve')
+    expect(getByRole('dialog', { name: 'Movements · Emergency fund' })).toBeInTheDocument()
+  })
+
+  it('falls back to the goals when the id names no goal', async () => {
+    const router = await land('/goals/abc123')
+
+    await waitFor(() => expect(router.state.location.pathname).toBe('/goals'))
+  })
 })
 
 describe('a month in the URL', () => {

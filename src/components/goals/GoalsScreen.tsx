@@ -1,10 +1,12 @@
-import { CheckCircle2, Plus, Target } from 'lucide-react'
+import { CheckCircle2, Plus, RotateCcw, Target } from 'lucide-react'
 import { useMemo, useRef, useState } from 'react'
 import { useLocale, useTranslations } from 'use-intl'
 import { SegmentedControl } from '@/components/forms/SegmentedControl'
 import { EmptyState } from '@/components/states/EmptyState'
 import { Button } from '@/components/ui/button'
 import type { Goal } from '@/domain/entities'
+import type { Uuid } from '@/domain/ids'
+import { goalHistory } from '@/domain/goal-history'
 import {
   describeGoal,
   filterGoals,
@@ -24,6 +26,7 @@ import { ContributionDialog } from './ContributionDialog'
 import { DeleteGoalDialog } from './DeleteGoalDialog'
 import { GoalCard } from './GoalCard'
 import { GoalFormDialog, type GoalFormFocus } from './GoalFormDialog'
+import { GoalHistoryDialog } from './GoalHistoryDialog'
 import { useGoalLabels } from './goalLabels'
 import { GoalRow } from './GoalRow'
 import { GoalsSummaryCard } from './GoalsSummaryCard'
@@ -32,17 +35,24 @@ import { GoalsToolbar, type GoalsView } from './GoalsToolbar'
 /**
  * /goals — `ui-kit/metas.card.html`: the summary, the goals as cards or a
  * list with their progress and forecast band, a filter and a sort, "New
- * goal" and Edit on the goal form, "Save" on the contribution form, and
- * delete with confirmation.
+ * goal" and Edit on the goal form, "Save" on the contribution form, a
+ * goal's history, and delete with confirmation.
  *
- * The mockup's history opens the detail a later card builds (#177); until
- * then its button is not drawn — a button that does nothing would look
- * final. `GoalHandlers` already takes it.
+ * The history is the one overlay in the URL — /goals/$goalId, so a goal is
+ * addressable — and `GoalsRoute` drives it through the props; the others are
+ * screen state. Left without `onOpenHistory`, no history button is drawn.
  *
  * Filter, sort and view are screen state, not URL state: none of them
  * changes what the screen is about, only how it is laid out.
  */
-export function GoalsScreen() {
+type GoalsScreenProps = {
+  /** The goal whose history is open. */
+  historyGoalId?: string
+  onOpenHistory?: (goalId: Uuid) => void
+  onCloseHistory?: () => void
+}
+
+export function GoalsScreen({ historyGoalId, onOpenHistory, onCloseHistory }: GoalsScreenProps) {
   const t = useTranslations('goals')
   const locale = useLocale()
   const labels = useGoalLabels()
@@ -63,6 +73,7 @@ export function GoalsScreen() {
   const [formTarget, setFormTarget] = useState<{ goal?: Goal; focus: GoalFormFocus } | null>(null)
   const [contributeTarget, setContributeTarget] = useState<Goal | null>(null)
   const headingRef = useRef<HTMLHeadingElement>(null)
+  const historyGoal = goals.find((goal) => goal.id === historyGoalId)
 
   // A closing dialog stays mounted for its exit animation, so it reads its
   // last target rather than the null closing it set.
@@ -75,6 +86,9 @@ export function GoalsScreen() {
   const lastContributeTargetRef = useRef<Goal | null>(null)
   if (contributeTarget) lastContributeTargetRef.current = contributeTarget
   const contributeTargetForDisplay = contributeTarget ?? lastContributeTargetRef.current
+  const lastHistoryGoalRef = useRef<Goal | undefined>(undefined)
+  if (historyGoal) lastHistoryGoalRef.current = historyGoal
+  const historyGoalForDisplay = historyGoal ?? lastHistoryGoalRef.current
 
   const entries = useMemo(() => Object.values(savingsByMonth).flat(), [savingsByMonth])
   const summary = useMemo(() => goalsSummary(goals, entries, month), [goals, entries, month])
@@ -89,6 +103,21 @@ export function GoalsScreen() {
     )
     return sorted.map((goal) => ({ goal, view: describeGoal(goal, entries, month) }))
   }, [goals, entries, month, filter, sort, locale])
+
+  const history = useMemo(
+    () => (historyGoalForDisplay ? goalHistory(historyGoalForDisplay, entries) : undefined),
+    [historyGoalForDisplay, entries],
+  )
+
+  function handleReactivate() {
+    if (!historyGoal) return
+    reactivateGoal(historyGoal.id)
+    showToast({
+      message: t('completed.reactivated', { name: historyGoal.name }),
+      icon: RotateCcw,
+    })
+    onCloseHistory?.()
+  }
 
   // Frozen as the dialog opens: the save it makes must not redraw it while it animates out.
   const [contributeView, setContributeView] = useState<GoalView | undefined>(undefined)
@@ -212,6 +241,7 @@ export function GoalsScreen() {
                       setContributeView(goalView)
                       setContributeTarget(goal)
                     },
+                    onInfo: onOpenHistory ? () => onOpenHistory(goal.id) : undefined,
                     onEdit: () => setFormTarget({ goal, focus: 'name' }),
                     onChangeDeadline: () => setFormTarget({ goal, focus: 'deadline' }),
                     onDelete: () => setDeleteTarget(goal),
@@ -253,6 +283,20 @@ export function GoalsScreen() {
         // A save can take the goal to its target, which removes its "Save".
         fallbackFocus={() =>
           document.getElementById(`goal-name-${contributeTargetForDisplay?.id ?? ''}`) ??
+          headingRef.current
+        }
+      />
+
+      <GoalHistoryDialog
+        open={historyGoal !== undefined}
+        onOpenChange={(open) => {
+          if (!open) onCloseHistory?.()
+        }}
+        goal={historyGoalForDisplay}
+        history={history}
+        onReactivate={handleReactivate}
+        fallbackFocus={() =>
+          document.getElementById(`goal-name-${historyGoalForDisplay?.id ?? ''}`) ??
           headingRef.current
         }
       />

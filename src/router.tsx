@@ -115,15 +115,17 @@ const cardsRoute = createRoute({
 const goalsRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/goals',
-  component: lazyRouteComponent(() => import('./components/goals/GoalsScreen'), 'GoalsScreen'),
+  component: lazyRouteComponent(() => import('./components/goals/GoalsRoute'), 'GoalsRoute'),
 })
 
 // A route, not a sheet held in state, so a goal is addressable — someone can be
-// linked straight to it.
-const goalDetailRoute = createRoute({
-  getParentRoute: () => rootRoute,
-  path: '/goals/$goalId',
-  component: () => <RoutePlaceholder route="goal-detail" />,
+// linked straight to it. A child of /goals that draws nothing itself: the
+// goals screen opens the goal's history over itself from the id, and stays
+// mounted, so its filter, sort and view survive opening and closing it.
+const goalHistoryRoute = createRoute({
+  getParentRoute: () => goalsRoute,
+  path: '$goalId',
+  component: () => null,
 })
 
 const settingsRoute = createRoute({
@@ -138,8 +140,7 @@ export const routeTree = rootRoute.addChildren([
   monthRoute,
   categoriesRoute,
   cardsRoute,
-  goalsRoute,
-  goalDetailRoute,
+  goalsRoute.addChildren([goalHistoryRoute]),
   settingsRoute,
 ])
 

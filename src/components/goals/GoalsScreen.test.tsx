@@ -150,13 +150,20 @@ describe('GoalsScreen', () => {
     ).toBeInTheDocument()
   })
 
-  it('draws Save but no button for the history that is not built yet', () => {
-    render(<GoalsScreen />)
-
+  it('draws Save, and a history button only when the screen can open one', () => {
+    const { unmount } = render(<GoalsScreen />)
     const reserve = screen.getByTestId('goal-card-reserve')
     expect(within(reserve).getByRole('button', { name: /^save$/i })).toBeInTheDocument()
     expect(within(reserve).queryByRole('button', { name: /history/i })).not.toBeInTheDocument()
     expect(within(reserve).getByRole('button', { name: 'Edit Emergency fund' })).toBeInTheDocument()
+    unmount()
+
+    render(<GoalsScreen onOpenHistory={vi.fn()} />)
+    expect(
+      within(screen.getByTestId('goal-card-reserve')).getByRole('button', {
+        name: 'History of Emergency fund',
+      }),
+    ).toBeInTheDocument()
   })
 
   it('offers no "Save" on a goal that reached its target', () => {
@@ -451,6 +458,108 @@ describe('GoalsScreen', () => {
       await user.click(screen.getByTestId('goals-view-list'))
       await user.click(screen.getByRole('button', { name: 'Save into Emergency fund' }))
       expect(screen.getByRole('dialog', { name: 'Save for “Emergency fund”' })).toBeInTheDocument()
+    })
+  })
+
+  describe('the history', () => {
+    const copy = messagesFor('en').goals.history
+
+    function placed(
+      goalId: string,
+      amount: number,
+      date: string,
+      location?: string,
+      yieldRate?: string,
+    ) {
+      next += 1
+      return makeSavingsEntry({
+        id: `savings-${next}` as Uuid,
+        goalId: goalId as Uuid,
+        month: m(date.slice(0, 7)),
+        date: date as IsoDate,
+        amount: cents(amount),
+        confirmed: true,
+        location,
+        yieldRate,
+      })
+    }
+
+    beforeEach(() => {
+      seed(
+        [RESERVE, { ...LAPTOP, status: 'completed' }, COURSE],
+        [
+          placed('reserve', 100000, '2026-07-05', 'Savings account', '100% CDI'),
+          placed('reserve', 150000, '2026-06-05', 'Savings account'),
+          placed('reserve', 180000, '2026-03-12', 'Treasury', '10.5% a year'),
+          placed('reserve', 50000, '2026-02-01'),
+          saved('reserve', 90000, '2026-09', false),
+        ],
+      )
+    })
+
+    it("opens through the screen's handler", async () => {
+      const onOpenHistory = vi.fn()
+      const { user } = render(<GoalsScreen onOpenHistory={onOpenHistory} />)
+
+      await user.click(screen.getByRole('button', { name: 'History of Emergency fund' }))
+
+      expect(onOpenHistory).toHaveBeenCalledWith('reserve')
+    })
+
+    it('adds the money up by place, then lists every movement, newest first', () => {
+      render(<GoalsScreen historyGoalId="reserve" />)
+
+      const dialog = screen.getByRole('dialog', { name: 'Movements · Emergency fund' })
+      expect(dialog).toHaveTextContent('4 contributions · R$4,800.00 saved')
+      const places = within(dialog).getAllByTestId('goal-history-place')
+      expect(places.map((place) => place.textContent)).toEqual([
+        'Savings accountYields 100% CDIR$2,500.00',
+        'TreasuryYields 10.5% a yearR$1,800.00',
+        `${copy.noPlace}R$500.00`,
+      ])
+      const movements = within(dialog).getAllByTestId('goal-history-movement')
+      expect(movements).toHaveLength(4)
+      expect(movements[0]).toHaveTextContent('Savings account · 100% CDI')
+      expect(movements[0]).toHaveTextContent('+R$1,000.00')
+      expect(movements[3]).toHaveTextContent(copy.noPlace)
+      expect(within(dialog).queryByTestId('goal-history-reactivate')).not.toBeInTheDocument()
+    })
+
+    it('says so when nothing was saved yet, without a places section', () => {
+      render(<GoalsScreen historyGoalId="course" />, { locale: 'pt-BR' })
+
+      const dialog = screen.getByRole('dialog', { name: 'Movimentações · Language course' })
+      expect(dialog).toHaveTextContent('nenhum aporte · R$ 0,00 guardado')
+      expect(dialog).toHaveTextContent(messagesFor('pt-BR').goals.history.empty)
+      expect(within(dialog).queryByTestId('goal-history-place')).not.toBeInTheDocument()
+    })
+
+    it("closes through the screen's handler", async () => {
+      const onCloseHistory = vi.fn()
+      const { user } = render(
+        <GoalsScreen historyGoalId="reserve" onCloseHistory={onCloseHistory} />,
+      )
+
+      await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Close' }))
+
+      expect(onCloseHistory).toHaveBeenCalled()
+    })
+
+    it('reactivates a completed goal, says so, and closes', async () => {
+      const onCloseHistory = vi.fn()
+      const { user } = render(
+        <GoalsScreen historyGoalId="laptop" onCloseHistory={onCloseHistory} />,
+      )
+
+      await user.click(screen.getByTestId('goal-history-reactivate'))
+
+      expect(usePlanningStore.getState().goals.find((goal) => goal.id === 'laptop')?.status).toBe(
+        'active',
+      )
+      expect(useToastStore.getState().toasts.at(-1)?.message).toBe(
+        '“New laptop” is back in progress',
+      )
+      expect(onCloseHistory).toHaveBeenCalled()
     })
   })
 })

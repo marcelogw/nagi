@@ -462,7 +462,8 @@
     },
     "completed": {
       "toast": "“{name}” marked as done",
-      "undo": "Undo"
+      "undo": "Undo",
+      "reactivated": "“{name}” is back in progress"
     },
     "contribution": {
       "title": "Save for “{name}”",
@@ -485,6 +486,17 @@
       },
       "toast": "{amount} saved into “{name}”",
       "toastWithLocation": "{amount} saved into “{name}” · {location}"
+    },
+    "history": {
+      "title": "Movements · {name}",
+      "description": "Where the money saved for this goal is stored, and every movement into it.",
+      "summary": "{count, plural, =0 {no contributions} one {# contribution} other {# contributions}} · {amount} saved",
+      "placesTitle": "Where it is stored",
+      "movementsTitle": "History",
+      "yields": "Yields {rate}",
+      "noPlace": "No place given",
+      "empty": "No movements yet.",
+      "reactivate": "Reactivate"
     }
   }
 }
