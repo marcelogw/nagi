@@ -1559,6 +1559,37 @@ from `ModalSheet` like the other read-only panels (card #177):
   in progress", and closes the panel.
 - **Width.** The shared modal width (456px), not the mockup's 480px.
 
+### The month summary's totals and colours
+
+_2026-12-21 · to confirm with the maintainer_
+
+"Resumo do mês" (`ui-kit/visao-mensal.card.html`'s right rail,
+`responsivo.card.html`'s top card), built from `domain/totals.ts` (card #180):
+
+- **One total per kind.** `monthIncomeTotal`, `monthExpenseTotal` and
+  `monthSavingsTotal` sum exactly the rows the month's columns list, so the
+  summary always equals its columns. Saiu holds every installment plan's
+  month and every card purchase in full in its own month — the card bill is a
+  breakdown of the month's spending, not a second charge. Anything that later
+  compares months reads the same functions (P-21).
+- **Guardou counts forecasts.** A contribution not yet confirmed counts with
+  the confirmed ones, as the Guardou column lists both unmarked.
+- **Sobrou by sign.** At or above zero it is the anchor's teal box. Below zero
+  — the month spent and saved more than came in — the box turns `--danger`
+  (tint, a 40% border, `--danger-text`) with a `circle-alert` icon, as the
+  design system reserves red for overspend; the label stays "Sobrou" and the
+  amount carries its minus. The design draws only the positive case.
+- **Formula.** From 960px up the subtractions read "− Saiu", "− Guardou" and a
+  rule closes the cascade, as the anchor draws them; below 960px the card
+  follows `responsivo.card.html` — no minus, no rule, Sobrou as the screen's
+  one large number. Its "Neste dispositivo" sync badge waits for the
+  data-status work.
+- **An empty month has no summary.** The month's empty state takes the screen
+  whole, and four zeros would say nothing it does not.
+- **The rail.** 322px on `--surface-subtle` behind a divider, bled to the
+  edges of the content area as the anchor runs it to the window's. Only the
+  summary sits in it: "Para onde foi o dinheiro" belongs to the charts.
+
 ## Open
 
 Each of these has to be settled before the feature it belongs to is built —
