@@ -1291,7 +1291,7 @@ draws it, not the way the predecessor's `goal-utils.ts` did:
   missing, never a division by zero.
 - **A target of zero reads as reached and full**, not as 0% — nothing is left
   to save. Whether a goal may be created with a zero target is the goal form's
-  question (#174), not this function's.
+  question (#174), not this function's — settled below: it may not.
 - **A goal without a deadline is judged on its forecast from the current month
   on** — "No ritmo"
   or "Falta" in the mockup's list row, as with a deadline. The card's "Sem
@@ -1320,6 +1320,28 @@ onward (up to the deadline, when there is one). One dated in a month already
 past was planned and never moved; counting it would keep a goal `on-track` on
 money that never arrived. `forecastTotal`, `forecastProgress` and `goalStatus`
 take the month in for this.
+
+### What creating, editing and deleting a goal may do
+
+_2026-12-21 · to confirm with the maintainer_
+
+`domain/goals.ts` and `planning-store` (#174):
+
+- **A target is more than zero cents.** A goal of nothing has nothing to
+  track; this settles the zero-target question left above.
+- **A deadline is the current month or later** when a goal is created, and
+  when an edit changes it. An edit that leaves the deadline alone is not
+  checked, so a goal already past its deadline can still be renamed or
+  re-targeted without being moved. Removing the deadline is always allowed.
+- **Completing stamps `completedAt`; reactivating removes it** (invariant
+  10). Completing a goal that is already completed keeps the first
+  timestamp. Reactivating a goal past its deadline is allowed — it reads
+  `overdue`.
+- **Deleting a goal unlinks its savings entries, never deletes them.** The
+  money was still set aside; only `goalId` comes off. The entries keep their
+  `updatedAt`, as a category reassignment does. The entries are unlinked
+  before the goal goes, so no entry ever points at a missing goal
+  (invariant 9).
 
 ---
 

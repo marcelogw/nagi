@@ -4,7 +4,16 @@ import type { Uuid } from './ids'
 import type { Cents } from './money'
 import type { Month } from './month'
 import {
+  completeGoal,
   confirmedTotal,
+  editGoal,
+  GoalNotFoundError,
+  InvalidGoalTargetError,
+  newGoal,
+  PastGoalDeadlineError,
+  reactivateGoal,
+  requireGoal,
+  unlinkGoal,
   forecastProgress,
   forecastTotal,
   goalStatus,
@@ -220,5 +229,165 @@ describe('goalStatus', () => {
   it('treats a deadline in the current month as still open, not overdue', () => {
     const due = makeGoal({ deadline: july })
     expect(goalStatus(due, [], july)).toBe('behind')
+  })
+})
+
+describe('goal CRUD', () => {
+  const at = '2026-07-10T12:00:00.000Z' as Timestamp
+  const later = '2026-08-01T09:00:00.000Z' as Timestamp
+  const id = 'goal-new' as Uuid
+  const draft = {
+    name: 'Trip',
+    icon: 'plane',
+    color: 'brand-ink',
+    targetAmount: cents(500000),
+    deadline: m('2026-12'),
+  } as const
+
+  describe('newGoal', () => {
+    it('makes an active goal with no completion time', () => {
+      expect(newGoal(draft, id, at, m('2026-07'))).toEqual({
+        ...draft,
+        id,
+        status: 'active',
+        createdAt: at,
+      })
+    })
+
+    it('takes a deadline in the current month, and none at all', () => {
+      expect(newGoal({ ...draft, deadline: m('2026-07') }, id, at, m('2026-07')).deadline).toBe(
+        '2026-07',
+      )
+      const open = newGoal({ ...draft, deadline: undefined }, id, at, m('2026-07'))
+      expect(open).not.toHaveProperty('deadline')
+    })
+
+    it('takes only the draft fields from a whole goal passed as the draft', () => {
+      const done = completeGoal(newGoal(draft, 'old' as Uuid, at, m('2026-07')), later)
+      expect(newGoal(done, id, at, m('2026-07'))).toEqual({
+        ...draft,
+        id,
+        status: 'active',
+        createdAt: at,
+      })
+    })
+
+    it('refuses a deadline before the current month', () => {
+      expect(() => newGoal({ ...draft, deadline: m('2026-06') }, id, at, m('2026-07'))).toThrow(
+        PastGoalDeadlineError,
+      )
+    })
+
+    it.each([0, -100, 12.5, Number.NaN])('refuses a target of %s', (amount) => {
+      expect(() =>
+        newGoal({ ...draft, targetAmount: amount as Cents }, id, at, m('2026-07')),
+      ).toThrow(InvalidGoalTargetError)
+    })
+  })
+
+  describe('editGoal', () => {
+    const current = newGoal(draft, id, at, m('2026-07'))
+
+    it('applies the changes and keeps the rest', () => {
+      const edited = editGoal(current, { name: 'Japan', targetAmount: cents(900000) }, m('2026-07'))
+      expect(edited).toEqual({ ...current, name: 'Japan', targetAmount: 900000 })
+    })
+
+    it('takes the deadline away when it is set to undefined', () => {
+      expect(editGoal(current, { deadline: undefined }, m('2026-07'))).not.toHaveProperty(
+        'deadline',
+      )
+    })
+
+    it('keeps a required field set to undefined', () => {
+      expect(editGoal(current, { name: undefined }, m('2026-07')).name).toBe('Trip')
+    })
+
+    it('refuses a new deadline before the current month', () => {
+      expect(() => editGoal(current, { deadline: m('2026-06') }, m('2026-07'))).toThrow(
+        PastGoalDeadlineError,
+      )
+    })
+
+    it('lets a goal past its deadline be edited without moving it', () => {
+      expect(editGoal(current, { name: 'Japan' }, m('2027-02')).deadline).toBe('2026-12')
+      expect(
+        editGoal(current, { name: 'Japan', deadline: m('2026-12') }, m('2027-02')).deadline,
+      ).toBe('2026-12')
+    })
+
+    it.each([0, -100, 12.5, Number.NaN])('refuses a target of %s', (amount) => {
+      expect(() => editGoal(current, { targetAmount: amount as Cents }, m('2026-07'))).toThrow(
+        InvalidGoalTargetError,
+      )
+    })
+
+    it('removes the deadline of a goal already past it', () => {
+      expect(editGoal(current, { deadline: undefined }, m('2027-02'))).not.toHaveProperty(
+        'deadline',
+      )
+    })
+
+    it('ignores keys outside the draft, such as a whole goal passed as changes', () => {
+      const done = completeGoal({ ...current, id: 'other' as Uuid }, later)
+      const edited = editGoal(current, done, m('2026-07'))
+      expect(edited.id).toBe(current.id)
+      expect(edited.status).toBe('active')
+      expect(edited).not.toHaveProperty('completedAt')
+    })
+  })
+
+  describe('completeGoal and reactivateGoal', () => {
+    const active = newGoal(draft, id, at, m('2026-07'))
+
+    it('stamps completedAt on completion and clears it on reactivation', () => {
+      const done = completeGoal(active, later)
+      expect(done).toMatchObject({ status: 'completed', completedAt: later })
+
+      const again = reactivateGoal(done)
+      expect(again.status).toBe('active')
+      expect(again).not.toHaveProperty('completedAt')
+      expect(again).toEqual(active)
+    })
+
+    it('keeps the first completion time when completed twice', () => {
+      const done = completeGoal(active, at)
+      expect(completeGoal(done, later).completedAt).toBe(at)
+    })
+  })
+
+  describe('requireGoal', () => {
+    it('finds the goal or throws GoalNotFoundError', () => {
+      expect(requireGoal([goal], goal.id)).toBe(goal)
+      expect(() => requireGoal([goal], 'missing' as Uuid)).toThrow(GoalNotFoundError)
+    })
+  })
+
+  describe('unlinkGoal', () => {
+    it('takes the goal off its entries in every month and keeps the entries', () => {
+      const other = 'goal-2' as Uuid
+      const a = saved(100, '2026-05')
+      const b = saved(200, '2026-06', false)
+      const c = saved(300, '2026-06', true, other)
+      const loose = makeSavingsEntry({ id: 'loose' as Uuid, month: m('2026-04') })
+      const byMonth = { [m('2026-04')]: [loose], [m('2026-05')]: [a], [m('2026-06')]: [b, c] }
+
+      const next = unlinkGoal(byMonth, goal.id)
+
+      const { goalId: _a, ...aRest } = a
+      const { goalId: _b, ...bRest } = b
+      expect(next).toEqual({
+        [m('2026-04')]: [loose],
+        [m('2026-05')]: [aRest],
+        [m('2026-06')]: [bRest, c],
+      })
+      expect(next[m('2026-04')]).toBe(byMonth[m('2026-04')])
+      expect(next[m('2026-06')]?.[1]).toBe(c)
+    })
+
+    it('returns the same object when no entry is linked to the goal', () => {
+      const byMonth = { [m('2026-05')]: [saved(100, '2026-05', true, 'goal-2' as Uuid)] }
+      expect(unlinkGoal(byMonth, goal.id)).toBe(byMonth)
+    })
   })
 })
