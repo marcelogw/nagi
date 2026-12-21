@@ -26,6 +26,11 @@ type ModalSheetProps = {
    * choice: the first focusable element, which is the ✕.
    */
   initialFocus?: RefObject<HTMLElement | null>
+  /**
+   * Where focus goes on close when the element that opened the dialog is
+   * gone — a button the save itself removed. Left out, focus is lost to the body.
+   */
+  fallbackFocus?: () => HTMLElement | null
   children: ReactNode
   'data-testid'?: string
 }
@@ -55,6 +60,7 @@ export function ModalSheet({
   compactFooter,
   leading,
   initialFocus,
+  fallbackFocus,
   children,
   'data-testid': testId,
 }: ModalSheetProps) {
@@ -79,7 +85,8 @@ export function ModalSheet({
           }}
           onCloseAutoFocus={(event) => {
             event.preventDefault()
-            opener.current?.focus()
+            const target = opener.current?.isConnected ? opener.current : fallbackFocus?.()
+            target?.focus()
           }}
           className="fixed inset-x-0 bottom-0 z-50 flex max-h-(--sheet-max-height) flex-col gap-4 rounded-t-xl border border-x-0 border-b-0 px-5 pt-2 pb-5 glass-panel outline-none state-open:animate-sheet-in-bottom state-closed:animate-sheet-out-bottom motion-reduce:state-open:animate-fade-in-fast motion-reduce:state-closed:animate-fade-out-fast wide:inset-x-4 wide:top-1/2 wide:bottom-auto wide:mx-auto wide:max-h-(--modal-max-height) wide:max-w-(--modal-width) wide:-translate-y-1/2 wide:gap-0 wide:rounded-xl wide:border-x wide:border-b wide:p-0 wide:state-open:animate-modal-in wide:state-closed:animate-modal-out wide:motion-reduce:state-open:animate-fade-in-fast wide:motion-reduce:state-closed:animate-fade-out-fast"
         >

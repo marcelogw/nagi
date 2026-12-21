@@ -275,6 +275,7 @@ test('an overdue goal gets a new deadline from "Change deadline"', async ({ page
 
   await expect(course).not.toHaveAttribute('data-status', 'overdue')
   await expect(course).toContainText('Deadline · December 2026')
+  await expect(course.getByRole('heading', { name: 'Language course' })).toBeFocused()
   await expect(page.getByTestId('toast')).toContainText('Goal updated')
 })
 

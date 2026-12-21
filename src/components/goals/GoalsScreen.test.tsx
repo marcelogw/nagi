@@ -332,4 +332,16 @@ describe('GoalsScreen', () => {
       return usePlanningStore.getState().goals.find((g) => g.id === id)
     }
   })
+
+  it('does nothing when the completed goal was deleted before its undo', async () => {
+    const { user } = render(<GoalsScreen />)
+
+    await user.click(screen.getByRole('button', { name: /mark as done/i }))
+    const toast = useToastStore.getState().toasts.at(-1)
+    await user.click(screen.getByTestId('goal-delete-course'))
+    await user.click(screen.getByTestId('delete-goal-confirm'))
+
+    expect(() => toast?.action?.run()).not.toThrow()
+    expect(usePlanningStore.getState().goals.map((g) => g.id)).not.toContain('course')
+  })
 })

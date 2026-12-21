@@ -37,6 +37,8 @@ type GoalFormDialogProps = {
   /** The goal being edited. Absent: a new goal. */
   goal?: Goal
   focus?: GoalFormFocus
+  /** Where focus goes on close when the button that opened the form is gone. */
+  fallbackFocus?: () => HTMLElement | null
 }
 
 /**
@@ -51,7 +53,13 @@ type GoalFormDialogProps = {
  * which says nothing about why. A save closes the form and confirms it with
  * a toast, as the mockup does.
  */
-export function GoalFormDialog({ open, onOpenChange, goal, focus = 'name' }: GoalFormDialogProps) {
+export function GoalFormDialog({
+  open,
+  onOpenChange,
+  goal,
+  focus = 'name',
+  fallbackFocus,
+}: GoalFormDialogProps) {
   const t = useTranslations('goals.form')
   const formId = useId()
   // Read by the header tile and written by the form, so it lives here.
@@ -59,8 +67,15 @@ export function GoalFormDialog({ open, onOpenChange, goal, focus = 'name' }: Goa
   const nameRef = useRef<HTMLInputElement>(null)
   const deadlineRef = useRef<HTMLButtonElement>(null)
 
+  // Reset as the form opens, not as it closes: the tile keeps the picked
+  // icon through the exit animation.
+  const [wasOpen, setWasOpen] = useState(open)
+  if (open !== wasOpen) {
+    setWasOpen(open)
+    if (open) setIcon(null)
+  }
+
   function handleOpenChange(next: boolean) {
-    if (!next) setIcon(null)
     onOpenChange(next)
   }
 
@@ -72,6 +87,7 @@ export function GoalFormDialog({ open, onOpenChange, goal, focus = 'name' }: Goa
       description={t('description')}
       leading={<GoalTile icon={icon ?? goal?.icon ?? GOAL_DEFAULT_ICON} done={false} />}
       initialFocus={focus === 'deadline' ? deadlineRef : nameRef}
+      fallbackFocus={fallbackFocus}
       data-testid="goal-form"
       footer={
         <>

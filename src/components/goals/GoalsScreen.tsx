@@ -90,7 +90,15 @@ export function GoalsScreen() {
     showToast({
       message: t('completed.toast', { name: goal.name }),
       icon: CheckCircle2,
-      action: { label: t('completed.undo'), run: () => reactivateGoal(goal.id) },
+      action: {
+        label: t('completed.undo'),
+        // The goal may have been deleted while the toast was up.
+        run: () => {
+          if (usePlanningStore.getState().goals.some((g) => g.id === goal.id)) {
+            reactivateGoal(goal.id)
+          }
+        },
+      },
     })
     // The button that did it is gone with the overdue notice. Focus goes to
     // the goal's name, or to the screen's heading when the filter hid it.
@@ -211,6 +219,11 @@ export function GoalsScreen() {
         }}
         goal={formTargetForDisplay?.goal}
         focus={formTargetForDisplay?.focus}
+        // "Change deadline" goes with the overdue notice its save clears.
+        fallbackFocus={() =>
+          document.getElementById(`goal-name-${formTargetForDisplay?.goal?.id ?? ''}`) ??
+          headingRef.current
+        }
       />
 
       <DeleteGoalDialog
