@@ -2,13 +2,16 @@ import { cn } from '@/lib/utils'
 import type { Cents } from '@/domain/money'
 import { useFormatters } from '@/i18n/formatters'
 
+/** Income in its teal, an expense in the body colour, money put away in the primary's text tone. */
+export type MoneyTone = 'income' | 'expense' | 'savings'
+
 type MoneyTextProps = {
   /** Integer cents. Never a float and never a pre-formatted string. */
   value: Cents
   /** Always show the sign, so an income reads `+` rather than merely lacking a `−`. */
   signed?: boolean
   /** What the amount *is*, which is what decides its colour. */
-  tone?: 'income' | 'expense'
+  tone?: MoneyTone
 }
 
 /**
@@ -44,6 +47,7 @@ export function MoneyText({ value, signed = false, tone }: MoneyTextProps) {
         'numeric font-sans whitespace-nowrap',
         tone === 'income' && 'text-success-text',
         tone === 'expense' && 'text-foreground',
+        tone === 'savings' && 'text-primary-text',
       )}
     >
       {main}

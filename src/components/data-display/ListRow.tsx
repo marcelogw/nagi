@@ -2,7 +2,7 @@ import { Ellipsis, Info, Repeat, SquarePen, Trash2, type LucideIcon } from 'luci
 import { DropdownMenu as MenuPrimitive } from 'radix-ui'
 import { useTranslations } from 'use-intl'
 import { useRef, type ReactNode } from 'react'
-import { MoneyText } from '@/components/data-display/MoneyText'
+import { MoneyText, type MoneyTone } from '@/components/data-display/MoneyText'
 import type { Cents } from '@/domain/money'
 import { cn } from '@/lib/utils'
 
@@ -72,10 +72,11 @@ type ListRowProps = {
   signed?: boolean
   /**
    * The amount's colour, when it must not follow the sign — the Visão Mensal
-   * draws income unsigned and still in the income colour. Defaults to income
-   * for a signed non-negative amount, the body colour otherwise.
+   * draws income unsigned and still in the income colour, and Guardou in the
+   * primary's. Defaults to income for a signed non-negative amount, the body
+   * colour otherwise.
    */
-  amountTone?: 'income' | 'expense'
+  amountTone?: MoneyTone
   /**
    * The Visão Mensal treatment, for a long grouped list: block padding drops
    * to `--space-2`, the meta line to `--text-xs`, and the row is inset on all
