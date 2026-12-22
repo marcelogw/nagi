@@ -23,14 +23,13 @@ import { EmptyState } from '@/components/states/EmptyState'
 import { Button } from '@/components/ui/button'
 import type { CategoryId, Expense } from '@/domain/entities'
 import type { EditTarget } from '@/domain/entry-form'
-import type { MonthRow, StoredEntry } from '@/domain/ledger'
+import { rowFields, type MonthRow, type StoredEntry } from '@/domain/ledger'
 import type { Cents } from '@/domain/money'
 import { effectiveHorizon, type Month } from '@/domain/month'
 import {
   groupByCategory,
   groupExpenses,
   rowCardId,
-  rowFields,
   savingsLocation,
   savingsYieldRate,
   selectableMonths,

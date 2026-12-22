@@ -1,7 +1,7 @@
 import type { Expense, Income } from './entities'
-import type { MonthRow, StoredEntry } from './ledger'
+import { rowFields, type MonthRow, type StoredEntry } from './ledger'
 import { subtract, sum, type Cents } from './money'
-import { rowFields, type SavingsRow } from './monthly-view'
+import type { SavingsRow } from './monthly-view'
 
 /**
  * A month's totals — the one place a month is summed (P-21). Everything that
@@ -14,8 +14,8 @@ import { rowFields, type SavingsRow } from './monthly-view'
  * card bill is a breakdown of the month's spending, not a second charge.
  */
 
-/** The sum of a month's rows of one kind, each at the amount its row shows. */
-function rowsTotal<T extends StoredEntry>(rows: readonly MonthRow<T>[]): Cents {
+/** The sum of any of a month's rows — a whole kind or one group of a column — each at the amount its row shows. */
+export function rowsTotal<T extends StoredEntry>(rows: readonly MonthRow<T>[]): Cents {
   return sum(rows.map((row) => rowFields(row).amount))
 }
 

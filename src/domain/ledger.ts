@@ -2,6 +2,7 @@ import { monthOfDate, type IsoDate, type Timestamp } from './date'
 import {
   MAX_DAY_OF_MONTH,
   MIN_DAY_OF_MONTH,
+  type CategoryId,
   type Expense,
   type Income,
   type Installment,
@@ -12,6 +13,7 @@ import {
 } from './entities'
 import type { Uuid } from './ids'
 import { installmentsIn } from './installments'
+import type { Cents } from './money'
 import { diffMonths, previousMonth, type Month } from './month'
 import {
   closeAt,
@@ -369,6 +371,26 @@ export type MonthRow<T extends StoredEntry> =
   | { source: 'entry'; date: IsoDate; entry: T }
   | { source: 'rule'; date: IsoDate; occurrence: RecurrenceOccurrence }
   | { source: 'installment'; date: IsoDate; occurrence: InstallmentOccurrence }
+
+/** What a row shows, whether a stored entry or a rule's occurrence carries it. */
+export type RowFields = {
+  name: string
+  amount: Cents
+  categoryId: CategoryId
+}
+
+/**
+ * A row's name, amount and category — the entry's own, the template in effect
+ * that month, or the installment plan's, at one instalment's amount.
+ */
+export function rowFields<T extends StoredEntry>(row: MonthRow<T>): RowFields {
+  if (row.source === 'installment') {
+    const { name, amountPerInstallment, categoryId } = row.occurrence.installment
+    return { name, amount: amountPerInstallment, categoryId }
+  }
+  const source = row.source === 'entry' ? row.entry : row.occurrence.template
+  return { name: source.name, amount: source.amount, categoryId: source.categoryId }
+}
 
 /**
  * A month's rows of one kind: its stored entries, the occurrences of the rules

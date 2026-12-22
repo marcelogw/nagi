@@ -7,10 +7,11 @@ import type {
   RecurrenceTemplate,
   SavingsEntry,
 } from './entities'
-import type { MonthRow, StoredEntry } from './ledger'
+import { rowFields, type MonthRow, type StoredEntry } from './ledger'
 import type { Cents } from './money'
 import { diffMonths, monthsOfYear, type Month } from './month'
 import { effectiveTemplate } from './recurrence'
+import { rowsTotal } from './totals'
 
 /**
  * The monthly view's derived state: a month's rows grouped the way the anchor
@@ -18,26 +19,6 @@ import { effectiveTemplate } from './recurrence'
  * Pure, so the screen only renders what these return — nothing is grouped,
  * summed or sorted in JSX.
  */
-
-/** What a row shows, whether a stored entry or a rule's occurrence carries it. */
-export type RowFields = {
-  name: string
-  amount: Cents
-  categoryId: CategoryId
-}
-
-/**
- * A row's name, amount and category — the entry's own, the template in effect
- * that month, or the installment plan's, at one instalment's amount.
- */
-export function rowFields<T extends StoredEntry>(row: MonthRow<T>): RowFields {
-  if (row.source === 'installment') {
-    const { name, amountPerInstallment, categoryId } = row.occurrence.installment
-    return { name, amount: amountPerInstallment, categoryId }
-  }
-  const source = row.source === 'entry' ? row.entry : row.occurrence.template
-  return { name: source.name, amount: source.amount, categoryId: source.categoryId }
-}
 
 /** One collapsible group of a column: a category, its rows and their sum. */
 export type CategoryGroup<T extends StoredEntry> = {
@@ -61,26 +42,23 @@ export function groupByCategory<T extends StoredEntry>(
   rows: readonly MonthRow<T>[],
   categories: readonly Category[],
 ): CategoryGroup<T>[] {
-  const groups = new Map<CategoryId, CategoryGroup<T>>()
+  const groups = new Map<CategoryId, MonthRow<T>[]>()
   for (const row of rows) {
-    const { categoryId, amount } = rowFields(row)
-    const group = groups.get(categoryId) ?? { categoryId, rows: [], total: 0 as Cents }
-    groups.set(categoryId, {
-      categoryId,
-      rows: [...group.rows, row],
-      total: (group.total + amount) as Cents,
-    })
+    const { categoryId } = rowFields(row)
+    groups.set(categoryId, [...(groups.get(categoryId) ?? []), row])
   }
 
   const order = new Map(categories.map((category) => [category.id, category.order]))
-  return [...groups.values()].toSorted((a, b) => {
-    const left = order.get(a.categoryId)
-    const right = order.get(b.categoryId)
-    if (left !== undefined && right !== undefined) return left - right
-    if (left !== undefined) return -1
-    if (right !== undefined) return 1
-    return a.categoryId.localeCompare(b.categoryId)
-  })
+  return [...groups]
+    .map(([categoryId, inGroup]) => ({ categoryId, rows: inGroup, total: rowsTotal(inGroup) }))
+    .toSorted((a, b) => {
+      const left = order.get(a.categoryId)
+      const right = order.get(b.categoryId)
+      if (left !== undefined && right !== undefined) return left - right
+      if (left !== undefined) return -1
+      if (right !== undefined) return 1
+      return a.categoryId.localeCompare(b.categoryId)
+    })
 }
 
 /** A savings row — always a stored entry. */
@@ -147,8 +125,7 @@ export function expenseGroupKind(row: MonthRow<Expense>): ExpenseGroupKind {
 export function groupExpenses(rows: readonly MonthRow<Expense>[]): ExpenseGroup[] {
   return EXPENSE_GROUP_KINDS.map((kind) => {
     const inGroup = rows.filter((row) => expenseGroupKind(row) === kind)
-    const total = inGroup.reduce((sum, row) => sum + rowFields(row).amount, 0) as Cents
-    return { kind, rows: inGroup, total }
+    return { kind, rows: inGroup, total: rowsTotal(inGroup) }
   }).filter((group) => group.rows.length > 0)
 }
 

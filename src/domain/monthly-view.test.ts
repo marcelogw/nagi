@@ -11,7 +11,7 @@ import type {
 } from './entities'
 import { installmentOccurrence } from './installments'
 import type { Uuid } from './ids'
-import type { MonthRow } from './ledger'
+import { rowFields, type MonthRow } from './ledger'
 import type { Cents } from './money'
 import type { Month } from './month'
 import {
@@ -21,7 +21,6 @@ import {
   groupByCategory,
   groupExpenses,
   rowCardId,
-  rowFields,
   savingsLocation,
   savingsYieldRate,
   savingsRows,
