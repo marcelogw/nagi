@@ -292,6 +292,12 @@
       "netBalance": "Left over",
       "subtracted": "− {label}"
     },
+    "breakdown": {
+      "title": "Where the money went",
+      "subtitle": "Spending by category · {month}",
+      "installments": "Installments",
+      "seeAll": "See all {count} →"
+    },
     "groupCount": "({count})",
     "seeAll": "See all {count} →",
     "rowMeta": "{date} · {category}",

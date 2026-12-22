@@ -62,7 +62,8 @@
   --month-columns: 1fr 1.1fr;
   /* Entradas over Guardou in the first column, Despesas spanning both rows in
      the second. The second row is flexible so a tall Despesas grows it, never
-     the first — which would open a gap between Entradas and Guardou. */
+     the first — which would open a gap between Entradas and Guardou. The rail
+     stacks its two cards beside the columns the same way. */
   --month-rows: auto 1fr;
   /* The columns beside the "Resumo do mês" rail, which the anchor draws at a
      fixed 322px — its width, not a step on any scale. */

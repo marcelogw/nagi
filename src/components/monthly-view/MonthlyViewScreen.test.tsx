@@ -225,6 +225,77 @@ describe('MonthlyViewScreen', () => {
     })
   })
 
+  describe('where the money went', () => {
+    const bars = () => screen.getAllByTestId('spending-bar')
+
+    it('ranks categories and one installments line, each with its name and amount', () => {
+      useLedgerStore.setState({
+        expenses: {
+          [DECEMBER]: [
+            expense('e1', 'Market', 60000, 'groceries'),
+            expense('e2', 'Stray', 10000, 'other-expense'),
+          ],
+        },
+        recurrences: [RENT],
+      })
+      usePlanningStore.setState({
+        installments: [
+          makeInstallment({
+            cardId: NUBANK,
+            categoryId: cat('electronics'),
+            startMonth: m('2026-10'),
+            amountPerInstallment: 120000 as Cents,
+          }),
+        ],
+      })
+      render(<MonthlyViewScreen month={DECEMBER} onMonthChange={noop} />, { locale: 'pt-BR' })
+
+      const card = screen.getByRole('region', { name: 'Para onde foi o dinheiro' })
+      expect(card).toHaveTextContent('Saídas por categoria · Dezembro')
+      expect(bars().map((bar) => bar.textContent?.replace(/\s/g, ' '))).toEqual([
+        'MoradiaR$ 2.400,00',
+        'ParcelasR$ 1.200,00',
+        'MercadoR$ 600,00',
+        'Outras despesasR$ 100,00',
+      ])
+      const fills = bars().map((bar) => bar.querySelector<HTMLElement>('.bg-expense-strong')!)
+      expect(fills[1]!.style.width).toBe('50%')
+      // A category paints its own colour; installments and the system category stay slate.
+      expect(fills.map((fill) => fill.style.backgroundColor !== '')).toEqual([
+        true,
+        false,
+        true,
+        false,
+      ])
+      expect(within(card).queryByRole('button')).toBeNull()
+    })
+
+    it('shows five lines, then all of them in place, keeping focus in the list', async () => {
+      const ids = ['housing', 'utilities', 'food', 'transport', 'health', 'leisure']
+      useLedgerStore.setState({
+        expenses: { [DECEMBER]: ids.map((id, i) => expense(id, id, 1000 * (i + 1), id)) },
+      })
+      const { user } = render(<MonthlyViewScreen month={DECEMBER} onMonthChange={noop} />)
+
+      const card = screen.getByTestId('spending-breakdown')
+      expect(bars()).toHaveLength(5)
+      await user.click(within(card).getByRole('button', { name: 'See all 6 →' }))
+      expect(bars()).toHaveLength(6)
+      expect(within(card).queryByRole('button')).toBeNull()
+      expect(within(card).getByRole('list')).toHaveFocus()
+    })
+
+    it('is left out of a month that spent nothing', () => {
+      useLedgerStore.setState({
+        savingsEntries: { [DECEMBER]: [saved('s1', 'Viagem', 50000, 'objectives')] },
+      })
+      render(<MonthlyViewScreen month={DECEMBER} onMonthChange={noop} />)
+
+      expect(screen.getByTestId('month-summary')).toBeInTheDocument()
+      expect(screen.queryByTestId('spending-breakdown')).toBeNull()
+    })
+  })
+
   describe('the Guardou column', () => {
     it('makes a month holding only savings not empty, its rows under Guardou', () => {
       useLedgerStore.setState({

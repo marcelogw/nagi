@@ -33,6 +33,7 @@ import {
   savingsLocation,
   savingsYieldRate,
   selectableMonths,
+  spendingBreakdown,
   type ExpenseGroupKind,
 } from '@/domain/monthly-view'
 import { useMonthRows, useMonthSavingsRows } from '@/hooks/use-month-rows'
@@ -46,6 +47,7 @@ import { CategoryGroupCard } from './CategoryGroupCard'
 import { EntryInfoDialog } from './EntryInfoDialog'
 import { MonthSelect } from './MonthSelect'
 import { MonthSummaryCard } from './MonthSummaryCard'
+import { SpendingBreakdownCard, type SpendingBar } from './SpendingBreakdownCard'
 
 type MonthlyViewScreenProps = {
   /** The month on screen — the route's param, never store state. */
@@ -60,8 +62,15 @@ type ColumnKind = EditTarget['kind']
 /** What a row's info panel opens on: the row it draws, and the entry its actions act on. */
 type InfoTarget = { row: MonthRow<StoredEntry>; target: EditTarget }
 
-/** How a category reads on screen: its label and, when it has one, its icon. */
-type CategoryDisplay = (id: CategoryId) => { label: string; Icon: LucideIcon | undefined }
+/**
+ * How a category reads on screen: its label and, when it has them, its icon
+ * and its colour — a system category has none of its own, it is neutral.
+ */
+type CategoryDisplay = (id: CategoryId) => {
+  label: string
+  Icon: LucideIcon | undefined
+  color: string | undefined
+}
 
 function useCategoryDisplay(): CategoryDisplay {
   const categories = useCatalogStore((state) => state.categories)
@@ -75,6 +84,7 @@ function useCategoryDisplay(): CategoryDisplay {
     return {
       label: category ? categoryLabel(category, defaults) : id,
       Icon: category?.icon ? resolveIcon(category.icon) : undefined,
+      color: category && !category.isSystem ? category.color : undefined,
     }
   }
 }
@@ -101,9 +111,8 @@ export function MonthlyViewRoute() {
  *
  * The header carries the month selector (`MonthSelect`), offering the
  * month's year up to the horizon. The right rail holds "Resumo do mês"
- * (`MonthSummaryCard`, its totals from `domain/totals.ts`); the anchor's
- * "Para onde foi o dinheiro" under it belongs to the charts and is not built
- * here.
+ * (`MonthSummaryCard`, its totals from `domain/totals.ts`) and, under it,
+ * "Para onde foi o dinheiro" (`SpendingBreakdownCard`).
  *
  * Every row is derived — stored entries, the rules' occurrences and the
  * installment plans' months, `3/12` beside them (`useMonthRows`) — and grouped by `groupByCategory` and `groupExpenses`, so nothing is sorted or
@@ -133,6 +142,10 @@ export function MonthlyViewScreen({ month, onMonthChange }: MonthlyViewScreenPro
   const summary = useMemo(
     () => monthSummary({ income: incomeRows, expense: expenseRows, savings: savingsRows }),
     [incomeRows, expenseRows, savingsRows],
+  )
+  const breakdown = useMemo(
+    () => spendingBreakdown(expenseRows, categories),
+    [expenseRows, categories],
   )
   const savingsByCategory = useMemo(
     () => groupByCategory(savingsRows, categories),
@@ -204,6 +217,14 @@ export function MonthlyViewScreen({ month, onMonthChange }: MonthlyViewScreenPro
       return { row, target, Icon, meta: label }
     }),
   }))
+  const spendingBars = breakdown.map((line): SpendingBar => {
+    const { total, share } = line
+    if (line.kind === 'installment') {
+      const label = t('breakdown.installments')
+      return { key: line.kind, label, Icon: CreditCard, color: undefined, total, share }
+    }
+    return { key: `category:${line.categoryId}`, ...display(line.categoryId), total, share }
+  })
   // A month holding only savings is not empty: Guardou is a third of what it shows.
   const isEmpty = incomeRows.length === 0 && expenseRows.length === 0 && savingsRows.length === 0
 
@@ -304,16 +325,19 @@ export function MonthlyViewScreen({ month, onMonthChange }: MonthlyViewScreenPro
         // Keyed by month: a group's open and "see all" state belongs to the month it was set in.
         <div
           key={month}
-          className="grid flex-1 grid-cols-1 content-start gap-4 rail:grid-cols-(--month-layout) rail:content-stretch rail:gap-0"
+          className="grid flex-1 grid-cols-1 content-start gap-4 rail:grid-cols-(--month-layout) rail:grid-rows-(--month-rows) rail:content-stretch rail:gap-0"
         >
           {/* "Resumo do mês": the summary card at the top of the scroll below
               1200px (`responsivo.card.html`), the anchor's right rail from there
               up — on its own tinted ground behind a divider, bled to the edges
-              of <main> as the anchor runs it to the window's. */}
-          <aside className="flex flex-col rail:col-start-2 rail:row-start-1 rail:-mt-5 rail:-mr-6 rail:-mb-6 rail:border-l rail:border-border rail:bg-surface-subtle rail:px-5 rail:pt-5 rail:pb-6">
+              of <main> as the anchor runs it to the window's. The rail is two
+              cells, this and the breakdown's, so that below 1200px the
+              breakdown can follow the columns in the DOM too. Its pb-1 keeps
+              the card's shadow from being cut by the next cell's ground. */}
+          <aside className="flex flex-col rail:col-start-2 rail:row-start-1 rail:-mt-5 rail:-mr-6 rail:border-l rail:border-border rail:bg-surface-subtle rail:px-5 rail:pt-5 rail:pb-1">
             <MonthSummaryCard summary={summary} />
           </aside>
-          <div className="grid grid-cols-1 items-start gap-4 rail:col-start-1 rail:row-start-1 wide:grid-cols-(--month-columns) wide:grid-rows-(--month-rows) rail:pr-5">
+          <div className="grid grid-cols-1 items-start gap-4 rail:col-start-1 rail:row-span-2 rail:row-start-1 wide:grid-cols-(--month-columns) wide:grid-rows-(--month-rows) rail:pr-5">
             {/* The DOM — and so the reading and focus order — is Entradas,
                 Despesas, Guardou, which is how the columns stack below 960px
                 (`responsivo.card.html`). From 960px up, grid placement puts
@@ -346,6 +370,18 @@ export function MonthlyViewScreen({ month, onMonthChange }: MonthlyViewScreenPro
                 onDelete={setDeleteTarget}
               />
             </div>
+          </div>
+          {/* The rail's second cell. With nothing spent it holds no card, but
+              still carries the rail's ground down to the foot of the screen. */}
+          <div
+            className={cn(
+              'flex-col rail:col-start-2 rail:row-start-2 rail:-mr-6 rail:-mb-6 rail:flex rail:border-l rail:border-border rail:bg-surface-subtle rail:px-5 rail:pt-3 rail:pb-6',
+              spendingBars.length > 0 ? 'flex' : 'hidden',
+            )}
+          >
+            {spendingBars.length > 0 ? (
+              <SpendingBreakdownCard month={month} bars={spendingBars} />
+            ) : null}
           </div>
         </div>
       )}

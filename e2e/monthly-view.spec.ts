@@ -235,6 +235,34 @@ test('the month summary moves from atop the columns to a rail beside them at 120
   }).toPass()
 })
 
+test('where the money went follows the columns below 1200px and joins the rail from there', async ({
+  page,
+}) => {
+  await gotoMonth(page, '2026-03')
+  await createEntry(page, { type: 'Expense', amount: '50', category: 'Groceries', name: 'Bread' })
+  await createEntry(page, { type: 'Expense', amount: '200', category: 'Health', name: 'Dentist' })
+  const card = page.getByTestId('spending-breakdown')
+  await expect(card.getByTestId('spending-bar')).toHaveText([/^Health.*200/, /^Groceries.*50/])
+
+  for (const width of [390, 1199]) {
+    await page.setViewportSize({ width, height: 800 })
+    await expect(async () => {
+      const columns = await page.getByTestId('monthly-view-savings').boundingBox()
+      const box = await card.boundingBox()
+      expect(box!.y).toBeGreaterThanOrEqual(columns!.y + columns!.height)
+    }).toPass()
+  }
+
+  await page.setViewportSize({ width: 1200, height: 800 })
+  await expect(async () => {
+    const summary = await page.getByTestId('month-summary').boundingBox()
+    const box = await card.boundingBox()
+    expect(box!.x).toBe(summary!.x)
+    // The anchor's 16px between the rail's two cards.
+    expect(Math.round(box!.y - (summary!.y + summary!.height))).toBe(16)
+  }).toPass()
+})
+
 test.describe('a monthly rule', () => {
   test.beforeEach(async ({ page }) => {
     await gotoMonth(page, '2026-03')
@@ -459,6 +487,7 @@ test.describe('Add details — card and note', () => {
       await expect(group(page, 'card')).toContainText(badge)
       // Each instalment is the month's spending, in the summary's one total.
       await expect(page.getByTestId('month-summary-expenses')).toContainText('R$300.00')
+      await expect(page.getByTestId('spending-bar')).toHaveText([/^Installments.*300/])
     }
     await gotoMonth(page, '2026-05')
     await expect(page.getByTestId('monthly-view-empty')).toBeVisible()

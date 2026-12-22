@@ -292,6 +292,12 @@
       "netBalance": "Sobrou",
       "subtracted": "− {label}"
     },
+    "breakdown": {
+      "title": "Para onde foi o dinheiro",
+      "subtitle": "Saídas por categoria · {month}",
+      "installments": "Parcelas",
+      "seeAll": "Ver todas as {count} →"
+    },
     "groupCount": "({count})",
     "seeAll": "Ver todos os {count} →",
     "rowMeta": "{date} · {category}",
