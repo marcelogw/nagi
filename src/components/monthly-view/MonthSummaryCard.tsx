@@ -22,8 +22,9 @@ type MonthSummaryCardProps = {
  * the screen's one large number.
  *
  * Sobrou is coloured by its sign: teal when the month closes at or above zero,
- * red — overspend, the one use of `--danger` that is not an error or a delete —
- * when it spent and saved more than came in.
+ * amber — calm attention, never red — when it spent and saved more than came
+ * in. Amber has no tint, so the box is the solid pair the `warning` Badge
+ * uses, and its alert icon shows at every width.
  */
 export function MonthSummaryCard({ summary }: MonthSummaryCardProps) {
   const t = useTranslations('monthlyView.summary')
@@ -75,23 +76,22 @@ export function MonthSummaryCard({ summary }: MonthSummaryCardProps) {
           data-sign={short ? 'negative' : 'positive'}
           className={cn(
             'flex items-center gap-2.5 rounded-md border px-3.5 py-3 wide:rounded-sm wide:px-3 wide:py-2.5',
-            short ? 'border-danger/40 bg-danger-tint' : 'border-success/40 bg-success-tint',
+            short
+              ? 'border-warning bg-warning text-warning-foreground'
+              : 'border-success/40 bg-success-tint text-foreground',
           )}
         >
           <BalanceIcon
             aria-hidden
-            className={cn(
-              'hidden size-icon-sm shrink-0 wide:block',
-              short ? 'text-danger-text' : 'text-success-text',
-            )}
+            className={cn('size-icon-sm shrink-0', !short && 'hidden text-success-text wide:block')}
           />
-          <span className="flex-1 font-heading text-body font-bold text-foreground wide:font-sans wide:font-semibold">
+          <span className="flex-1 font-heading text-body font-bold wide:font-sans wide:font-semibold">
             {t('netBalance')}
           </span>
           <span
             className={cn(
               'text-title font-extrabold wide:text-subhead wide:font-semibold',
-              short ? 'text-danger-text' : 'text-success-text',
+              !short && 'text-success-text',
             )}
           >
             <MoneyText value={summary.netBalance} />

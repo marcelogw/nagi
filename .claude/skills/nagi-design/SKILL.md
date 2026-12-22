@@ -152,9 +152,10 @@ product.
   for a money app. The side gap derives from it. Always `aria-hidden`.
 - **Expense is slate, never red.** `--expense` / `--expense-strong`. Red on a
   routine grocery bill turns ordinary spending into an error.
-- **Red is `--danger`, and only for error, overspend and delete.**
+- **Red is `--danger`, and only for error, overspend and delete.** A month
+  that closes below zero is not that case: it is amber, below.
 - **Amber is `--warning`: calm attention, never alarm.** Offline is a normal
-  state, not a failure.
+  state, not a failure. A month whose Sobrou closes below zero is amber too, not red.
 - **Blue `--primary` is action, focus and saving.**
 - `--foreground-subtle` is placeholder and disabled text only. Meta text a user
   is meant to read goes in `--foreground-muted`.

@@ -177,7 +177,7 @@ describe('MonthlyViewScreen', () => {
       expect(balance).toHaveAttribute('data-sign', 'positive')
     })
 
-    it('turns Sobrou red when the month spent and saved more than came in', () => {
+    it('turns Sobrou amber, with the alert icon, when the month spent and saved more than came in', () => {
       useLedgerStore.setState({
         expenses: { [DECEMBER]: [expense('e1', 'Groceries', 51230, 'groceries')] },
       })
@@ -187,6 +187,35 @@ describe('MonthlyViewScreen', () => {
       expect(balance).toHaveTextContent('Sobrou')
       expect(balance).toHaveTextContent('512,30')
       expect(balance).toHaveAttribute('data-sign', 'negative')
+      expect(balance).toHaveClass('bg-warning', 'text-warning-foreground')
+      const alertIcon = balance.querySelector('.lucide-circle-alert')
+      expect(alertIcon).toBeInTheDocument()
+      // Shown at every width, unlike the teal case's check.
+      expect(alertIcon).not.toHaveClass('hidden')
+    })
+
+    it('keeps Sobrou teal at exactly zero, with no minus', () => {
+      useLedgerStore.setState({
+        incomes: {
+          [DECEMBER]: [
+            makeIncome({
+              id: 'i1' as Uuid,
+              month: DECEMBER,
+              date: '2026-12-05' as IsoDate,
+              amount: 51230 as Cents,
+              categoryId: cat('salary'),
+            }),
+          ],
+        },
+        expenses: { [DECEMBER]: [expense('e1', 'Groceries', 51230, 'groceries')] },
+      })
+      render(<MonthlyViewScreen month={DECEMBER} onMonthChange={noop} />)
+
+      const balance = screen.getByTestId('month-summary-net-balance')
+      expect(balance).toHaveTextContent(/^Left overR\$0\.00$/)
+      expect(balance).toHaveAttribute('data-sign', 'positive')
+      expect(balance).toHaveClass('bg-success-tint')
+      expect(balance.querySelector('.lucide-circle-alert')).toBeNull()
     })
 
     it('is left out of an empty month, which the empty state takes whole', () => {
