@@ -129,9 +129,8 @@ describe('the theme toggle', () => {
     expect(useSettingsStore.getState().theme).toBe('light')
   })
 
-  // The rail is gone below 960px and the Profile screen that would carry the
-  // setting does not exist yet, so without this the theme is unreachable on a
-  // phone. Both are in the DOM; the stylesheet shows one.
+  // The rail, and the toggle in it, is gone below 960px. Both are in the DOM;
+  // the stylesheet shows one.
   it('is reachable at both breakpoints', async () => {
     await renderRoute('/dashboard')
 

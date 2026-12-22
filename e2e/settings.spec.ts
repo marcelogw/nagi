@@ -202,3 +202,37 @@ test('an import in one tab survives an edit in another left open', async ({ page
   await page.waitForTimeout(300)
   expect(await names()).toEqual(['Salário de julho', 'Refund'])
 })
+
+test('language and currency change in place, apart, and stay after a reload', async ({ page }) => {
+  await page.goto('/settings')
+  // Gone if anything reloads the page on the way.
+  await page.evaluate(() => Object.assign(window, { sameDocument: true }))
+
+  // By keyboard: the row opens, moves and chooses like any select.
+  await page.getByRole('combobox', { name: 'Language' }).press('Enter')
+  await expect(page.getByRole('option', { name: 'English' })).toBeFocused()
+  await page.keyboard.press('ArrowDown')
+  await expect(page.getByRole('option', { name: 'Português (Brasil)' })).toBeFocused()
+  await page.keyboard.press('Enter')
+  await expect(page.getByRole('heading', { name: 'Perfil', level: 2 })).toBeVisible()
+  await expect(page.locator('html')).toHaveAttribute('lang', 'pt-BR')
+  const currency = page.getByRole('combobox', { name: 'Moeda' })
+  await expect(currency).toContainText('Real brasileiro — R$')
+  expect(await page.evaluate(() => 'sameDocument' in window)).toBe(true)
+
+  await currency.click()
+  await page.getByRole('option', { name: /Euro/ }).click()
+  await expect(currency).toContainText('Euro — €')
+
+  await page.reload()
+  await expect(currency).toContainText('Euro — €')
+  await expect(page.locator('html')).toHaveAttribute('lang', 'pt-BR')
+})
+
+test('a theme chosen in one tab reaches the other', async ({ page, context }) => {
+  await page.goto('/settings')
+  const other = await context.newPage()
+  await other.goto('/goals')
+  await page.getByTestId('settings-theme').getByText('Dark', { exact: true }).click()
+  await expect(other.locator('html')).toHaveClass(/dark/)
+})

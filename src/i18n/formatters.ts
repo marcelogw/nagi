@@ -70,6 +70,7 @@ export function useFormatters() {
         '.') as DecimalSeparator,
       currencySymbol:
         unsigned.formatToParts(1).find((part) => part.type === 'currency')?.value ?? currency,
+      currencyNames: new Intl.DisplayNames(locale, { type: 'currency' }),
       dayShort: new Intl.DateTimeFormat(locale, {
         day: '2-digit',
         month: 'short',
@@ -82,6 +83,8 @@ export function useFormatters() {
       }),
     }
   }, [locale, currency])
+
+  const capitalised = (name: string) => name.charAt(0).toLocaleUpperCase(locale) + name.slice(1)
 
   const shortMonth = (month: Month, { year = true }: { year?: boolean } = {}) =>
     intl.monthShort
@@ -147,6 +150,18 @@ export function useFormatters() {
     /** The configured currency's symbol in this locale (`R$`, `$`, `€`), for a field prefix. */
     currencySymbol: intl.currencySymbol,
 
+    /**
+     * Any currency as a list names it — `Brazilian Real — R$ (BRL)` — in the
+     * app's language, with the symbol its amounts would carry. The symbol and
+     * the code stay on one line.
+     */
+    currencyName: (code: string) => {
+      const symbol = new Intl.NumberFormat(locale, { style: 'currency', currency: code })
+        .formatToParts(1)
+        .find((part) => part.type === 'currency')?.value
+      return `${capitalised(intl.currencyNames.of(code) ?? code)} — ${symbol ?? code}\u00a0(${code})`
+    },
+
     /** The localised month name, via `monthToDate` — never `new Date(month)`. */
     month: (month: Month) =>
       format.dateTime(monthToDate(month), { year: 'numeric', month: 'long' }),
@@ -185,7 +200,7 @@ export function useFormatters() {
      */
     monthName: (month: Month, { sentenceStart = false }: { sentenceStart?: boolean } = {}) => {
       const name = format.dateTime(monthToDate(month), { month: 'long' })
-      return sentenceStart ? name.charAt(0).toLocaleUpperCase(locale) + name.slice(1) : name
+      return sentenceStart ? capitalised(name) : name
     },
 
     /**

@@ -11,12 +11,12 @@ import ptBR from './messages/pt-BR.json'
  * and nothing else in the app names a locale code. `en` comes first because it
  * is the source locale and the fallback.
  *
- * No display label yet — there is no language picker to show one in, and a
- * string nothing renders is a string nobody notices going stale.
+ * `name` is the language in itself, and so is not a message: someone who landed
+ * in a language they cannot read has to find their own in the list.
  */
 export const LOCALES = [
-  { code: 'en', messages: en },
-  { code: 'pt-BR', messages: ptBR },
+  { code: 'en', name: 'English', messages: en },
+  { code: 'pt-BR', name: 'Português (Brasil)', messages: ptBR },
 ] as const
 
 export type Locale = (typeof LOCALES)[number]['code']

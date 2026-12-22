@@ -1881,6 +1881,26 @@ read those stores again. Settings do the same through the browser's own
   drawn. A new entry can also be saved under a category or a card deleted in
   another tab after its form opened.
 
+### Theme, language and currency on the settings screen
+
+_2026-12-22 · to confirm with the maintainer_
+
+"Você" and "Preferências" of `ui-kit/perfil.card.html` (#195), without the
+account row and "Ano em foco", which is #196.
+
+- **Three currencies: BRL, USD, EUR**, in that order, named by `Intl` in the
+  app's language with the symbol its amounts carry. The mockup's "Real — R$
+  (BRL)" reads "Real brasileiro — R$ (BRL)".
+- **Changing the currency converts nothing.** The same numbers take another
+  symbol, and the screen does not say so: the design has no text for it.
+- **What a row opens is not drawn.** It is the menu every other select in the
+  app opens, and the whole row is its trigger.
+- **A language is named in itself**, and choosing one changes the screen in
+  place, without a reload. The currency stays as it was.
+- **The header and rail keep their theme toggle.** It was there "until Settings
+  has its Theme control"; one tap from any screen still earns its place, and
+  only the settings control offers "System".
+
 ## Open
 
 Each of these has to be settled before the feature it belongs to is built —

@@ -4,6 +4,8 @@ import type { Timestamp } from '@/domain/date'
 import type { CategoryId } from '@/domain/entities'
 import type { Month } from '@/domain/month'
 import { makeExpense } from '@/domain/testing/fixtures'
+import { CURRENCIES } from '@/i18n/currencies'
+import { LOCALES } from '@/i18n/locales'
 import { toJson } from '@/persistence/export'
 import { indexedDbAdapter } from '@/persistence/db'
 import { currentSnapshot, importBackup } from '@/stores/backup'
@@ -72,6 +74,47 @@ function backupOf(name: string): File {
   useLedgerStore.setState({ expenses: mine.expenses })
   return new File([text], 'nagi-2026-12-22.json', { type: 'application/json' })
 }
+
+describe('theme, language and currency', () => {
+  beforeEach(() => useSettingsStore.setState({ locale: 'en', currency: 'BRL', theme: 'light' }))
+  afterEach(() => useSettingsStore.setState({ locale: 'en', currency: 'BRL', theme: 'system' }))
+
+  it('offers the three themes, and applies the one chosen', async () => {
+    const { user } = await renderRoute('/settings')
+    expect(screen.getByRole('radio', { name: 'Light' })).toBeChecked()
+
+    await user.click(screen.getByRole('radio', { name: 'Dark' }))
+    expect(document.documentElement).toHaveClass('dark')
+
+    await user.click(screen.getByRole('radio', { name: 'System' }))
+    expect(useSettingsStore.getState().theme).toBe('system')
+    expect(document.documentElement).not.toHaveClass('dark')
+  })
+
+  it('lists every language in itself', async () => {
+    const { user } = await renderRoute('/settings')
+    await user.click(screen.getByRole('combobox', { name: 'Language' }))
+    expect(screen.getAllByRole('option').map((option) => option.textContent)).toEqual(
+      LOCALES.map(({ name }) => name),
+    )
+    expect(screen.getByRole('option', { name: 'Português (Brasil)' })).toHaveAttribute(
+      'lang',
+      'pt-BR',
+    )
+  })
+
+  it('changes the currency and leaves the language alone', async () => {
+    const { user } = await renderRoute('/settings')
+    const currency = screen.getByRole('combobox', { name: 'Currency' })
+    expect(currency).toHaveTextContent('Brazilian Real — R$ (BRL)')
+
+    await user.click(currency)
+    expect(screen.getAllByRole('option')).toHaveLength(CURRENCIES.length)
+    await user.click(screen.getByRole('option', { name: /Euro/ }))
+    expect(currency).toHaveTextContent('Euro — € (EUR)')
+    expect(useSettingsStore.getState()).toMatchObject({ currency: 'EUR', locale: 'en' })
+  })
+})
 
 describe('exporting', () => {
   it('saves everything under the local day, and says when', async () => {

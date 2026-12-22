@@ -1,5 +1,7 @@
 import { useTranslations } from 'use-intl'
+import { AppearanceGroup } from './AppearanceGroup'
 import { BackupGroup } from './BackupGroup'
+import { PreferencesGroup } from './PreferencesGroup'
 
 /**
  * /settings — `ui-kit/perfil.card.html`, variant 1a: one reading column of
@@ -20,6 +22,8 @@ export function SettingsScreen() {
       </div>
 
       <div className="mx-auto flex w-full max-w-(--settings-width) flex-col gap-6">
+        <AppearanceGroup />
+        <PreferencesGroup />
         <BackupGroup />
       </div>
     </div>

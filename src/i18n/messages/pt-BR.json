@@ -563,7 +563,19 @@
   },
   "settings": {
     "title": "Perfil",
-    "subtitle": "Seus dados, guardados neste aparelho.",
+    "subtitle": "Suas preferências e seus dados, guardados neste aparelho.",
+    "appearance": {
+      "group": "Você",
+      "theme": "Tema",
+      "light": "Claro",
+      "dark": "Escuro",
+      "system": "Sistema"
+    },
+    "preferences": {
+      "group": "Preferências",
+      "language": "Idioma",
+      "currency": "Moeda"
+    },
     "backup": {
       "group": "Dados",
       "exportTitle": "Backup local",

@@ -2,8 +2,9 @@ import { create } from 'zustand'
 import { createJSONStorage, persist } from 'zustand/middleware'
 import { immer } from 'zustand/middleware/immer'
 import type { Timestamp } from '@/domain/date'
-import { detectLocale, type Locale } from '@/i18n/locales'
-import type { Theme } from '@/lib/theme'
+import { CURRENCIES } from '@/i18n/currencies'
+import { detectLocale, LOCALES, type Locale } from '@/i18n/locales'
+import { THEMES, type Theme } from '@/lib/theme'
 
 /**
  * The key the persisted settings live under.
@@ -33,6 +34,22 @@ interface SettingsState {
    */
   lastExportedAt: Timestamp | null
   setLastExportedAt: (at: Timestamp) => void
+}
+
+/**
+ * What was stored, over the defaults — except a choice that is no longer
+ * offered: the picker could not show it, and `Intl` throws on a bad code.
+ */
+function mergeSettings(stored: unknown, current: SettingsState): SettingsState {
+  const merged = { ...current, ...(stored as Partial<SettingsState> | undefined) }
+  return {
+    ...merged,
+    locale: LOCALES.some(({ code }) => code === merged.locale) ? merged.locale : current.locale,
+    currency: CURRENCIES.some((code) => code === merged.currency)
+      ? merged.currency
+      : current.currency,
+    theme: THEMES.includes(merged.theme) ? merged.theme : current.theme,
+  }
 }
 
 export const useSettingsStore = create<SettingsState>()(
@@ -65,6 +82,7 @@ export const useSettingsStore = create<SettingsState>()(
     })),
     {
       name: SETTINGS_STORAGE_KEY,
+      merge: mergeSettings,
       // localStorage, not IndexedDB, and the theme is the reason: IndexedDB is
       // async, so a blocking script cannot read it, so the first paint would
       // land in the wrong theme and correct itself visibly. Settings are a

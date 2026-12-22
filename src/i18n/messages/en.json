@@ -563,7 +563,19 @@
   },
   "settings": {
     "title": "Profile",
-    "subtitle": "Your data, kept on this device.",
+    "subtitle": "Your preferences and your data, kept on this device.",
+    "appearance": {
+      "group": "You",
+      "theme": "Theme",
+      "light": "Light",
+      "dark": "Dark",
+      "system": "System"
+    },
+    "preferences": {
+      "group": "Preferences",
+      "language": "Language",
+      "currency": "Currency"
+    },
     "backup": {
       "group": "Data",
       "exportTitle": "Local backup",

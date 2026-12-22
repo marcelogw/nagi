@@ -50,6 +50,22 @@ describe('useSettingsStore', () => {
   })
 })
 
+describe('a stored choice that is no longer offered', () => {
+  it('gives way to what this device had, one setting at a time', async () => {
+    useSettingsStore.setState({ locale: 'en', currency: 'BRL', theme: 'system' })
+    localStorage.setItem(
+      SETTINGS_STORAGE_KEY,
+      JSON.stringify({ state: { locale: 'pt-BR', currency: 'XX', theme: 'sepia' }, version: 0 }),
+    )
+    await useSettingsStore.persist.rehydrate()
+    expect(useSettingsStore.getState()).toMatchObject({
+      locale: 'pt-BR',
+      currency: 'BRL',
+      theme: 'system',
+    })
+  })
+})
+
 describe('the initial locale', () => {
   // The store defaults to what the browser asked for, and persist overwrites it
   // only when something was actually stored. jsdom reports en-US, so this

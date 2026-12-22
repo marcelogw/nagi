@@ -35,6 +35,12 @@ function Day({ date }: { date: IsoDate }) {
   )
 }
 
+function CurrencyName({ code }: { code: string }) {
+  const format = useFormatters()
+
+  return <output>{format.currencyName(code)}</output>
+}
+
 const formatted = () => screen.getByRole('status')
 
 describe('format.currency', () => {
@@ -267,5 +273,18 @@ describe('the module surface', () => {
     // render Brazilian currency to every user in every language. The defence is
     // that no such export exists — one hook, reachable only under the provider.
     expect(Object.keys(await import('./formatters'))).toEqual(['useFormatters'])
+  })
+})
+
+describe('format.currencyName', () => {
+  it('names any currency in the app language, whatever the current one is', () => {
+    useSettingsStore.setState({ currency: 'BRL' })
+    render(<CurrencyName code="USD" />)
+    expect(formatted()).toHaveTextContent('US Dollar — $ (USD)')
+  })
+
+  it('opens with a capital where the language writes currencies in lower case', () => {
+    render(<CurrencyName code="USD" />, { locale: 'pt-BR' })
+    expect(formatted()).toHaveTextContent('Dólar americano — US$ (USD)')
   })
 })

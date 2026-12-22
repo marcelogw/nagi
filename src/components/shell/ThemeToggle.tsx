@@ -16,9 +16,7 @@ import { useSettingsStore } from '@/stores/settings-store'
  * Choosing `system` again lives on the Profile screen, where the design puts a
  * three-option control (Light · Dark · System).
  *
- * Rendered twice, because the rail it normally lives in is gone below 960px and
- * the Profile screen that would otherwise carry the setting does not exist yet.
- * A theme the user cannot change on a phone is a theme they do not have.
+ * Rendered twice, because the rail it normally lives in is gone below 960px.
  */
 export function ThemeToggle({
   resolved,
