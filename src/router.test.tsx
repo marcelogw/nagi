@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { renderRoute, waitFor } from '@/test/render'
+import { ANALYTICS_WINDOWS } from '@/domain/analytics'
 import { currentMonth, lastMonthOfYear, type Month } from '@/domain/month'
 import { makeGoal } from '@/domain/testing/fixtures'
 import type { Uuid } from '@/domain/ids'
@@ -115,28 +116,17 @@ describe('a path that matches nothing', () => {
   })
 })
 
-describe('the dashboard year search param', () => {
-  it('keeps a plausible year', () => {
-    expect(validateDashboardSearch({ year: 2026 })).toEqual({ year: 2026 })
-  })
-
-  it('accepts the string the URL actually delivers', () => {
-    expect(validateDashboardSearch({ year: '2026' })).toEqual({ year: 2026 })
-  })
-
-  // `?year[]=2026` parses to a one-element array, which coerces to the same
-  // number. Rejecting it would be extra code to refuse a value that says
-  // exactly what the accepted one says.
-  it('accepts a repeated param that carries a single year', () => {
-    expect(validateDashboardSearch({ year: ['2026'] })).toEqual({ year: 2026 })
+describe('the dashboard window search param', () => {
+  it.each(ANALYTICS_WINDOWS)('keeps %s', (window) => {
+    expect(validateDashboardSearch({ window })).toEqual({ window })
   })
 
   it.each([
-    ['a word', { year: 'banana' }],
-    ['an empty value', { year: '' }],
-    ['a fraction', { year: 2026.5 }],
-    ['a two-digit year', { year: 99 }],
-    ['two conflicting years', { year: ['2026', '2027'] }],
+    ['an unknown window', { window: 'decade' }],
+    ['an empty value', { window: '' }],
+    ['a number', { window: 6 }],
+    ['a repeated param', { window: ['quarter', 'year'] }],
+    ['a param the screen does not have', { year: 2026 }],
     ['nothing at all', {}],
   ])('drops %s rather than breaking a screen that works without it', (_case, search) => {
     expect(validateDashboardSearch(search)).toEqual({})

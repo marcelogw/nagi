@@ -264,6 +264,25 @@
     "region": "Notifications ({hotkey})",
     "dismiss": "Dismiss"
   },
+  "dashboard": {
+    "title": "Dashboard",
+    "subtitle": "How your months have been going.",
+    "subtitleRange": "How your months have been going · {range}",
+    "window": {
+      "label": "Months to compare",
+      "two-months": "Two months",
+      "quarter": "Quarter",
+      "half-year": "Half-year",
+      "year": "Year"
+    },
+    "empty": {
+      "title": "No months to compare yet",
+      "message": "Add your income, spending and savings, and this is where you see how your months change.",
+      "windowTitle": "Nothing in this period",
+      "windowMessage": "You have no entries in these months.",
+      "action": "Go to {month}"
+    }
+  },
   "monthlyView": {
     "title": "Monthly view",
     "subtitle": "Your income, expenses and allocations for the month.",

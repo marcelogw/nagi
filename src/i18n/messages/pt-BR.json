@@ -264,6 +264,25 @@
     "region": "Notificações ({hotkey})",
     "dismiss": "Dispensar"
   },
+  "dashboard": {
+    "title": "Painel",
+    "subtitle": "Como seus meses vêm evoluindo.",
+    "subtitleRange": "Como seus meses vêm evoluindo · {range}",
+    "window": {
+      "label": "Meses para comparar",
+      "two-months": "Bimestre",
+      "quarter": "Trimestre",
+      "half-year": "Semestre",
+      "year": "Ano"
+    },
+    "empty": {
+      "title": "Ainda não há meses para comparar",
+      "message": "Lance suas entradas, suas despesas e o que você guardou. Aqui você vê como os meses evoluem.",
+      "windowTitle": "Nada neste período",
+      "windowMessage": "Você não tem lançamentos nestes meses.",
+      "action": "Ir para {month}"
+    }
+  },
   "monthlyView": {
     "title": "Visão Mensal",
     "subtitle": "Sua renda, despesas e alocações do mês.",

@@ -7,6 +7,7 @@ import {
   redirect,
 } from '@tanstack/react-router'
 import { MonthlyViewRoute } from './components/monthly-view/MonthlyViewScreen'
+import { isAnalyticsWindow, type AnalyticsWindow } from './domain/analytics'
 import { currentMonth, diffMonths, effectiveHorizon, isMonth } from './domain/month'
 import { RootErrorRoute } from './routes/root-error'
 import { RoutePlaceholder } from './routes/placeholder'
@@ -39,7 +40,9 @@ const rootRoute = createRootRoute({
 })
 
 /**
- * The dashboard's only search param.
+ * The dashboard's only search param: how many months it compares. Its window
+ * control is the only control the screen has, so there is no year or month to
+ * carry — the window always ends at the current month.
  *
  * Exported because it is the part with a decision in it, and a plain function
  * is testable without standing up a router — asserting it through the router
@@ -49,9 +52,13 @@ const rootRoute = createRootRoute({
  * Junk is dropped rather than thrown: the dashboard has a meaningful default
  * without the param, so erroring a screen that works would be the wrong trade.
  */
-export function validateDashboardSearch(search: Record<string, unknown>): { year?: number } {
-  const year = Number(search['year'])
-  return Number.isInteger(year) && year >= 1000 && year <= 9999 ? { year } : {}
+export function validateDashboardSearch(search: Record<string, unknown>): {
+  window?: AnalyticsWindow | undefined
+} {
+  const { window } = search
+  // `undefined` rather than no key: the router lays this over the raw params,
+  // so a key left out here would let the junk value through to the screen.
+  return { window: isAnalyticsWindow(window) ? window : undefined }
 }
 
 const indexRoute = createRoute({
@@ -63,13 +70,6 @@ const indexRoute = createRoute({
   beforeLoad: () => {
     throw redirect({ to: '/dashboard' })
   },
-})
-
-const dashboardRoute = createRoute({
-  getParentRoute: () => rootRoute,
-  path: '/dashboard',
-  validateSearch: validateDashboardSearch,
-  component: () => <RoutePlaceholder route="dashboard" />,
 })
 
 const monthRoute = createRoute({
@@ -97,6 +97,16 @@ const monthRoute = createRoute({
 // and the router waits for it before rendering, so nothing flashes. A new
 // screen joins this list rather than the first download — `check:bundle`
 // budgets the two separately.
+const dashboardRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/dashboard',
+  validateSearch: validateDashboardSearch,
+  component: lazyRouteComponent(
+    () => import('./components/dashboard/DashboardScreen'),
+    'DashboardRoute',
+  ),
+})
+
 const categoriesRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/categories',
