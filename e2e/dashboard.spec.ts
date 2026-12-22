@@ -258,8 +258,12 @@ for (const { width, together } of [
   }) => {
     await page.setViewportSize({ width, height: 900 })
     await seedRule(page, '2025-01')
-    const lines = (await page.getByTestId('savings-lines').boundingBox())!
-    const donut = (await page.getByTestId('spending-donut').boundingBox())!
-    expect(donut.y === lines.y).toBe(together)
+    await expect(page.getByTestId('spending-donut')).toBeVisible()
+    // Both in one go: the screen is still rising into place, so two separate
+    // measurements can fall on two different frames.
+    const [lines, donut] = await page
+      .locator('[data-testid="savings-lines"], [data-testid="spending-donut"]')
+      .evaluateAll((cards) => cards.map((card) => card.getBoundingClientRect().top))
+    expect(donut === lines).toBe(together)
   })
 }
