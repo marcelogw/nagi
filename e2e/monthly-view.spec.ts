@@ -247,9 +247,13 @@ test('where the money went follows the columns below 1200px and joins the rail f
   for (const width of [390, 1199]) {
     await page.setViewportSize({ width, height: 800 })
     await expect(async () => {
-      const columns = await page.getByTestId('monthly-view-savings').boundingBox()
+      const summary = await page.getByTestId('month-summary').boundingBox()
       const box = await card.boundingBox()
-      expect(box!.y).toBeGreaterThanOrEqual(columns!.y + columns!.height)
+      for (const kind of ['income', 'expense', 'savings']) {
+        const column = await page.getByTestId(`monthly-view-${kind}`).boundingBox()
+        expect(box!.y).toBeGreaterThanOrEqual(column!.y + column!.height)
+      }
+      expect([box!.x, box!.width]).toEqual([summary!.x, summary!.width])
     }).toPass()
   }
 

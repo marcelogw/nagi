@@ -396,10 +396,8 @@ describe('spendingBreakdown', () => {
     ])
   })
 
-  it('has no line for a month without expenses, and no broken bar for one at zero', () => {
+  it('has no line where nothing was spent', () => {
     expect(spendingBreakdown([], CATALOGUE)).toEqual([])
-    expect(spendingBreakdown([spent('a', 0, FOOD)], CATALOGUE)).toEqual([
-      { kind: 'category', categoryId: FOOD, total: 0, share: 0 },
-    ])
+    expect(spendingBreakdown([spent('a', 0, FOOD)], CATALOGUE)).toEqual([])
   })
 })

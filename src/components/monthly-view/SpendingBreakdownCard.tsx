@@ -57,7 +57,11 @@ export function SpendingBreakdownCard({ month, bars }: SpendingBreakdownCardProp
           {t('subtitle', { month: format.monthName(month, { sentenceStart: true }) })}
         </p>
       </div>
-      <ul ref={list} tabIndex={-1} className="flex flex-col gap-3 outline-none">
+      <ul
+        ref={list}
+        tabIndex={-1}
+        className="flex flex-col gap-3 rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+      >
         {shown.map(({ key, label, Icon, color, total, share }) => (
           <li key={key} data-testid="spending-bar" className="flex flex-col gap-1">
             <div className="flex items-center justify-between gap-2 text-body text-foreground">

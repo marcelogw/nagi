@@ -261,11 +261,18 @@ describe('MonthlyViewScreen', () => {
       const fills = bars().map((bar) => bar.querySelector<HTMLElement>('.bg-expense-strong')!)
       expect(fills[1]!.style.width).toBe('50%')
       // A category paints its own colour; installments and the system category stay slate.
-      expect(fills.map((fill) => fill.style.backgroundColor !== '')).toEqual([
-        true,
-        false,
-        true,
-        false,
+      const colorOf = (id: string) => DEFAULT_CATEGORIES.find((c) => c.id === id)!.color
+      const painted = (color: string) => {
+        const probe = document.createElement('div')
+        probe.style.backgroundColor = color
+        return probe.style.backgroundColor
+      }
+      expect(painted(colorOf('housing'))).not.toBe('')
+      expect(fills.map((fill) => fill.style.backgroundColor)).toEqual([
+        painted(colorOf('housing')),
+        '',
+        painted(colorOf('groceries')),
+        '',
       ])
       expect(within(card).queryByRole('button')).toBeNull()
     })
@@ -287,6 +294,7 @@ describe('MonthlyViewScreen', () => {
 
     it('is left out of a month that spent nothing', () => {
       useLedgerStore.setState({
+        expenses: { [DECEMBER]: [expense('e1', 'Free', 0, 'groceries')] },
         savingsEntries: { [DECEMBER]: [saved('s1', 'Viagem', 50000, 'objectives')] },
       })
       render(<MonthlyViewScreen month={DECEMBER} onMonthChange={noop} />)

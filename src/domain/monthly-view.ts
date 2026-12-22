@@ -151,6 +151,7 @@ export type SpendingLine = (
  * catalogue's order, installments last.
  *
  * Each row is in exactly one line, so the lines add up to `monthExpenseTotal`.
+ * A line at zero is left out: no money went there.
  */
 export function spendingBreakdown(
   rows: readonly MonthRow<Expense>[],
@@ -167,10 +168,12 @@ export function spendingBreakdown(
     ...(installments.length > 0
       ? [{ kind: 'installment' as const, total: rowsTotal(installments) }]
       : []),
-  ].toSorted((a, b) => b.total - a.total)
+  ]
+    .filter((line) => line.total > 0)
+    .toSorted((a, b) => b.total - a.total)
 
   const largest = lines[0]?.total ?? 0
-  return lines.map((line) => ({ ...line, share: largest > 0 ? line.total / largest : 0 }))
+  return lines.map((line) => ({ ...line, share: line.total / largest }))
 }
 
 /**
