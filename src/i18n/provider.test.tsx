@@ -34,4 +34,20 @@ describe('AppIntlProvider', () => {
     // like from here, which is precisely what a language switch must not do.
     expect(paragraph).toHaveTextContent('Painel')
   })
+
+  it('names the language on the document, at the start and on every switch', () => {
+    document.documentElement.lang = 'en'
+    useSettingsStore.setState({ locale: 'pt-BR' })
+    render(
+      <AppIntlProvider>
+        <NavLabel />
+      </AppIntlProvider>,
+    )
+    expect(document.documentElement).toHaveAttribute('lang', 'pt-BR')
+
+    act(() => {
+      useSettingsStore.getState().setLocale('en')
+    })
+    expect(document.documentElement).toHaveAttribute('lang', 'en')
+  })
 })
