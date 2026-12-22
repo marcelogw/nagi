@@ -6,6 +6,7 @@ import type {
   Recurrence,
   RecurrenceException,
 } from './entities'
+import { NotFoundError } from './errors'
 import { CATEGORY_TYPES, SYSTEM_CATEGORY_IDS } from './entities'
 import type { Month } from './month'
 
@@ -49,7 +50,7 @@ export class CategoryInUseError extends Error {
   }
 }
 
-export class CategoryNotFoundError extends Error {
+export class CategoryNotFoundError extends NotFoundError {
   readonly id: CategoryId
 
   constructor(id: CategoryId) {

@@ -2,8 +2,9 @@ import { CalendarX, Trash, Trash2 } from 'lucide-react'
 import { useTranslations } from 'use-intl'
 import { ConfirmAction, ConfirmDialog } from '@/components/overlays/ConfirmDialog'
 import type { EditTarget } from '@/domain/entry-form'
+import { NotFoundError } from '@/domain/errors'
 import type { Month } from '@/domain/month'
-import { covers, type RecurrenceOccurrence } from '@/domain/recurrence'
+import { covers, producesRowIn, type RecurrenceOccurrence } from '@/domain/recurrence'
 import { useFormatters } from '@/i18n/formatters'
 import { useLedgerStore } from '@/stores/ledger-store'
 import { usePlanningStore } from '@/stores/planning-store'
@@ -133,12 +134,18 @@ function DeleteRuleMonthDialog({ open, onOpenChange, occurrence }: DeleteRuleMon
       action: {
         label: t('undo'),
         run: () => {
-          // The rule may have been deleted or cut short while the toast was up:
-          // then there is no month left to restore, and the undo is a no-op.
+          // While the toast was up the rule may have been deleted or cut short,
+          // the month brought back, or the card or category its override named
+          // deleted: then there is nothing to put back, and the undo is a no-op.
           const ledger = useLedgerStore.getState()
           const current = ledger.recurrences.find((candidate) => candidate.id === rule.id)
           if (current === undefined || !covers(current, month)) return
-          ledger.setRuleException(rule.id, month, previous ?? null)
+          if (producesRowIn(current, month)) return
+          try {
+            ledger.setRuleException(rule.id, month, previous ?? null)
+          } catch (error) {
+            if (!(error instanceof NotFoundError)) throw error
+          }
         },
       },
     })

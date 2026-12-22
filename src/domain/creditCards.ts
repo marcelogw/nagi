@@ -1,8 +1,9 @@
 import type { CardId, CreditCard, Installment, Recurrence, RecurrenceException } from './entities'
+import { NotFoundError } from './errors'
 import { add, ZERO_CENTS, type Cents } from './money'
 import { diffMonths, type Month } from './month'
 
-export class CardNotFoundError extends Error {
+export class CardNotFoundError extends NotFoundError {
   readonly id: CardId
 
   constructor(id: CardId) {

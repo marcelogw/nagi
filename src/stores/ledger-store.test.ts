@@ -8,6 +8,9 @@ import {
   type Income,
   type SavingsEntry,
 } from '@/domain/entities'
+import { CategoryNotFoundError } from '@/domain/categories'
+import { CardNotFoundError } from '@/domain/creditCards'
+import { GoalNotFoundError } from '@/domain/goals'
 import type { Uuid } from '@/domain/ids'
 import type { IsoDate } from '@/domain/date'
 import { validate } from '@/domain/invariants'
@@ -29,12 +32,15 @@ import {
   makeSavingsEntry,
   systemCategories,
 } from '@/domain/testing/fixtures'
+// Loaded with the ledger, as in the app: they hold what its entries name.
+import { useCatalogStore } from './catalog-store'
 import {
   LEDGER_STORAGE_KEY,
   LEDGER_STORE_VERSION,
   useLedgerStore,
   type EntryKind,
 } from './ledger-store'
+import { usePlanningStore } from './planning-store'
 
 describe('useLedgerStore', () => {
   beforeEach(async () => {
@@ -46,6 +52,8 @@ describe('useLedgerStore', () => {
       recurrences: [],
       horizon: lastMonthOfYear(),
     })
+    useCatalogStore.setState({ categories: systemCategories(), creditCards: [] })
+    usePlanningStore.setState({ installments: [], goals: [] })
     // Clear IndexedDB keys
     const allKeys = await keys()
     for (const k of allKeys) {
@@ -293,8 +301,9 @@ describe('useLedgerStore', () => {
 
     it('refuses an income that names a card, in the type and at runtime (invariant 16)', () => {
       const card = 'card-1' as CardId
+      const asIncome = { ...expenseDraft(), categoryId: SYSTEM_CATEGORY_IDS.income }
       // @ts-expect-error — an expense draft is not an income draft: it can name a card.
-      expect(() => store().createEntry('income', expenseDraft())).not.toThrow()
+      expect(() => store().createEntry('income', asIncome)).not.toThrow()
       expect(() =>
         // @ts-expect-error — income is not paid by card.
         store().createEntry('income', { ...incomeDraft(), cardId: card }),
@@ -319,7 +328,7 @@ describe('useLedgerStore', () => {
 
     it('refuses an income rule that names a card, in its template or an override', () => {
       const card = 'card-1' as CardId
-      const template = { ...makeRecurrence().template, cardId: card }
+      const template = { ...makeRecurrence({ kind: 'income' }).template, cardId: card }
       expect(() => store().createRule(ruleDraft({ kind: 'income', template }))).toThrow(
         IncomeCardError,
       )
@@ -330,6 +339,60 @@ describe('useLedgerStore', () => {
         store().setRuleException(rule.id, m('2026-03'), { override: { cardId: card } }),
       ).toThrow(IncomeCardError)
       expect(store().recurrences).toEqual([rule])
+    })
+
+    describe('naming what no longer exists', () => {
+      const gone = 'gone' as CategoryId & CardId & Uuid
+
+      it('refuses a new entry on a missing category, card or goal, and stores nothing', () => {
+        const before = store()
+        expect(() => store().createEntry('income', { ...incomeDraft(), categoryId: gone })).toThrow(
+          CategoryNotFoundError,
+        )
+        expect(() => store().createEntry('expense', { ...expenseDraft(), cardId: gone })).toThrow(
+          CardNotFoundError,
+        )
+        expect(() =>
+          store().createSavingsEntry({
+            date: d('2026-08-05'),
+            name: 'Reserve',
+            amount: 1 as Cents,
+            categoryId: SYSTEM_CATEGORY_IDS.savings,
+            confirmed: true,
+            goalId: gone,
+          }),
+        ).toThrow(GoalNotFoundError)
+        expect(store()).toBe(before)
+      })
+
+      it('refuses a category of another type, which an import would refuse too', () => {
+        const { expense } = SYSTEM_CATEGORY_IDS
+        expect(() =>
+          store().createEntry('income', { ...incomeDraft(), categoryId: expense }),
+        ).toThrow(CategoryNotFoundError)
+      })
+
+      it("refuses one in a rule's template or in one month's override", () => {
+        const rule = store().createRule(ruleDraft())
+        const template = { ...rule.template, cardId: gone }
+        expect(() => store().createRule(ruleDraft({ template }))).toThrow(CardNotFoundError)
+        expect(() => store().editRuleFrom(rule.id, m('2026-03'), template)).toThrow(
+          CardNotFoundError,
+        )
+        expect(() =>
+          store().setRuleException(rule.id, m('2026-03'), { override: { categoryId: gone } }),
+        ).toThrow(CategoryNotFoundError)
+        expect(store().recurrences).toEqual([rule])
+      })
+
+      it('still changes and deletes a record that already names something missing', () => {
+        const entry = makeExpense({ cardId: gone })
+        useLedgerStore.setState({ expenses: { [entry.month]: [entry] } })
+        store().updateEntry('expense', entry.month, entry.id, { name: 'Dinner' })
+        expect(store().expenses[entry.month]?.[0]?.name).toBe('Dinner')
+        store().deleteEntry('expense', entry.month, entry.id)
+        expect(store().expenses).toEqual({})
+      })
     })
 
     it('creates a rule, and refuses one that ends before it starts', () => {

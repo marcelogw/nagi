@@ -3,11 +3,13 @@ import { SYSTEM_CATEGORY_IDS } from '@/domain/entities'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Timestamp } from '@/domain/date'
 import type { CardId, Goal, Installment } from '@/domain/entities'
+import { CardNotFoundError } from '@/domain/creditCards'
 import { GoalNotFoundError, InvalidGoalTargetError, PastGoalDeadlineError } from '@/domain/goals'
 import { makeSavingsEntry } from '@/domain/testing/fixtures'
 import type { Uuid } from '@/domain/ids'
 import type { Cents } from '@/domain/money'
 import type { Month } from '@/domain/month'
+import { useCatalogStore } from './catalog-store'
 import { useLedgerStore } from './ledger-store'
 import { PLANNING_STORAGE_KEY, usePlanningStore } from './planning-store'
 
@@ -109,6 +111,26 @@ describe('usePlanningStore', () => {
       startMonth: '2026-12' as Month,
       description: 'gift',
     }
+
+    beforeEach(() => {
+      useCatalogStore.setState({
+        creditCards: [
+          { id: draft.cardId, name: 'Nubank', color: 'brand-ink', limit: null, order: 0 },
+        ],
+      })
+    })
+
+    it('refuses a plan on a card that no longer exists, new or edited', () => {
+      const cardId = 'gone' as CardId
+      expect(() => usePlanningStore.getState().createInstallment({ ...draft, cardId })).toThrow(
+        CardNotFoundError,
+      )
+      const created = usePlanningStore.getState().createInstallment(draft)
+      expect(() => usePlanningStore.getState().updateInstallment(created.id, { cardId })).toThrow(
+        CardNotFoundError,
+      )
+      expect(usePlanningStore.getState().installments).toEqual([created])
+    })
 
     it('creates a plan with a fresh id, then edits and deletes it as a whole', () => {
       const store = usePlanningStore.getState()

@@ -37,11 +37,13 @@ import {
 } from '@/domain/ledger'
 import { laterMonth, lastMonthOfYear, type Month } from '@/domain/month'
 import { setException, toRecurring, toSingle } from '@/domain/recurrence'
+import { ledgerReferences } from '@/domain/references'
 import { indexedDbAdapter } from '@/persistence/db'
 import { migrate } from '@/persistence/migrate'
 import { LEDGER_MIGRATIONS } from '@/persistence/migrations'
 import { createAdapterStorage } from '@/persistence/storage-adapter'
 import { trackHydration } from './hydration'
+import { assertNoNewDanglingReference } from './reference-targets'
 
 export const LEDGER_STORAGE_KEY = 'nagi-ledger'
 
@@ -166,8 +168,10 @@ export type LedgerState = LedgerData & {
 export const useLedgerStore = create<LedgerState>()(
   persist(
     immer<LedgerState>((rawSet, get) => {
-      // Every write goes through here: invariant 15 is checked on the state it
-      // would leave, and a refused change throws before anything is written.
+      // Every write goes through here, but for the reassignments a deletion
+      // makes: invariant 15 is checked on the state it would leave, as is that
+      // nothing it adds names a missing category, card or goal. A refused
+      // change throws before anything is written.
       const set = (partial: Partial<LedgerData>) => {
         const next = { ...get(), ...partial }
         assertLinksHold(
@@ -178,6 +182,7 @@ export const useLedgerStore = create<LedgerState>()(
           next.recurrences,
         )
         assertIncomeHasNoCard(next.incomes, next.recurrences)
+        assertNoNewDanglingReference(ledgerReferences(get()), ledgerReferences(next))
         rawSet(partial)
       }
       return {

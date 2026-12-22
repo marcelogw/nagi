@@ -33,6 +33,7 @@ import { createAdapterStorage } from '@/persistence/storage-adapter'
 import { trackHydration } from './hydration'
 import { useLedgerStore } from './ledger-store'
 import { usePlanningStore } from './planning-store'
+import { provideReferenceTargets } from './reference-targets'
 
 export const CATALOG_STORAGE_KEY = 'nagi-catalog'
 
@@ -212,3 +213,5 @@ export const useCatalogStore = create<CatalogState>()(
     },
   ),
 )
+
+provideReferenceTargets('catalog', () => useCatalogStore.getState())

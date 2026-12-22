@@ -11,6 +11,7 @@ import {
   type RecurrenceTemplate,
   type SavingsEntry,
 } from './entities'
+import { NotFoundError } from './errors'
 import type { Uuid } from './ids'
 import { installmentsIn } from './installments'
 import type { Cents } from './money'
@@ -50,7 +51,7 @@ export type StoredEntry = LedgerEntry | SavingsEntry
 export type EntriesByMonth<T extends StoredEntry> = Record<Month, T[]>
 
 /** Thrown when an entry id is not in the month it was looked up in. */
-export class EntryNotFoundError extends Error {
+export class EntryNotFoundError extends NotFoundError {
   readonly id: Uuid
 
   constructor(id: Uuid) {
@@ -61,7 +62,7 @@ export class EntryNotFoundError extends Error {
 }
 
 /** Thrown when a rule id resolves to no recurrence. */
-export class RecurrenceNotFoundError extends Error {
+export class RecurrenceNotFoundError extends NotFoundError {
   readonly id: Uuid
 
   constructor(id: Uuid) {

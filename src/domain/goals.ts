@@ -10,6 +10,7 @@
  */
 import type { Timestamp } from './date'
 import type { Goal, SavingsEntry } from './entities'
+import { NotFoundError } from './errors'
 import type { Uuid } from './ids'
 import type { EntriesByMonth } from './ledger'
 import { isCents, subtract, sum, ZERO_CENTS, type Cents } from './money'
@@ -130,7 +131,7 @@ export class PastGoalDeadlineError extends Error {
 }
 
 /** Thrown when no goal has the id an action names. */
-export class GoalNotFoundError extends Error {
+export class GoalNotFoundError extends NotFoundError {
   constructor(id: Uuid) {
     super(`Goal not found: ${id}`)
     this.name = 'GoalNotFoundError'

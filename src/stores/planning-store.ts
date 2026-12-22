@@ -22,12 +22,14 @@ import {
   type InstallmentDraft,
 } from '@/domain/installments'
 import { currentMonth } from '@/domain/month'
+import { installmentReferences } from '@/domain/references'
 import { indexedDbAdapter } from '@/persistence/db'
 import { migrate } from '@/persistence/migrate'
 import { PLANNING_MIGRATIONS } from '@/persistence/migrations'
 import { createAdapterStorage } from '@/persistence/storage-adapter'
 import { trackHydration } from './hydration'
 import { useLedgerStore } from './ledger-store'
+import { assertNoNewDanglingReference, provideReferenceTargets } from './reference-targets'
 
 export const PLANNING_STORAGE_KEY = 'nagi-planning'
 
@@ -43,8 +45,8 @@ export type PlanningData = {
 export type PlanningState = PlanningData & {
   /** "Parcelado" in the entry form: a new installment plan. */
   createInstallment: (draft: InstallmentDraft) => Installment
-  /** An edit made from any of a plan's months — it applies to the whole plan. */
-  updateInstallment: (id: Uuid, changes: InstallmentChanges) => void
+  /** An edit made from any of a plan's months — it applies to the whole plan. Returns the plan as stored. */
+  updateInstallment: (id: Uuid, changes: InstallmentChanges) => Installment
   /** Deleting a plan's month deletes the plan, every month with it. */
   deleteInstallment: (id: Uuid) => void
   /** Reassigns every installment on `fromId` to `toId` — used when a credit card is deleted. */
@@ -72,6 +74,7 @@ export const usePlanningStore = create<PlanningState>()(
 
       createInstallment: (draft) => {
         const installment: Installment = { ...draft, id: newId() }
+        assertNoNewDanglingReference([], installmentReferences([installment]))
         set((state) => {
           state.installments.push(installment)
         })
@@ -79,14 +82,19 @@ export const usePlanningStore = create<PlanningState>()(
       },
 
       updateInstallment: (id, changes) => {
-        if (!get().installments.some((installment) => installment.id === id)) {
-          throw new InstallmentNotFoundError(id)
-        }
+        const current = get().installments.find((installment) => installment.id === id)
+        if (current === undefined) throw new InstallmentNotFoundError(id)
+        const next = applyInstallmentChanges(current, changes)
+        assertNoNewDanglingReference(
+          installmentReferences([current]),
+          installmentReferences([next]),
+        )
         set((state) => {
           state.installments = state.installments.map((installment) =>
-            installment.id === id ? applyInstallmentChanges(installment, changes) : installment,
+            installment.id === id ? next : installment,
           )
         })
+        return next
       },
 
       deleteInstallment: (id) => {
@@ -164,3 +172,5 @@ export const usePlanningStore = create<PlanningState>()(
     },
   ),
 )
+
+provideReferenceTargets('planning', () => usePlanningStore.getState())

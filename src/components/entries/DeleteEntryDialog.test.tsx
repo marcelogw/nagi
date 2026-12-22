@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import type { CategoryId, Recurrence } from '@/domain/entities'
+import type { CardId, CategoryId, CreditCard, Recurrence } from '@/domain/entities'
 import type { EditTarget } from '@/domain/entry-form'
 import type { Uuid } from '@/domain/ids'
 import type { Cents } from '@/domain/money'
@@ -9,6 +9,9 @@ import { expandMonth } from '@/domain/recurrence'
 import { makeExpense, makeRecurrence, makeSavingsEntry } from '@/domain/testing/fixtures'
 import { Toaster } from '@/components/overlays/Toaster'
 import { render, screen, within } from '@/test/render'
+import { checkSnapshot } from '@/persistence/import'
+import { currentSnapshot } from '@/stores/backup'
+import { useCatalogStore } from '@/stores/catalog-store'
 import { useLedgerStore } from '@/stores/ledger-store'
 import { useSettingsStore } from '@/stores/settings-store'
 import { useToastStore } from '@/stores/toast-store'
@@ -166,6 +169,45 @@ describe('DeleteEntryDialog', () => {
       await user.click(within(toast).getByRole('button', { name: 'Undo' }))
 
       expect(ledger().recurrences).toEqual([])
+    })
+
+    it('Undo is a no-op once the card the month named is deleted', async () => {
+      const [gone, kept] = ['gone', 'kept'].map((id, order) => ({
+        id: id as CardId,
+        name: id,
+        color: 'brand-ink',
+        limit: null,
+        order,
+      })) as [CreditCard, CreditCard]
+      useCatalogStore.setState({ creditCards: [gone, kept] })
+      const overridden: Recurrence = {
+        ...RENT,
+        exceptions: { [DECEMBER]: { override: { cardId: gone.id } } },
+      }
+      useLedgerStore.setState({ recurrences: [overridden] })
+      const { user } = renderDelete(ruleTarget(overridden, DECEMBER))
+
+      await user.click(screen.getByRole('button', { name: 'Only December' }))
+      const toast = await screen.findByTestId('toast')
+      useCatalogStore.getState().deleteCard(gone.id, kept.id)
+      await user.click(within(toast).getByRole('button', { name: 'Undo' }))
+
+      expect(ledger().recurrences).toEqual([
+        { ...RENT, exceptions: { [DECEMBER]: { skip: true } } },
+      ])
+      expect(checkSnapshot(currentSnapshot())).toMatchObject({ ok: true })
+    })
+
+    it('Undo leaves alone a month already brought back', async () => {
+      const { user } = renderDelete(ruleTarget(RENT, DECEMBER))
+
+      await user.click(screen.getByRole('button', { name: 'Only December' }))
+      const toast = await screen.findByTestId('toast')
+      const override = { override: { amount: 1 as Cents } }
+      ledger().setRuleException(RENT.id, DECEMBER, override)
+      await user.click(within(toast).getByRole('button', { name: 'Undo' }))
+
+      expect(ledger().recurrences[0]?.exceptions).toEqual({ [DECEMBER]: override })
     })
 
     it('"onwards" ends the rule before the month', async () => {
