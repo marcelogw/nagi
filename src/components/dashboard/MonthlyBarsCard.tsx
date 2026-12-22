@@ -128,7 +128,10 @@ export function MonthlyBarsCard({ months }: MonthlyBarsCardProps) {
             ))}
           </svg>
           {/* Keyed by its months: another window draws itself in again. */}
-          <div key={`${months.at(0)?.month}/${months.length}`} className="flex gap-1 wide:gap-2.5">
+          <div
+            key={`${months.at(0)?.month}/${months.length}`}
+            className={cn('flex wide:gap-2.5', months.length > NAMED_MONTHS ? 'gap-1' : 'gap-2')}
+          >
             {months.map((month, index) => (
               <div
                 key={month.month}

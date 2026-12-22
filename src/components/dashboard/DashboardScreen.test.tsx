@@ -250,6 +250,61 @@ describe('/dashboard', () => {
       expect(ends('income')[1]).toEqual([zero, zero - 1])
     })
 
+    it('labels the axis from the top down, each amount on its grid line', async () => {
+      await renderRoute('/dashboard')
+      const card = screen.getByTestId('monthly-bars')
+      const ticks = [...card.querySelectorAll('.flex-col-reverse > span')]
+      expect(ticks.map((tick) => tick.textContent)).toEqual([
+        '-2.5K',
+        '0',
+        '2.5K',
+        '5K',
+        '7.5K',
+        '10K',
+      ])
+
+      const lines = [...card.querySelectorAll('line')]
+      const heights = lines.map((line) => Number(line.getAttribute('y1')))
+      const step = heights[0]! / (ticks.length - 1)
+      heights.forEach((y, index) => expect(y).toBeCloseTo(heights[0]! - index * step))
+      expect(step).toBeGreaterThan(0)
+      // Zero, and only zero, stands out: there is something under it.
+      expect(lines.map((line) => line.classList.contains('stroke-border-strong'))).toEqual(
+        ticks.map((tick) => tick.textContent === '0'),
+      )
+      // The bars grow out of that same line.
+      const [zero] = ends('income')[0]!
+      expect(heights[1]).toBeCloseTo(zero!)
+      const drawn = screen.getAllByTestId('monthly-bar-income')[0]!.parentElement!
+      expect(drawn.style.transformOrigin).toContain(`${zero}px`)
+      expect(drawn).toHaveClass('motion-reduce:animate-none')
+    })
+
+    it('keeps the drawing from a screen reader, and expenses out of red', async () => {
+      await renderRoute('/dashboard')
+      const card = screen.getByTestId('monthly-bars')
+      expect(within(card).queryByRole('list')).not.toBeInTheDocument()
+      expect(card.querySelector('ul')).toHaveAttribute('aria-hidden', 'true')
+      const bar = screen.getAllByTestId('monthly-bar-expenses')[0]!
+      expect(bar.closest('[aria-hidden="true"]')).not.toBeNull()
+      expect(bar).toHaveClass('fill-expense-strong')
+    })
+
+    it('always names the last month, with an odd number of them too', async () => {
+      useLedgerStore.setState({
+        recurrences: [makeRecurrence({ startMonth: m('2025-11') })],
+        incomes: {},
+        expenses: {},
+        savingsEntries: {},
+      })
+      await renderRoute('/dashboard?window=year')
+      const names = [...screen.getByTestId('monthly-bars').querySelectorAll('span.capitalize')]
+      expect(names).toHaveLength(9)
+      expect(names.at(-1)).not.toHaveClass('invisible')
+      expect(names.at(-2)).toHaveClass('invisible')
+      expect(names[0]).not.toHaveClass('invisible')
+    })
+
     it('gives a pointer the amount of the bar it is on', async () => {
       await renderRoute('/dashboard')
       expect(screen.getAllByTestId('monthly-bar-savings')[0]).toHaveTextContent('Saved: R$1,000.50')

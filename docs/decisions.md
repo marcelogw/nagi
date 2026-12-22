@@ -1744,15 +1744,18 @@ month by month, from `ui-kit/painel.card.html`. What the mockup leaves open:
   in light (OKLab ×100; 15 is the floor for full colour vision). `--unspent` is
   17.6 in light and 19.8 in dark, still the savings blue: darker in light, as
   drawn, and lighter in dark. Both are above 3:1 on `--surface`. `--income` and
-  `--expense-strong` stay as the design has them, under 3:1 in light: the
-  legend, the fixed order and the table carry what the colour does not.
+  `--expense-strong` stay as the design has them, both under 3:1 in light and
+  `--expense-strong` in dark too (2.9:1): the legend, the fixed order and the
+  table carry what the colour does not. The design wants this series calm, a
+  dark tone of the primary; in dark the lighter step makes it the brightest
+  bar, because the tone as drawn is 2.5:1 there.
 - **The axis is computed**, where the mockup stops at a fixed 10k: at most four
   steps of 1, 2, 2.5 or 5 times a power of ten, one more when it crosses zero.
   Its labels are the locale's own short form, so "2,5 mil" where the mockup
   writes "2,5k".
 - **A month that spent more than came in** has its "Guardou + sobrou" bar hang
-  below the zero line, in the same colour, and the zero line is then the darker
-  one. Amber is for Sobrou alone, and this is another figure.
+  below the zero line, in the same colour, and the zero line is then the
+  stronger one. Amber is for Sobrou alone, and this is another figure.
 - **On a phone the bars get narrower** instead of scrolling, and past six
   months every other month is named, the last one always.
 - **The amounts** are each bar's tooltip and, for a screen reader, a table in

@@ -156,7 +156,7 @@ for (const { width, amount, income, rows } of [
 }
 
 for (const width of [360, 960, 1320]) {
-  test(`a year of bars fits at ${width}px, each month over its name`, async ({ page }) => {
+  test(`a year of bars fits at ${width}px, none touching the next`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 })
     await seedRule(page, '2025-01', { amount: 700_000, income: 990_000 })
     await page.getByTestId('dashboard-window').locator('label').last().click()
