@@ -1,6 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Month } from '@/domain/month'
-import { makeExpense, makeInstallment, makeRecurrence } from '@/domain/testing/fixtures'
+import {
+  makeExpense,
+  makeIncome,
+  makeInstallment,
+  makeRecurrence,
+  makeSavingsEntry,
+} from '@/domain/testing/fixtures'
+import type { Cents } from '@/domain/money'
 import { useLedgerStore } from '@/stores/ledger-store'
 import { usePlanningStore } from '@/stores/planning-store'
 import { renderRoute, screen, waitFor, within } from '@/test/render'
@@ -104,10 +111,91 @@ describe('/dashboard', () => {
     await waitFor(() => expect(screen.queryByTestId('dashboard-empty')).not.toBeInTheDocument())
   })
 
+  describe('the totals', () => {
+    const cents = (value: number) => value as Cents
+    const total = (name: string) => screen.getByTestId(`dashboard-total-${name}`)
+
+    beforeEach(() => {
+      const june = m('2026-06')
+      const july = m('2026-07')
+      useLedgerStore.setState({
+        recurrences: [],
+        incomes: {
+          [june]: [makeIncome({ month: june, amount: cents(500_000) })],
+          [july]: [makeIncome({ month: july, amount: cents(700_000) })],
+        },
+        expenses: { [july]: [makeExpense({ month: july, amount: cents(450_000) })] },
+        savingsEntries: { [june]: [makeSavingsEntry({ month: june, amount: cents(100_000) })] },
+      })
+    })
+    afterEach(() => {
+      useLedgerStore.setState({ incomes: {}, savingsEntries: {} })
+    })
+
+    it('adds up every month of the window, in whole units', async () => {
+      await renderRoute('/dashboard')
+
+      expect(total('income')).toHaveTextContent(/^Came inR\$12,000$/)
+      expect(total('expenses')).toHaveTextContent(/^SpentR\$4,500$/)
+      expect(total('savings')).toHaveTextContent(/^SavedR\$1,000$/)
+      expect(total('net-balance')).toHaveTextContent(/^Left overR\$6,500$/)
+      expect(total('net-balance')).toHaveAttribute('data-attention', 'false')
+    })
+
+    it('follows the window', async () => {
+      useLedgerStore.setState((state) => ({
+        incomes: {
+          ...state.incomes,
+          [m('2026-02')]: [makeIncome({ month: m('2026-02'), amount: cents(300_000) })],
+        },
+      }))
+      const { user } = await renderRoute('/dashboard')
+      expect(total('income')).toHaveTextContent('R$15,000')
+
+      await user.click(option('Two months'))
+      await waitFor(() => expect(total('income')).toHaveTextContent('R$12,000'))
+    })
+
+    it('asks for attention only when what is left is below zero', async () => {
+      const july = m('2026-07')
+      const spend = (amount: number) =>
+        useLedgerStore.setState({
+          expenses: { [july]: [makeExpense({ month: july, amount: cents(amount) })] },
+        })
+
+      spend(1_100_000)
+      const { unmount } = await renderRoute('/dashboard')
+      expect(total('net-balance')).toHaveTextContent('R$0')
+      expect(total('net-balance')).toHaveAttribute('data-attention', 'false')
+      unmount()
+
+      spend(1_300_000)
+      await renderRoute('/dashboard')
+      expect(total('net-balance')).toHaveTextContent('-R$2,000')
+      expect(total('net-balance')).toHaveAttribute('data-attention', 'true')
+    })
+
+    it('leaves a window with no entries to its empty state', async () => {
+      useLedgerStore.setState({
+        incomes: { [m('2026-02')]: [makeIncome({ month: m('2026-02') })] },
+        expenses: {},
+        savingsEntries: {},
+      })
+      await renderRoute('/dashboard?window=quarter')
+      expect(screen.getByTestId('dashboard-empty')).toBeInTheDocument()
+      expect(screen.queryByTestId('dashboard-totals')).not.toBeInTheDocument()
+    })
+  })
+
   it('reads in Portuguese', async () => {
     await renderRoute('/dashboard', { locale: 'pt-BR' })
     expect(screen.getByRole('heading', { level: 2, name: 'Painel' })).toBeInTheDocument()
     expect(subtitle()).toHaveTextContent('Como seus meses vêm evoluindo · fev–jul 2026')
     expect(option('Semestre')).toBeChecked()
+    expect(
+      within(screen.getByTestId('dashboard-totals'))
+        .getAllByRole('term')
+        .map((term) => term.textContent),
+    ).toEqual(['Entrou', 'Saiu', 'Guardou', 'Sobrou'])
   })
 })

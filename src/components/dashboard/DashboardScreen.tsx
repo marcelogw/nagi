@@ -7,12 +7,15 @@ import { Button } from '@/components/ui/button'
 import {
   ANALYTICS_WINDOWS,
   DEFAULT_ANALYTICS_WINDOW,
+  monthlySummaries,
+  windowSummary,
   type AnalyticsWindow,
   type MonthColumns,
 } from '@/domain/analytics'
 import { currentMonth } from '@/domain/month'
 import { useWindowColumns } from '@/hooks/use-window-columns'
 import { useFormatters } from '@/i18n/formatters'
+import { WindowSummaryTiles } from './WindowSummaryTiles'
 
 type DashboardScreenProps = {
   /** How many months to compare — the route's search param, never store state. */
@@ -47,10 +50,10 @@ function hasRows({ income, expense, savings }: MonthColumns): boolean {
 }
 
 /**
- * /dashboard — the head of `ui-kit/painel.card.html`: the title, the months
- * being compared, and the window control, which is the only control there is.
- * The tiles and the charts the mockup draws under it are not built yet; they
- * take their rows from the same `useWindowColumns`.
+ * /dashboard — `ui-kit/painel.card.html`: the title, the months being compared,
+ * the window control, which is the only control there is, and the window's four
+ * totals. The charts the mockup draws under them are not built yet; they take
+ * their rows from the same `useWindowColumns`.
  *
  * With nothing recorded yet the control goes too, as /goals hides its filter
  * (`docs/decisions.md`, "The Painel's window and empty states").
@@ -96,7 +99,9 @@ export function DashboardScreen({ window, onWindowChange }: DashboardScreenProps
         )}
       </div>
 
-      {columns.some(hasRows) ? null : (
+      {columns.some(hasRows) ? (
+        <WindowSummaryTiles summary={windowSummary(monthlySummaries(columns))} />
+      ) : (
         <EmptyState
           accent="coral"
           icon={<LayoutDashboard aria-hidden className="size-icon-xl" />}

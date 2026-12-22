@@ -275,6 +275,12 @@
       "half-year": "Half-year",
       "year": "Year"
     },
+    "totals": {
+      "income": "Came in",
+      "expenses": "Spent",
+      "savings": "Saved",
+      "netBalance": "Left over"
+    },
     "empty": {
       "title": "No months to compare yet",
       "message": "Add your income, spending and savings, and this is where you see how your months change.",

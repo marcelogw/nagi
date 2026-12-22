@@ -2,14 +2,19 @@
 import { expect, test, type Page } from '@playwright/test'
 
 /**
- * /dashboard: the window control, the months it names, and the empty states.
+ * /dashboard: the window control, the months it names, the totals, and the
+ * empty states.
  * A rule is written straight into IndexedDB in the shape the ledger store
  * persists, and the clock is pinned to the month the mockup is drawn in.
  */
 
 const TODAY = new Date(2026, 6, 16, 10, 0)
 
-async function seedRule(page: Page, startMonth: string) {
+async function seedRule(
+  page: Page,
+  startMonth: string,
+  { kind = 'expense', amount = 180000 }: { kind?: 'income' | 'expense'; amount?: number } = {},
+) {
   await page.goto('/dashboard')
   await expect(page.getByTestId('dashboard-screen')).toBeVisible()
   const ledger = JSON.stringify({
@@ -20,10 +25,10 @@ async function seedRule(page: Page, startMonth: string) {
       recurrences: [
         {
           id: 'rent',
-          kind: 'expense',
+          kind,
           startMonth,
           endMonth: null,
-          template: { name: 'Rent', day: 5, amount: 180000, categoryId: 'housing' },
+          template: { name: 'Rent', day: 5, amount, categoryId: 'housing' },
           exceptions: {},
         },
       ],
@@ -96,3 +101,32 @@ test('the control fits a phone without scrolling sideways', async ({ page }) => 
   )
   expect(overflow).toBe(0)
 })
+
+test('the totals follow the window, and an amber Sobrou says so', async ({ page }) => {
+  await seedRule(page, '2025-01')
+  await expect(page.getByTestId('dashboard-total-expenses')).toContainText('10,800')
+  const netBalance = page.getByTestId('dashboard-total-net-balance')
+  await expect(netBalance).toContainText('10,800')
+  await expect(netBalance).toHaveAttribute('data-attention', 'true')
+
+  await page.getByTestId('dashboard-window').locator('label').first().click()
+  await expect(page.getByTestId('dashboard-total-expenses')).toContainText('3,600')
+})
+
+for (const width of [360, 960, 1200]) {
+  test(`seven-digit totals fit their tiles at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 800 })
+    await seedRule(page, '2025-01', { kind: 'income', amount: 123_456_700 })
+    await expect(page.getByTestId('dashboard-total-income')).toContainText('7,407,402')
+
+    const overflowing = await page
+      .getByTestId('dashboard-totals')
+      .locator('> div')
+      .evaluateAll((tiles) => tiles.filter((tile) => tile.scrollWidth > tile.clientWidth).length)
+    expect(overflowing).toBe(0)
+    const sideways = await page.evaluate(
+      () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    )
+    expect(sideways).toBe(0)
+  })
+}

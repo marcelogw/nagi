@@ -275,6 +275,12 @@
       "half-year": "Semestre",
       "year": "Ano"
     },
+    "totals": {
+      "income": "Entrou",
+      "expenses": "Saiu",
+      "savings": "Guardou",
+      "netBalance": "Sobrou"
+    },
     "empty": {
       "title": "Ainda não há meses para comparar",
       "message": "Lance suas entradas, suas despesas e o que você guardou. Aqui você vê como os meses evoluem.",
