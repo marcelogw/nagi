@@ -1,4 +1,5 @@
 import { del, get, keys, set, setMany } from 'idb-keyval'
+import { announceWrite } from './other-tabs'
 import type { StorageAdapter } from './storage-adapter'
 
 function parseBackupTimestamp(backupKey: string, prefix: string): number {
@@ -12,6 +13,7 @@ export const indexedDbAdapter: StorageAdapter = {
   getItem: async (name) => (await get(name)) ?? null,
   setItem: async (name, value) => {
     await set(name, value)
+    announceWrite([name])
   },
   removeItem: async (name) => {
     await del(name)
@@ -20,6 +22,7 @@ export const indexedDbAdapter: StorageAdapter = {
   // One transaction, so a failure part-way leaves what was stored untouched.
   setItems: async (entries) => {
     await setMany(entries)
+    announceWrite(entries.map(([name]) => name))
   },
 
   /** Deletes all specified store keys from IndexedDB. */

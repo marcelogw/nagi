@@ -1850,14 +1850,36 @@ What is decided here:
   screen shows it. An exported file is checked as an import would be: one that
   would not come back is still written, says so, and does not count as the last
   backup, and "Export and import" then stops before replacing anything.
-- **Two tabs are not kept in step.** One left open keeps its own copy, and its
-  next change writes that over an import made in the other (#202).
 - **The import can be undone** from its toast, which puts back exactly what was
   there, unless something changed since: undoing would take that with it. The browser does not say whether a download was really saved, so the
   exported file cannot be the only way back.
 - **Theme, language and currency stay out of the file**, as before, and the
   confirmation says they do not change. The time of the last export is kept with
   them: it is about the device, not the data.
+
+### Open tabs read again what another one writes
+
+_2026-12-22 · to confirm with the maintainer_
+
+Each tab keeps its own copy of the stores and writes a whole store at a time, so
+a tab left open used to put its old copy back over an import made in another
+(#202). Now a tab says what it stored, over a `BroadcastChannel`, and the others
+read those stores again. Settings do the same through the browser's own
+`storage` event.
+
+- **Not one tab at a time.** Locking the second tab is the other way to be safe,
+  and it needs a screen nobody has drawn. Reading again needs none: the other
+  tab simply shows the new data.
+- **What cannot be read again reloads the page.** The usual cause is a newer
+  version of Nagi in the other tab, and reloading brings it here. Data from a
+  newer version is now refused when it is read; it used to be written back
+  labelled as the older one.
+- **A few milliseconds are left open**, between a write in one tab and the read
+  in the other. One person cannot edit both in that time.
+- **An open form is not told.** Saving an entry that was deleted in another tab
+  stores nothing and leaves the form open without a message, since none is
+  drawn. A new entry can also be saved under a category or a card deleted in
+  another tab after its form opened.
 
 ## Open
 

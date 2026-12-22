@@ -160,3 +160,45 @@ test('replacing data offers to save it first, and the keyboard is never lost', a
   await page.getByTestId('toast').getByRole('button', { name: 'Undo' }).click()
   await expect.poll(() => ledgerIn(page)).toEqual(LEDGER.state)
 })
+
+test('an import in one tab survives an edit in another left open', async ({ page, context }) => {
+  await page.goto('/settings')
+  await storage(page, 'write', JSON.stringify(LEDGER))
+  await page.reload()
+  const downloading = page.waitForEvent('download')
+  await page.getByTestId('backup-export').click()
+  const file = await (await downloading).path()
+  await storage(page, 'clear')
+
+  // The other tab opens on an empty device and stays open through the import.
+  const other = await context.newPage()
+  await other.clock.setFixedTime(TODAY)
+  await other.goto('/months/2026-07')
+  await expect(other.getByTestId('monthly-view-empty')).toBeVisible()
+
+  await page.reload()
+  await page.getByTestId('backup-file').setInputFiles(file)
+  await page.getByTestId('import-only').click()
+  await expect.poll(() => ledgerIn(page)).toEqual(LEDGER.state)
+
+  // Shown without a reload, and the next edit there lands on top of it.
+  await expect(other.getByText('Salário de julho')).toBeVisible()
+  await other.getByTestId('entry-new').click()
+  const form = other.getByTestId('entry-form')
+  await form.getByTestId('entry-type').getByText('Income', { exact: true }).click()
+  await form.getByTestId('entry-amount').fill('100.00')
+  await form.getByTestId('entry-name').fill('Refund')
+  await form.getByRole('combobox', { name: 'Category' }).click()
+  await other.getByRole('option').first().click()
+  await form.getByTestId('entry-form-save').click()
+  await expect(form).toBeHidden()
+
+  const names = async () => (await ledgerIn(page)).incomes['2026-07'].map((entry) => entry.name)
+  await expect.poll(names).toEqual(['Salário de julho', 'Refund'])
+  expect((await ledgerIn(page)).recurrences).toEqual(LEDGER.state.recurrences)
+
+  // Undo here would take the other tab's entry with it, so it declines.
+  await page.getByTestId('toast').getByRole('button', { name: 'Undo' }).click()
+  await page.waitForTimeout(300)
+  expect(await names()).toEqual(['Salário de julho', 'Refund'])
+})
