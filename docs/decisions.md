@@ -1632,6 +1632,43 @@ one on its summary, and comparing months is the Painel's job (EPIC-010). When
 it is built there, both months are summed by `domain/totals.ts`, and a
 previous month of `0` is a valid baseline, not missing data.
 
+### What the dashboard's figures count
+
+_2026-12-22 · to confirm with the maintainer_
+
+The arithmetic behind the Painel, in `domain/analytics.ts` (card #185). Every
+month in it is summed by `domain/totals.ts`, as the monthly view sums it, so
+forecast savings count here too.
+
+- **The window ends at the current month**, as `ui-kit/painel.card.html` draws
+  it, so the last month is usually still running. "Ano" is the last twelve
+  months, not January onwards.
+- **It starts no earlier than the first month with data.** Months from before
+  the user started would count as months of spending nothing and pull every
+  average down.
+- **The change compares the last two months of the window**, whatever its
+  length, as the mockup's "vs. mês anterior" does. From zero to zero is 0%.
+  From zero to anything else there is no percentage, so the ratio is `null` and
+  the difference in money is what there is to show. With one month there is
+  nothing to compare.
+- **A net balance below zero** is compared by its size, so going from −1,000
+  to 500 is a rise of 150%; the mockup's formula would call it a fall.
+- **The savings rate is savings over income**, and `null` with no income.
+- **Fixed is what a rule produced**, on a card or not; everything else is
+  variable, installments included ("An expense is fixed when a rule produced
+  it").
+- **The distribution names six lines and adds the rest into one**, "Outras" in
+  the mockup. Installments are a line of their own, as in "Where the month's
+  money went". It uses the window's real expenses, where the mockup projects
+  the current month's shares over the window.
+- **Every category average divides by the window's months**, not by the months
+  the category appears in: a yearly bill of 1,200 averages 100. The lines can
+  then be compared with each other and with the average month.
+
+`painel.card.html` draws no average expenses, savings rate, fixed against
+variable, or grid of category averages. They are computed because EPIC-010
+lists them, and nothing shows them until they are designed (card #192).
+
 ## Open
 
 Each of these has to be settled before the feature it belongs to is built —
