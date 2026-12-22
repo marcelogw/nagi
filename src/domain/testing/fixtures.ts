@@ -29,7 +29,8 @@ import type { Month } from '../month'
  */
 
 const MONTH = '2026-08' as Month
-const DATE = '2026-08-05' as IsoDate
+/** The 5th of the entry's month, so a fixture moved to another month stays valid. */
+const dateFor = (month: Month = MONTH) => `${month}-05` as IsoDate
 const NOW = '2026-08-05T12:00:00.000Z' as Timestamp
 
 /**
@@ -51,7 +52,7 @@ export function makeIncome(overrides: Partial<Income> = {}): Income {
   return {
     id: 'income-1' as Uuid,
     month: MONTH,
-    date: DATE,
+    date: dateFor(overrides.month),
     name: 'Salary',
     amount: 300000 as Cents,
     categoryId: SYSTEM_CATEGORY_IDS.income,
@@ -65,7 +66,7 @@ export function makeExpense(overrides: Partial<Expense> = {}): Expense {
   return {
     id: 'expense-1' as Uuid,
     month: MONTH,
-    date: DATE,
+    date: dateFor(overrides.month),
     name: 'Lunch',
     amount: 2500 as Cents,
     categoryId: SYSTEM_CATEGORY_IDS.expense,
@@ -79,7 +80,7 @@ export function makeSavingsEntry(overrides: Partial<SavingsEntry> = {}): Savings
   return {
     id: 'savings-1' as Uuid,
     month: MONTH,
-    date: DATE,
+    date: dateFor(overrides.month),
     name: 'Reserve',
     amount: 50000 as Cents,
     categoryId: SYSTEM_CATEGORY_IDS.savings,

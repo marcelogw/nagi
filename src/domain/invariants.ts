@@ -18,6 +18,7 @@ import {
   MIN_TOTAL_INSTALLMENTS,
   SYSTEM_CATEGORY_IDS,
 } from './entities'
+import { isIsoDate, monthOfDate } from './date'
 import type { Uuid } from './ids'
 import { isCents } from './money'
 import { diffMonths, isMonth, type Month } from './month'
@@ -78,6 +79,41 @@ export function validate(state: DomainState): ValidationResult {
   // Invariant 1 — every Month key used anywhere is well-formed.
   const checkMonthKey = (entity: string, id: string, key: string) => {
     if (!isMonth(key)) report(entity, id, `not a well-formed month: ${key}`)
+  }
+
+  // Invariant 17 — ids are unique within a collection, and a name is text. What
+  // reads these assumes both: a list keys on the id, a sort compares the names.
+  const checkRows = (entity: string, rows: { id: string; name?: unknown }[], named = true) => {
+    const seen = new Set<string>()
+    for (const row of rows) {
+      if (seen.has(row.id)) report(entity, row.id, 'id is not unique')
+      seen.add(row.id)
+      if (named && typeof row.name !== 'string') report(entity, row.id, 'name is not text')
+    }
+  }
+  checkRows('Category', state.categories, false)
+  checkRows('CreditCard', state.creditCards)
+  checkRows('Installment', state.installments)
+  checkRows('Goal', state.goals)
+  checkRows('Income', Object.values(state.incomes).flat())
+  checkRows('Expense', Object.values(state.expenses).flat())
+  checkRows('SavingsEntry', Object.values(state.savingsEntries).flat())
+  checkRows('Recurrence', state.recurrences, false)
+  for (const { id, template } of state.recurrences) {
+    if (typeof template.name !== 'string') report('Recurrence', id, 'name is not text')
+  }
+
+  // Invariant 18 — an entry is filed under the month of its own date.
+  const checkFiling = (
+    entity: string,
+    key: string,
+    entry: { id: string; month: Month; date: unknown },
+  ) => {
+    if (!isIsoDate(entry.date)) {
+      report(entity, entry.id, `not a calendar date: ${String(entry.date)}`)
+    } else if (entry.month !== key || monthOfDate(entry.date) !== key) {
+      report(entity, entry.id, `dated ${entry.date} (${entry.month}) but filed under ${key}`)
+    }
   }
 
   // Invariant 2 — every amount is a non-negative integer.
@@ -142,6 +178,7 @@ export function validate(state: DomainState): ValidationResult {
   for (const [key, rows] of Object.entries(state.incomes)) {
     checkMonthKey('Income', key, key)
     for (const income of rows) {
+      checkFiling('Income', key, income)
       checkAmount('Income', income.id, income.amount)
       checkMonthKey('Income', income.id, income.month)
       checkCategory('Income', income.id, income.categoryId, 'income')
@@ -156,6 +193,7 @@ export function validate(state: DomainState): ValidationResult {
   for (const [key, rows] of Object.entries(state.expenses)) {
     checkMonthKey('Expense', key, key)
     for (const expense of rows) {
+      checkFiling('Expense', key, expense)
       checkAmount('Expense', expense.id, expense.amount)
       checkMonthKey('Expense', expense.id, expense.month)
       checkCategory('Expense', expense.id, expense.categoryId, 'expense')
@@ -167,6 +205,7 @@ export function validate(state: DomainState): ValidationResult {
   for (const [key, rows] of Object.entries(state.savingsEntries)) {
     checkMonthKey('SavingsEntry', key, key)
     for (const entry of rows) {
+      checkFiling('SavingsEntry', key, entry)
       checkAmount('SavingsEntry', entry.id, entry.amount)
       checkMonthKey('SavingsEntry', entry.id, entry.month)
       checkCategory('SavingsEntry', entry.id, entry.categoryId, 'savings')
@@ -196,6 +235,10 @@ export function validate(state: DomainState): ValidationResult {
         `the system category of type "${type}" must have id "${systemId}"`,
       )
     }
+  }
+
+  for (const { id, type } of state.categories) {
+    if (!(type in SYSTEM_CATEGORY_IDS)) report('Category', id, `unknown type: ${String(type)}`)
   }
 
   // Invariant 5 — order is contiguous from 0, per collection.
@@ -251,6 +294,9 @@ export function validate(state: DomainState): ValidationResult {
   }
 
   for (const recurrence of state.recurrences) {
+    if (recurrence.kind !== 'income' && recurrence.kind !== 'expense') {
+      report('Recurrence', recurrence.id, `unknown kind: ${String(recurrence.kind)}`)
+    }
     checkMonthKey('Recurrence', recurrence.id, recurrence.startMonth)
     checkAmount('Recurrence', recurrence.id, recurrence.template.amount)
     checkDay('Recurrence', recurrence.id, recurrence.template.day)
@@ -335,6 +381,10 @@ export function validate(state: DomainState): ValidationResult {
 
   for (const goal of state.goals) {
     checkAmount('Goal', goal.id, goal.targetAmount)
+    if (goal.deadline !== undefined) checkMonthKey('Goal', goal.id, goal.deadline)
+    if (goal.status !== 'active' && goal.status !== 'completed') {
+      report('Goal', goal.id, `unknown status: ${String(goal.status)}`)
+    }
     // Invariant 10 — Goal.completedAt is present iff status === 'completed'.
     const hasCompletedAt = goal.completedAt !== undefined
     const isCompleted = goal.status === 'completed'

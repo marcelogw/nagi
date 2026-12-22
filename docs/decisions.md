@@ -1846,8 +1846,14 @@ What is decided here:
   on the device it is the two-answer `ConfirmDialog`: "Export and import", the
   primary, and "Just import". A fresh install has nothing to lose and gets one
   answer. The danger zone (#197) makes the same offer.
+- **An import is stored whole or not at all**, in one transaction, before the
+  screen shows it. An exported file is checked as an import would be: one that
+  would not come back is still written, says so, and does not count as the last
+  backup, and "Export and import" then stops before replacing anything.
+- **Two tabs are not kept in step.** One left open keeps its own copy, and its
+  next change writes that over an import made in the other (#202).
 - **The import can be undone** from its toast, which puts back exactly what was
-  there. The browser does not say whether a download was really saved, so the
+  there, unless something changed since: undoing would take that with it. The browser does not say whether a download was really saved, so the
   exported file cannot be the only way back.
 - **Theme, language and currency stay out of the file**, as before, and the
   confirmation says they do not change. The time of the last export is kept with

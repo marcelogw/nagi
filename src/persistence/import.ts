@@ -44,8 +44,9 @@ function upgrade(snapshot: Snapshot): Snapshot {
  * - `unreadable`: not JSON, or not the shape of a snapshot
  * - `unsupported-version`: a snapshot, of a version with no way up to this one
  * - `invalid`: a snapshot whose rows break an invariant or are malformed
+ * - `not-saved`: a good file this device could not store; nothing was changed
  */
-export type ImportFailureReason = 'unreadable' | 'unsupported-version' | 'invalid'
+export type ImportFailureReason = 'unreadable' | 'unsupported-version' | 'invalid' | 'not-saved'
 
 export type ImportFailure = { ok: false; reason: ImportFailureReason; errors: string[] }
 
@@ -77,7 +78,11 @@ export function parseSnapshot(json: string): ReadResult {
   } else if (!READABLE_VERSIONS.includes(parsed['version'])) {
     // Named as a version mismatch rather than left to fail as a dozen invariant
     // violations further down, which is one root cause reported a dozen times.
-    reason = 'unsupported-version'
+    // Only for something that looks like a snapshot: other apps number their
+    // files too.
+    if (isTimestamp(parsed['exportedAt']) && Array.isArray(parsed['categories'])) {
+      reason = 'unsupported-version'
+    }
     errors.push(
       `Snapshot version ${parsed['version']} is not supported — this app reads versions ${READABLE_VERSIONS.join(', ')}`,
     )
@@ -142,7 +147,7 @@ export function parseSnapshot(json: string): ReadResult {
 }
 
 /** Every invariant, over a snapshot whose rows may be any JSON at all. */
-function checkSnapshot(snapshot: Snapshot): ImportResult {
+export function checkSnapshot(snapshot: Snapshot): ImportResult {
   let result: ReturnType<typeof validate>
   try {
     result = validate(snapshot)

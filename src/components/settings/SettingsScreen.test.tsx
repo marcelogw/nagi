@@ -1,12 +1,14 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { DEFAULT_CATEGORIES } from '@/domain/categories'
 import type { Timestamp } from '@/domain/date'
+import type { CategoryId } from '@/domain/entities'
 import type { Month } from '@/domain/month'
 import { makeExpense } from '@/domain/testing/fixtures'
 import { toJson } from '@/persistence/export'
-import { currentSnapshot } from '@/stores/backup'
+import { indexedDbAdapter } from '@/persistence/db'
+import { currentSnapshot, importBackup } from '@/stores/backup'
 import { useCatalogStore } from '@/stores/catalog-store'
-import { useLedgerStore } from '@/stores/ledger-store'
+import { LEDGER_STORAGE_KEY, LEDGER_STORE_VERSION, useLedgerStore } from '@/stores/ledger-store'
 import { usePlanningStore } from '@/stores/planning-store'
 import { useSettingsStore } from '@/stores/settings-store'
 import { useToastStore } from '@/stores/toast-store'
@@ -92,6 +94,54 @@ describe('exporting', () => {
   })
 })
 
+describe('what a backup promises', () => {
+  const snapshotOf = (name: string) =>
+    JSON.parse(toJson({ ...currentSnapshot(), ...ledgerWith(name) }))
+
+  it('says so when the file would not import, and keeps the data', async () => {
+    useLedgerStore.setState({
+      expenses: { [AUGUST]: [makeExpense({ name: 'Orphan', categoryId: 'gone' as CategoryId })] },
+    })
+    const { user } = await renderRoute('/settings')
+    await user.click(screen.getByRole('button', { name: 'Export data' }))
+    expect(await screen.findByText('Exported, but with a problem')).toBeInTheDocument()
+    expect(downloads).toHaveLength(1)
+    expect(screen.getByText('No file yet')).toBeInTheDocument()
+
+    const good = JSON.stringify(snapshotOf('From the file'))
+    await user.upload(screen.getByTestId('backup-file'), new File([good], 'b.json'))
+    await user.click(await screen.findByTestId('import-export-first'))
+    expect(names()).toEqual(['Orphan'])
+  })
+
+  it('changes nothing when the device cannot store the import', async () => {
+    vi.spyOn(indexedDbAdapter, 'setItems').mockRejectedValue(new Error('quota'))
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    expect(await importBackup(snapshotOf('From the file'))).toMatchObject({ reason: 'not-saved' })
+    expect(names()).toEqual(['On this device'])
+  })
+
+  it('stores all three halves before it reports success', async () => {
+    await importBackup(snapshotOf('From the file'))
+    const ledger = JSON.parse((await indexedDbAdapter.getItem(LEDGER_STORAGE_KEY)) ?? '{}')
+    expect(ledger.version).toBe(LEDGER_STORE_VERSION)
+    expect(ledger.state.expenses[AUGUST][0].name).toBe('From the file')
+  })
+
+  it('undoes nothing once the data has changed, or been imported over', async () => {
+    const first = await importBackup(snapshotOf('First'))
+    const second = await importBackup(snapshotOf('Second'))
+    if (!first.ok || !second.ok) throw new Error('refused')
+    expect(await first.undo()).toBe(false)
+    expect(names()).toEqual(['Second'])
+    expect(await second.undo()).toBe(true)
+    expect(names()).toEqual(['First'])
+    useLedgerStore.setState(ledgerWith('Edited'))
+    expect(await first.undo()).toBe(false)
+    expect(names()).toEqual(['Edited'])
+  })
+})
+
 describe('importing', () => {
   const importButton = () => screen.getByRole('button', { name: 'Import data' })
   const choose = async (user: { upload: (el: HTMLElement, f: File) => Promise<void> }, f: File) =>
@@ -117,7 +167,7 @@ describe('importing', () => {
 
     expect(downloads).toHaveLength(1)
     expect(await downloads[0]!.blob.text()).toContain('On this device')
-    expect(names()).toEqual(['From the file'])
+    await waitFor(() => expect(names()).toEqual(['From the file']))
   })
 
   it('replaces without a file, and Undo puts everything back', async () => {
@@ -125,10 +175,10 @@ describe('importing', () => {
     await choose(user, backupOf('From the file'))
     await user.click(await screen.findByTestId('import-only'))
     expect(downloads).toEqual([])
-    expect(names()).toEqual(['From the file'])
+    await waitFor(() => expect(names()).toEqual(['From the file']))
 
     await user.click(await screen.findByRole('button', { name: 'Undo' }))
-    expect(names()).toEqual(['On this device'])
+    await waitFor(() => expect(names()).toEqual(['On this device']))
   })
 
   it('has nothing to export first on an empty device', async () => {
@@ -140,7 +190,7 @@ describe('importing', () => {
     expect(await screen.findByRole('alertdialog', { name: 'Import this backup?' })).toBeVisible()
     expect(screen.queryByTestId('import-export-first')).toBeNull()
     await user.click(screen.getByTestId('import-only'))
-    expect(names()).toEqual(['From the file'])
+    await waitFor(() => expect(names()).toEqual(['From the file']))
   })
 
   it('refuses a file it cannot read, says why, and takes the message back on a good one', async () => {
@@ -148,7 +198,7 @@ describe('importing', () => {
     await choose(user, new File(['{}'], 'other.json', { type: 'application/json' }))
 
     expect(await screen.findByRole('alert')).toHaveTextContent(
-      'This file is not a Nagi backup. Nothing on this device was changed.',
+      'This file is not a complete Nagi backup. Nothing on this device was changed.',
     )
     expect(screen.queryByRole('alertdialog')).toBeNull()
     expect(names()).toEqual(['On this device'])

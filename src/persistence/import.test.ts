@@ -449,6 +449,24 @@ describe('readSnapshot', () => {
     expect(reasonFor({ ...valid, version: SNAPSHOT_VERSION + 1 })).toBe('unsupported-version')
   })
 
+  it("does not take another app's numbered file for a Nagi one", () => {
+    expect(reasonFor({ version: 12, panels: [] })).toBe('unreadable')
+  })
+
+  it.each([
+    ['an entry with no date', { expenses: { '2026-08': [{ ...makeExpense(), date: undefined }] } }],
+    ['an entry filed under another month', { expenses: { '2026-09': [makeExpense()] } }],
+    ['a name that is not text', { expenses: { '2026-08': [{ ...makeExpense(), name: {} }] } }],
+    ['two rows with one id', { expenses: { '2026-08': [makeExpense(), makeExpense()] } }],
+    ['an unknown recurrence kind', { recurrences: [{ ...makeRecurrence(), kind: 'other' }] }],
+    [
+      'a goal due in no month',
+      { goals: [{ id: 'g', name: 'G', targetAmount: 1, status: 'active', deadline: 'dez/2026' }] },
+    ],
+  ])('refuses %s, which a screen could not draw', (_what, change) => {
+    expect(reasonFor({ ...valid, ...change })).toBe('invalid')
+  })
+
   it('refuses a broken invariant, and a row that is not an object, without throwing', () => {
     expect(reasonFor({ ...valid, categories: [] })).toBe('invalid')
     expect(reasonFor({ ...valid, expenses: { '2026-08': [null] } })).toBe('invalid')

@@ -578,22 +578,27 @@
       "imported": "Backup imported",
       "undo": "Undo",
       "error": {
-        "unreadable": "This file is not a Nagi backup.",
+        "unreadable": "This file is not a complete Nagi backup.",
         "unsupported-version": "This backup is from a version of Nagi this app cannot read.",
         "invalid": "This backup is damaged and cannot be imported.",
         "unchanged": "Nothing on this device was changed.",
-        "details": "Technical details"
+        "details": "Technical details",
+        "not-saved": "This device could not store the backup."
       },
       "confirm": {
         "replaceTitle": "Replace the data on this device?",
         "replaceMessage": "Everything recorded here gives way to the backup from {when}. To keep a copy, export it first. Theme, language and currency stay as they are.",
         "restoreTitle": "Import this backup?",
-        "restoreMessage": "This device gets everything in the backup from {when}.",
+        "restoreMessage": "This device gets everything in the backup from {when}. Theme, language and currency stay as they are.",
         "cancel": "Cancel",
         "exportFirst": "Export and import",
         "importOnly": "Just import",
         "import": "Import"
-      }
+      },
+      "exportFlawed": "Exported, but with a problem",
+      "exportFlawedHint": "Nagi may not be able to import this file. Your data stays on this device.",
+      "undoFailed": "The import was not undone",
+      "undoFailedHint": "The data changed since, or could not be saved."
     }
   }
 }

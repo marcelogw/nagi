@@ -30,6 +30,9 @@ import { useLedgerStore } from './ledger-store'
 
 export const PLANNING_STORAGE_KEY = 'nagi-planning'
 
+/** Bumped to 2 for a category and a day on every installment plan. */
+export const PLANNING_STORE_VERSION = 2
+
 /** The persisted/exported shape — no actions. What `persistence/export.ts` and `import.ts` read and write. */
 export type PlanningData = {
   installments: Installment[]
@@ -143,12 +146,12 @@ export const usePlanningStore = create<PlanningState>()(
       name: PLANNING_STORAGE_KEY,
       storage: createAdapterStorage(indexedDbAdapter),
       onRehydrateStorage: trackHydration(PLANNING_STORAGE_KEY),
-      version: 2,
+      version: PLANNING_STORE_VERSION,
       migrate: (persistedState, version) =>
         migrate({
           key: PLANNING_STORAGE_KEY,
           storedVersion: version,
-          targetVersion: 2,
+          targetVersion: PLANNING_STORE_VERSION,
           state: persistedState as PlanningState,
           now: Date.now,
           adapter: indexedDbAdapter,

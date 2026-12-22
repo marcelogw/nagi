@@ -1,4 +1,4 @@
-import { Check, Download, HardDrive, Upload } from 'lucide-react'
+import { Check, Download, HardDrive, TriangleAlert, Upload } from 'lucide-react'
 import { useRef, useState, type ChangeEvent } from 'react'
 import { useTranslations } from 'use-intl'
 import { Button } from '@/components/ui/button'
@@ -49,6 +49,7 @@ export function BackupGroup() {
     unreadable: t('error.unreadable'),
     'unsupported-version': t('error.unsupported-version'),
     invalid: t('error.invalid'),
+    'not-saved': t('error.not-saved'),
   }
 
   function lastExport(): string {
@@ -61,8 +62,20 @@ export function BackupGroup() {
     })
   }
 
-  function handleExport() {
-    showToast({ message: t('exported'), description: exportBackup(), icon: Check })
+  /** False when the file would not import again, which the toast then says. */
+  function handleExport(): boolean {
+    const { fileName, restorable } = exportBackup()
+    showToast(
+      restorable
+        ? { message: t('exported'), description: fileName, icon: Check }
+        : { message: t('exportFlawed'), description: t('exportFlawedHint'), icon: TriangleAlert },
+    )
+    return restorable
+  }
+
+  async function handleUndo(undo: () => Promise<boolean>) {
+    if (await undo()) return
+    showToast({ message: t('undoFailed'), description: t('undoFailedHint'), icon: TriangleAlert })
   }
 
   // The dialog has no trigger of its own, so Radix has nowhere to return focus
@@ -93,10 +106,11 @@ export function BackupGroup() {
     setConfirming(true)
   }
 
-  function handleImport({ exportFirst }: { exportFirst: boolean }) {
+  async function handleImport({ exportFirst }: { exportFirst: boolean }) {
     if (!pending) return
-    if (exportFirst) exportBackup()
-    const result = importBackup(pending.snapshot)
+    // A copy that cannot come back is no copy: the data stays until they choose again.
+    if (exportFirst && !handleExport()) return
+    const result = await importBackup(pending.snapshot)
     if (!result.ok) {
       setFailure(result)
       return
@@ -104,7 +118,7 @@ export function BackupGroup() {
     showToast({
       message: t('imported'),
       icon: Check,
-      action: { label: t('undo'), run: result.undo },
+      action: { label: t('undo'), run: () => void handleUndo(result.undo) },
     })
   }
 
@@ -182,7 +196,7 @@ export function BackupGroup() {
           onOpenChange={handleConfirmingChange}
           when={format.dateTime(pending.snapshot.exportedAt)}
           replaces={pending.replaces}
-          onImport={handleImport}
+          onImport={(options) => void handleImport(options)}
         />
       ) : null}
     </SettingsGroup>

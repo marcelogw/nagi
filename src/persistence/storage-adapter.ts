@@ -1,6 +1,8 @@
 import { createJSONStorage, type StateStorage } from 'zustand/middleware'
 
 export interface StorageAdapter extends StateStorage {
+  /** Writes every pair or none of them. */
+  setItems(entries: [name: string, value: string][]): Promise<void>
   wipe(keys: string[]): Promise<void>
   writeBackup(key: string, payload: unknown, timestampMs: number): Promise<void>
   listBackups(key: string): Promise<string[]>

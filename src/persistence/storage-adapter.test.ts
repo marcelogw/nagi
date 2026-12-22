@@ -11,6 +11,9 @@ function makeFakeAdapter(): StorageAdapter {
     removeItem: async (name: string) => {
       store.delete(name)
     },
+    setItems: async (entries: [string, string][]) => {
+      for (const [name, value] of entries) store.set(name, value)
+    },
     wipe: async (keys: string[]) => {
       for (const key of keys) store.delete(key)
     },
