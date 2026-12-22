@@ -134,6 +134,27 @@ describe('monthSummary', () => {
     expect(summary.netBalance).toBe(-700)
   })
 
+  it('leaves exactly zero when all that came in was spent or saved', () => {
+    const summary = monthSummary({
+      income: monthRows<Income>(
+        [makeIncome({ amount: cents(1700) })],
+        [],
+        'income',
+        AUGUST,
+        HORIZON,
+      ),
+      expense: monthRows<Expense>(
+        [makeExpense({ amount: cents(1500) })],
+        [],
+        'expense',
+        AUGUST,
+        HORIZON,
+      ),
+      savings: savingsRows([makeSavingsEntry({ amount: cents(200) })]),
+    })
+    expect(summary.netBalance).toBe(0)
+  })
+
   it('is all zeros for an empty month', () => {
     expect(monthSummary({ income: [], expense: [], savings: [] })).toEqual({
       income: 0,

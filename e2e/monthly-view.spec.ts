@@ -210,6 +210,31 @@ test('the month summary takes in, spends and leaves what the columns list', asyn
   await expect(balance).toHaveAttribute('data-sign', 'negative')
 })
 
+test('the month summary moves from atop the columns to a rail beside them at 1200px', async ({
+  page,
+}) => {
+  await gotoMonth(page, '2026-03')
+  await createEntry(page, { type: 'Expense', amount: '50', category: 'Groceries', name: 'Bread' })
+  const boxes = async () => {
+    const summary = await page.getByTestId('month-summary').boundingBox()
+    const column = await page.getByTestId('monthly-view-expense').boundingBox()
+    return { summary: summary!, column: column! }
+  }
+
+  await page.setViewportSize({ width: 1199, height: 800 })
+  await expect(async () => {
+    const { summary, column } = await boxes()
+    expect(summary.y + summary.height).toBeLessThanOrEqual(column.y)
+  }).toPass()
+
+  await page.setViewportSize({ width: 1200, height: 800 })
+  await expect(async () => {
+    const { summary, column } = await boxes()
+    expect(summary.x).toBeGreaterThanOrEqual(column.x + column.width)
+    expect(summary.y).toBeLessThan(column.y + column.height)
+  }).toPass()
+})
+
 test.describe('a monthly rule', () => {
   test.beforeEach(async ({ page }) => {
     await gotoMonth(page, '2026-03')
