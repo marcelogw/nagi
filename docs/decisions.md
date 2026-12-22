@@ -1673,6 +1673,31 @@ rate, no fixed against variable, and no grid of category averages. EPIC-010
 lists them, so they are computed, but nothing shows them until they are
 designed (card #192).
 
+### The Painel's window and empty states
+
+_2026-12-22 · to confirm with the maintainer_
+
+The head of /dashboard (#186), where `ui-kit/painel.card.html` left a choice
+open:
+
+- **The window is in the URL**, `/dashboard?window=quarter`, and "Semestre" is
+  what no param means. A reload keeps it and a link carries it. Changing it
+  replaces the history entry, so Back leaves the screen. It takes the place of
+  the `year` param: the design has no period navigator, and nothing read it.
+- **The subtitle says the months actually compared**, so with two months of
+  data "Ano" reads as those two. The year is said once, or on both ends when
+  the window crosses January.
+- **With nothing recorded up to this month, the control is hidden** and the
+  empty state stands alone, as on /goals. Entries that only start in a later
+  month are still nothing to compare.
+- **A window with no entries keeps the control** and says so: a longer
+  window may reach some.
+- **The empty state's action goes to the current month**, where entries are
+  made. The mockup draws no empty state for this screen; this is the shared
+  `EmptyState`, coral as for any empty collection.
+- **Below 960px the control goes under the title**, full width, as the other
+  screens' heads stack. `responsivo.card.html` does not draw the Painel.
+
 ## Open
 
 Each of these has to be settled before the feature it belongs to is built —
