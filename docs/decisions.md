@@ -1770,6 +1770,26 @@ month by month, from `ui-kit/painel.card.html`. What the mockup leaves open:
   place of the drawing. Someone on a touch screen reads the axis only: no
   design shows the amounts there.
 
+### The Painel's two lines
+
+_2026-12-22 · to confirm with the maintainer_
+
+"Guardou e sobrou no período" (#190), month by month, from
+`ui-kit/painel.card.html`. What the mockup leaves open:
+
+- **Sobrou below zero** crosses the zero line, which is the strong one wherever
+  it stands, and keeps its teal. The amber of a negative Sobrou is the tile's:
+  a line that changed colour halfway would read as a third series.
+- **The axis is computed**, as the bars' is, where the mockup stops at 2.5k.
+- **One month alone** is two dots in the middle of the plot, with no line.
+- **On a phone** the plot narrows and past six months every other month is
+  named, as under the bars.
+- **The amounts** are a tooltip per month, with both figures, and a table for a
+  screen reader. Touch has none, as with the bars.
+- **The lines are uncovered from left to right** instead of drawn by their dash:
+  a stroke that keeps its width while the plot stretches cannot be measured in
+  dashes.
+
 ## Open
 
 Each of these has to be settled before the feature it belongs to is built —

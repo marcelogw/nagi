@@ -194,3 +194,34 @@ for (const width of [360, 960, 1320]) {
       expect(box.left).toBeGreaterThan(boxes[index]!.right)
   })
 }
+
+for (const width of [360, 960, 1320]) {
+  test(`a year of lines keeps its dots and names inside the card at ${width}px`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 900 })
+    await seedRule(page, '2025-01', { amount: 990_000, income: 700_000 })
+    await page.getByTestId('dashboard-window').locator('label').last().click()
+    const card = page.getByTestId('savings-lines')
+    await expect(card.getByTestId('savings-dot-netBalance')).toHaveCount(12)
+
+    const outside = await card.evaluate((element) => {
+      const { left, right } = element.getBoundingClientRect()
+      return [...element.querySelectorAll('circle, span.capitalize')].filter((part) => {
+        const box = part.getBoundingClientRect()
+        return box.left < left || box.right > right
+      }).length
+    })
+    expect(outside).toBe(0)
+    // The names that show do not run into each other.
+    const names = await card
+      .locator('span.capitalize')
+      .evaluateAll((all) =>
+        all
+          .filter((name) => getComputedStyle(name).visibility === 'visible')
+          .map((name) => name.getBoundingClientRect().toJSON()),
+      )
+    for (const [index, box] of names.slice(1).entries())
+      expect(box.left).toBeGreaterThan(names[index]!.right)
+  })
+}

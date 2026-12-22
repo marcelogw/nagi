@@ -395,6 +395,92 @@ describe('/dashboard', () => {
     })
   })
 
+  describe('the two lines', () => {
+    const cents = (value: number) => value as Cents
+    const [may, june, july] = [m('2026-05'), m('2026-06'), m('2026-07')]
+    const card = () => screen.getByTestId('savings-lines')
+    const points = (id: string) =>
+      screen
+        .getByTestId(`savings-line-${id}`)
+        .getAttribute('points')!
+        .split(' ')
+        .map((point) => point.split(',').map(Number))
+
+    beforeEach(() => {
+      useLedgerStore.setState({
+        recurrences: [],
+        incomes: {
+          [may]: [makeIncome({ month: may, amount: cents(500_000) })],
+          [june]: [makeIncome({ month: june, amount: cents(400_000) })],
+        },
+        expenses: { [july]: [makeExpense({ month: july, amount: cents(200_000) })] },
+        savingsEntries: { [may]: [makeSavingsEntry({ month: may, amount: cents(100_050) })] },
+      })
+    })
+    afterEach(() => {
+      useLedgerStore.setState({ incomes: {}, savingsEntries: {} })
+    })
+
+    it('says both lines in a table, to the cent', async () => {
+      await renderRoute('/dashboard')
+      const table = screen.getByRole('table', { name: 'Saved and left over in the period' })
+      expect(
+        within(table)
+          .getAllByRole('row')
+          .map((row) => [...row.children].map((cell) => cell.textContent)),
+      ).toEqual([
+        ['Month', 'Saved', 'Left over'],
+        ['May 2026', 'R$1,000.50', 'R$3,999.50'],
+        ['June 2026', 'R$0.00', 'R$4,000.00'],
+        ['July 2026', 'R$0.00', '-R$2,000.00'],
+      ])
+      expect(screen.getByTestId('savings-line-savings').closest('[aria-hidden="true"]')).not.toBe(
+        null,
+      )
+    })
+
+    it('spreads the months from edge to edge, and crosses zero when Sobrou does', async () => {
+      await renderRoute('/dashboard')
+      // The axis runs from -2K to 4K, so zero is two thirds of the way down.
+      const saved = points('savings')
+      const leftOver = points('netBalance')
+      expect(saved.map(([x]) => x)).toEqual([0, 50, 100])
+      expect(saved[1]![1]).toBeCloseTo(200 / 3)
+      expect(leftOver[1]![1]).toBeCloseTo(0)
+      expect(leftOver[2]![1]).toBeCloseTo(100)
+
+      const strong = [...card().querySelectorAll('line.stroke-border-strong')]
+      expect(strong.map((line) => line.getAttribute('y2'))).toEqual([
+        expect.stringMatching(/^66\.6/),
+        '100%',
+      ])
+    })
+
+    it('marks each month with a hollow dot and the last with a larger, filled one', async () => {
+      await renderRoute('/dashboard')
+      const dots = screen.getAllByTestId('savings-dot-netBalance')
+      expect(dots.map((dot) => dot.getAttribute('r'))).toEqual(['2.5', '2.5', '4'])
+      expect(dots[0]).toHaveClass('stroke-success', 'fill-surface')
+      expect(dots[2]).toHaveClass('stroke-success', 'fill-success')
+      expect(dots[2]).not.toHaveClass('fill-surface')
+    })
+
+    it('gives a pointer both amounts of the month it is on', async () => {
+      await renderRoute('/dashboard')
+      const months = screen.getAllByTestId('savings-lines-month')
+      expect(months).toHaveLength(3)
+      expect(months[2]!.textContent).toBe('July 2026\nSaved: R$0.00\nLeft over: -R$2,000.00')
+    })
+
+    it('draws one month alone as two dots in the middle', async () => {
+      useLedgerStore.setState({ incomes: {}, savingsEntries: {} })
+      await renderRoute('/dashboard')
+      const dots = card().querySelectorAll('[data-testid^="savings-dot-"]')
+      expect([...dots].map((dot) => dot.getAttribute('cx'))).toEqual(['50%', '50%'])
+      expect(card().textContent).not.toContain('NaN')
+    })
+  })
+
   it('reads in Portuguese', async () => {
     await renderRoute('/dashboard', { locale: 'pt-BR' })
     expect(screen.getByRole('heading', { level: 2, name: 'Painel' })).toBeInTheDocument()
@@ -410,5 +496,7 @@ describe('/dashboard', () => {
     expect(within(bars).getByRole('columnheader', { name: 'Guardou + sobrou' })).toBeInTheDocument()
     expect(within(bars).getByRole('rowheader', { name: 'julho de 2026' })).toBeInTheDocument()
     expect(screen.getByText('Comparação mês a mês · 6 meses')).toBeInTheDocument()
+    const lines = screen.getByRole('table', { name: 'Guardou e sobrou no período' })
+    expect(within(lines).getByRole('columnheader', { name: 'Sobrou' })).toBeInTheDocument()
   })
 })

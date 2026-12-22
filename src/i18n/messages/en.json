@@ -289,6 +289,10 @@
       "subtitle": "Month by month · {count, plural, one {# month} other {# months}}",
       "unspent": "Saved + left over"
     },
+    "savingsLines": {
+      "title": "Saved and left over in the period",
+      "subtitle": "How much you set aside vs. what was left free"
+    },
     "empty": {
       "title": "No months to compare yet",
       "message": "Add your income, spending and savings, and this is where you see how your months change.",

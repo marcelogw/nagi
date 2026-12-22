@@ -289,6 +289,10 @@
       "subtitle": "Comparação mês a mês · {count, plural, =0 {# meses} one {# mês} other {# meses}}",
       "unspent": "Guardou + sobrou"
     },
+    "savingsLines": {
+      "title": "Guardou e sobrou no período",
+      "subtitle": "Quanto você separou vs. o que ficou livre"
+    },
     "empty": {
       "title": "Ainda não há meses para comparar",
       "message": "Lance suas entradas, suas despesas e o que você guardou. Aqui você vê como os meses evoluem.",

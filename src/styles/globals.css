@@ -401,6 +401,11 @@
      it (`motion-reduce:animate-none`), the bar simply being there. */
   --animate-grow-x: grow-x var(--duration-slower) var(--ease-settle) both;
   --animate-grow-y: grow-y var(--duration-slower) var(--ease-settle) both;
+  /* A line chart's stroke and dots. `backwards`, not `both`: they end as they
+     are without it, and a clip held after the end loses the line in Chromium
+     when the window changes size. */
+  --animate-draw-x: draw-x var(--duration-slower) var(--ease-settle) backwards;
+  --animate-dots-in: fade-in var(--duration-slower) var(--ease-settle) backwards;
 }
 
 /* The one keyframe of the shell. `@keyframes` has no utility form — this is the
@@ -427,6 +432,19 @@
 @keyframes grow-y {
   from {
     transform: scaleY(0);
+  }
+}
+
+/* A chart's line, uncovered from its first point to its last. It ends past the
+   plot's own box, so neither the stroke nor an end dot is cut. */
+@keyframes draw-x {
+  from {
+    clip-path: inset(
+      calc(-1 * var(--space-2)) 100% calc(-1 * var(--space-2)) calc(-1 * var(--space-2))
+    );
+  }
+  to {
+    clip-path: inset(calc(-1 * var(--space-2)));
   }
 }
 
