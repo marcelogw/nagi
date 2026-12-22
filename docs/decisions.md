@@ -1561,7 +1561,7 @@ from `ModalSheet` like the other read-only panels (card #177):
 
 ### The month summary's totals and colours
 
-_2026-12-21 · to confirm with the maintainer_
+_2026-12-21 · Sobrou below zero settled by the maintainer 2026-12-21 · the rest to confirm_
 
 "Resumo do mês" (`ui-kit/visao-mensal.card.html`'s right rail,
 `responsivo.card.html`'s top card), built from `domain/totals.ts` (card #180):
@@ -1575,10 +1575,13 @@ _2026-12-21 · to confirm with the maintainer_
 - **Guardou counts forecasts.** A contribution not yet confirmed counts with
   the confirmed ones, as the Guardou column lists both unmarked.
 - **Sobrou by sign.** At or above zero it is the anchor's teal box. Below zero
-  — the month spent and saved more than came in — the box turns `--danger`
-  (tint, a 40% border, `--danger-text`) with a `circle-alert` icon, as the
-  design system reserves red for overspend; the label stays "Sobrou" and the
-  amount carries its minus. The design draws only the positive case.
+  — the month spent and saved more than came in — it is amber with a
+  `circle-alert` icon, the tone of the overdue goal's badge: it asks for
+  attention without the alarm of red. Amber has no tint, so the box is solid
+  `--warning` with `--warning-foreground`, and the icon shows at every width.
+  The label stays "Sobrou" and the amount carries its minus. The design draws
+  only the positive case; the maintainer chose amber on 2026-12-21, replacing
+  the `--danger` box first built.
 - **Formula.** From 960px up the subtractions read "− Saiu", "− Guardou" and a
   rule closes the cascade, as the anchor draws them; below 960px the card
   follows `responsivo.card.html` — no minus, no rule, Sobrou as the screen's
@@ -1595,6 +1598,15 @@ _2026-12-21 · to confirm with the maintainer_
   at 1320px and defines nothing narrower. The rail scrolls with the page
   (the anchor scrolls it on its own), and the `responsivo` "Neste
   dispositivo" badge is not drawn.
+
+### The month-over-month change belongs to the Painel
+
+_2026-12-21 · settled by the maintainer_
+
+The monthly view shows no change against the previous month: no design draws
+one on its summary, and comparing months is the Painel's job (EPIC-010). When
+it is built there, both months are summed by `domain/totals.ts`, and a
+previous month of `0` is a valid baseline, not missing data.
 
 ## Open
 
