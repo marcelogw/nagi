@@ -65,6 +65,13 @@ export function useFormatters() {
     }
   }, [locale, currency])
 
+  const shortMonth = (month: Month, { year = true }: { year?: boolean } = {}) =>
+    intl.monthShort
+      .formatToParts(monthToDate(month))
+      .filter((part) => part.type === 'month' || (year && part.type === 'year'))
+      .map((part) => part.value.replace('.', ''))
+      .join(' ')
+
   return {
     /**
      * Integer cents, the money type — the divide by 100 happens here and only
@@ -121,12 +128,7 @@ export function useFormatters() {
      * draws "a partir de dez 2026". `Intl` is reached for directly for its
      * `formatToParts`, which `use-intl` does not offer.
      */
-    monthShort: (month: Month) =>
-      intl.monthShort
-        .formatToParts(monthToDate(month))
-        .filter((part) => part.type === 'month' || part.type === 'year')
-        .map((part) => part.value.replace('.', ''))
-        .join(' '),
+    monthShort: (month: Month) => shortMonth(month),
 
     /**
      * A month's abbreviation alone — `Dec`, `dez` — without the dot, as the
@@ -134,6 +136,17 @@ export function useFormatters() {
      */
     monthAbbr: (month: Month) =>
       format.dateTime(monthToDate(month), { month: 'short' }).replace('.', ''),
+
+    /**
+     * A run of months, first to last — `Feb–Jul 2026`, `fev–jul 2026`, as the
+     * dashboard's subtitle draws it. The year is said once when both ends share
+     * it and on both when they do not; a single month is just that month.
+     */
+    monthRange: (first: Month, last: Month) => {
+      if (first === last) return shortMonth(last)
+      const sameYear = monthToDate(first).getFullYear() === monthToDate(last).getFullYear()
+      return `${shortMonth(first, { year: !sameYear })}–${shortMonth(last)}`
+    },
 
     /**
      * A month's name alone — `December`, `dezembro`. As the locale writes it

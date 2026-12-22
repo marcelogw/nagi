@@ -124,6 +124,24 @@ describe('format.month', () => {
   })
 })
 
+describe('format.monthRange', () => {
+  function Range({ first, last }: { first: string; last: string }) {
+    const format = useFormatters()
+    return <output>{format.monthRange(first as Month, last as Month)}</output>
+  }
+
+  it.each([
+    ['pt-BR', '2026-02', '2026-07', 'fev–jul 2026'],
+    ['en', '2026-02', '2026-07', 'Feb–Jul 2026'],
+    ['en', '2025-08', '2026-07', 'Aug 2025–Jul 2026'],
+    ['en', '2026-07', '2026-07', 'Jul 2026'],
+  ] as const)('in %s, %s to %s reads %s', (locale, first, last, text) => {
+    render(<Range first={first} last={last} />, { locale })
+
+    expect(formatted().textContent).toBe(text)
+  })
+})
+
 describe('format.monthShort / monthName', () => {
   function Short({ month }: { month: Month }) {
     const format = useFormatters()
