@@ -9,6 +9,7 @@ import {
   monthlyChange,
   monthlySummaries,
   savingsRate,
+  unspent,
   windowMonths,
   windowSummary,
   type MonthColumns,
@@ -176,6 +177,13 @@ describe('windowSummary', () => {
 
   it('is all zeros for no months', () => {
     expect(windowSummary([])).toEqual(summary(0, 0, 0))
+  })
+})
+
+describe('unspent', () => {
+  it('is income less expenses, wherever the rest went', () => {
+    expect(unspent(summary(500_000, 300_000, 120_000))).toBe(200_000)
+    expect(unspent(summary(100_000, 300_000, 50_000))).toBe(-200_000)
   })
 })
 

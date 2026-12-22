@@ -1,6 +1,6 @@
 import type { Category, CategoryId, Expense, Income } from './entities'
 import type { MonthRow } from './ledger'
-import { subtract, sum, ZERO_CENTS, type Cents } from './money'
+import { add, subtract, sum, ZERO_CENTS, type Cents } from './money'
 import { laterMonth, offset, range, type Month } from './month'
 import { spendingBreakdown, type SavingsRow } from './monthly-view'
 import { monthSummary, rowsTotal, type MonthSummary } from './totals'
@@ -75,6 +75,14 @@ export function windowSummary(months: readonly MonthSummary[]): MonthSummary {
     savings: sum(months.map((month) => month.savings)),
     netBalance: sum(months.map((month) => month.netBalance)),
   }
+}
+
+/**
+ * What came in and was not spent: put away or left over. Below zero when the
+ * month spent more than came in.
+ */
+export function unspent({ savings, netBalance }: MonthSummary): Cents {
+  return add(savings, netBalance)
 }
 
 /** `total` over `count` months, to the nearest cent; zero over no months. */

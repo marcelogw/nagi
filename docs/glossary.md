@@ -40,6 +40,7 @@ a new catalogue plus a registry entry and changes nothing in this file.
 | spending breakdown | `spendingBreakdown`, `SpendingLine` — a month's expenses summed by category, largest first, with every installment in one `installment` line. Derived, never stored |
 | analytics window | `AnalyticsWindow` — how far back the dashboard looks: `two-months`, `quarter`, `half-year` or `year`, ending at the current month |
 | monthly change | `monthlyChange`, `MonthlyChange` — how a total moved from one month to the next: the difference, and its ratio to the previous month |
+| unspent | `unspent` — income less expenses: what was saved plus what was left over |
 | savings rate | `savingsRate` — savings over income, forecasts included |
 | average expenses | `averageExpenses` — what a month spent on average over a window; `categoryAverages`, `CategoryAverage` split it by category |
 | fixed and variable | `fixedAndVariable`, `FixedAndVariable` — all the expenses in two parts: what a rule produced, on a card or not, and the rest. Not the expense group, whose `fixed` and `variable` leave out anything on a card |
@@ -98,6 +99,7 @@ is not a translation table and does not grow when the app gains a language.
 | Parcelamento | installment plan |
 | Pagamento · À vista · Parcelado · Parcelas | payment — `upfront`, `installments`; the plan's `totalInstallments` |
 | Bimestre · Trimestre · Semestre · Ano | analytics window — `two-months`, `quarter`, `half-year`, `year` |
+| Guardou + sobrou | unspent |
 | Outras (on the donut) | the distribution's `rest` line |
 | Fixas · Variáveis · Cartão / Parcelas | expense group — `fixed`, `variable`, `card` |
 | Cartão | credit card |
