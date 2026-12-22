@@ -255,7 +255,7 @@ function changedFields(current: FormFields, entry: ValidEntry): Partial<FormFiel
  * The template fields the form edits. As in `changedFields`, a card or note
  * taken away is its key set to `undefined`; `withEdits` drops it.
  */
-type TemplateEdits = Partial<
+export type TemplateEdits = Partial<
   Pick<RecurrenceTemplate, 'name' | 'day' | 'amount' | 'categoryId' | 'cardId' | 'description'>
 >
 
@@ -398,15 +398,11 @@ export type SavePlan =
       ruleId: Uuid
       month: Month
       /**
-       * Month M as it reads after the edit — its override included — for "Só
-       * <mês>"; `null` when only the end moved.
+       * The template fields the form changed, and only those; `null` when only
+       * the end moved. The save puts them over the rule as it is by then: a
+       * whole template would put back what another tab changed since.
        */
-      template: RecurrenceTemplate | null
-      /**
-       * The rule's own template with only the edited fields over it, for "<mês>
-       * em diante": a one-month override is not copied into every later month.
-       */
-      onwards: RecurrenceTemplate | null
+      edits: TemplateEdits | null
       /** The new end; `undefined` when it did not move. */
       endMonth: Month | null | undefined
       /**
@@ -477,17 +473,14 @@ function planRuleMonth(
   }
   const edits = templateEdits(occurrence, entry)
   const edited = Object.keys(edits).length > 0
-  const template = edited ? withEdits(occurrence.template, edits) : null
-  const onwards = edited ? withEdits(rule.template, edits) : null
   const endMonth = entry.endMonth === rule.endMonth ? undefined : entry.endMonth
-  if (template === null && endMonth === undefined) return null
-  const scope = template === null ? 'none' : occurrence.month === rule.startMonth ? 'whole' : 'ask'
+  if (!edited && endMonth === undefined) return null
+  const scope = !edited ? 'none' : occurrence.month === rule.startMonth ? 'whole' : 'ask'
   return {
     action: 'editRule',
     ruleId: rule.id,
     month: occurrence.month,
-    template,
-    onwards,
+    edits: edited ? edits : null,
     endMonth,
     scope,
   }

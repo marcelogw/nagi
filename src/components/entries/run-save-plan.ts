@@ -1,40 +1,46 @@
 import {
   overrideFor,
+  withEdits,
   type KindedChanges,
   type KindedDraft,
   type SavePlan,
 } from '@/domain/entry-form'
-import { applyInstallmentChanges, lastInstallmentMonth } from '@/domain/installments'
-import { CardNotFoundError } from '@/domain/creditCards'
-import type { CardId } from '@/domain/entities'
+import { lastInstallmentMonth } from '@/domain/installments'
 import type { Month } from '@/domain/month'
 import type { Uuid } from '@/domain/ids'
 import { requireRule } from '@/domain/ledger'
-import { useCatalogStore } from '@/stores/catalog-store'
+import { effectiveTemplate, MonthOutsideRecurrenceError, producesRowIn } from '@/domain/recurrence'
+import { referencesOf, type Reference } from '@/domain/references'
 import { useLedgerStore } from '@/stores/ledger-store'
 import { usePlanningStore } from '@/stores/planning-store'
+import { assertReferencesExist } from '@/stores/reference-targets'
 
 /** The scope question's answer: "Só <mês>" or "<mês> em diante". */
 export type EditScope = 'month' | 'onwards'
 
-/** The card a plan would write, on whichever part of it carries one. */
-function cardOf(plan: SavePlan): CardId | undefined {
-  const written =
-    'changes' in plan
-      ? plan.changes
-      : plan.action === 'editRule'
-        ? plan.template
-        : plan.action === 'createRule'
-          ? plan.draft.template
-          : plan.draft
-  return written !== null && 'cardId' in written ? written.cardId : undefined
-}
-
-/** Another tab may have deleted the card since the form opened. */
-function requireCard(id: CardId | undefined) {
-  if (id === undefined) return
-  const { creditCards } = useCatalogStore.getState()
-  if (!creditCards.some((card) => card.id === id)) throw new CardNotFoundError(id)
+/** The category and card a plan would write, on whichever part of it carries them. */
+function planReferences(plan: SavePlan): Reference[] {
+  switch (plan.action) {
+    case 'createEntry':
+      return referencesOf(plan.draft, plan.kind)
+    case 'createRule':
+      return referencesOf(plan.draft.template, plan.draft.kind)
+    case 'createInstallment':
+      return referencesOf(plan.draft, 'expense')
+    case 'updateInstallment':
+      return referencesOf(plan.changes, 'expense')
+    case 'createSavingsEntry':
+      return referencesOf(plan.draft, 'savings')
+    case 'updateSavingsEntry':
+      return referencesOf(plan.changes, 'savings')
+    case 'updateEntry':
+    case 'convertToEntry':
+      return referencesOf(plan.changes, plan.kind)
+    case 'editRule': {
+      const { kind } = requireRule(useLedgerStore.getState().recurrences, plan.ruleId)
+      return referencesOf(plan.edits ?? {}, kind)
+    }
+  }
 }
 
 /**
@@ -43,10 +49,12 @@ function requireCard(id: CardId | undefined) {
  *
  * Each step is one store action, so a save is as many writes as it has steps.
  * They run back to back in one event handler: nothing renders between them.
- * Throws before the first write when the plan's card is gone.
+ * Another tab may have changed the data since the form opened, or since the
+ * scope question was asked: throws before the first write when a category or
+ * card the plan names is gone, or the row it edits.
  */
 export function runSavePlan(plan: SavePlan, scope?: EditScope): void {
-  requireCard(cardOf(plan))
+  assertReferencesExist(planReferences(plan))
   const ledger = useLedgerStore.getState()
 
   switch (plan.action) {
@@ -62,8 +70,9 @@ export function runSavePlan(plan: SavePlan, scope?: EditScope): void {
       return
     }
     case 'updateInstallment': {
-      usePlanningStore.getState().updateInstallment(plan.installment.id, plan.changes)
-      const edited = applyInstallmentChanges(plan.installment, plan.changes)
+      const edited = usePlanningStore
+        .getState()
+        .updateInstallment(plan.installment.id, plan.changes)
       ledger.coverHorizon(lastInstallmentMonth(edited.startMonth, edited.totalInstallments))
       return
     }
@@ -111,9 +120,13 @@ function updateEntry(kinded: KindedChanges, month: Month, id: Uuid) {
 
 function editRule(plan: Extract<SavePlan, { action: 'editRule' }>, scope: EditScope | undefined) {
   const ledger = useLedgerStore.getState()
-  const { ruleId, month, template, onwards, endMonth } = plan
+  const { ruleId, month, edits, endMonth } = plan
+  const rule = requireRule(ledger.recurrences, ruleId)
+  // The month was skipped, or a split or a deletion left it to another rule or
+  // to none. Moving this rule's end would run it over its own successor.
+  if (!producesRowIn(rule, month)) throw new MonthOutsideRecurrenceError(month)
 
-  if (template === null || onwards === null || plan.scope === 'none') {
+  if (edits === null || plan.scope === 'none') {
     if (endMonth !== undefined) ledger.setRuleEnd(ruleId, endMonth)
     return
   }
@@ -123,15 +136,16 @@ function editRule(plan: Extract<SavePlan, { action: 'editRule' }>, scope: EditSc
   }
 
   if (scope === 'month') {
-    const rule = requireRule(ledger.recurrences, ruleId)
+    const template = withEdits(effectiveTemplate(rule, month), edits)
     ledger.setRuleException(ruleId, month, overrideFor(rule.template, template))
     if (endMonth !== undefined) ledger.setRuleEnd(ruleId, endMonth)
     return
   }
 
-  // "<mês> em diante", or the whole rule at its first month: the rule that
-  // covers the month after the edit is the last of the replacement.
-  const replacement = ledger.editRuleFrom(ruleId, month, onwards)
+  // "<mês> em diante", or the whole rule at its first month. Over the rule's
+  // own template: a one-month override is not copied into every later month.
+  // The rule that covers the month after the edit is the last of the replacement.
+  const replacement = ledger.editRuleFrom(ruleId, month, withEdits(rule.template, edits))
   const covering = replacement.at(-1)
   if (endMonth !== undefined && covering !== undefined) ledger.setRuleEnd(covering.id, endMonth)
 }

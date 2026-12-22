@@ -584,7 +584,7 @@ function EditScopeDialog({ plan, occurrence, onCancel, onAnswer }: EditScopeDial
   const t = useTranslations('entryScope')
   const format = useFormatters()
   const before = occurrence.template.amount
-  const after = plan.template?.amount ?? before
+  const after = plan.edits?.amount ?? before
   // "De X para Y." only when the amount is what changed.
   const amountLine =
     after === before

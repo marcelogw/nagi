@@ -7,6 +7,7 @@ import {
   paysInInstallments,
   defaultEntryDate,
   templateEdits,
+  withEdits,
   endMonthOptions,
   formValuesOf,
   monthsCovered,
@@ -391,8 +392,7 @@ describe('planSave', () => {
         action: 'editRule',
         ruleId: 'r1',
         month: '2026-12',
-        template: null,
-        onwards: null,
+        edits: null,
         endMonth: '2027-06',
         scope: 'none',
       })
@@ -410,8 +410,7 @@ describe('planSave', () => {
         action: 'editRule',
         ruleId: 'r1',
         month: '2026-12',
-        template: { ...rule.template, amount: 255000 },
-        onwards: { ...rule.template, amount: 255000 },
+        edits: { amount: 255000 },
         endMonth: undefined,
         scope: 'ask',
       })
@@ -422,7 +421,7 @@ describe('planSave', () => {
         occurrenceTarget(rule, m('2026-07')),
         valid({ ...asIs('2026-07'), date: d('2026-07-10') }, m('2026-07')),
       )
-      expect(plan).toMatchObject({ template: { day: 10 }, scope: 'whole' })
+      expect(plan).toMatchObject({ edits: { day: 10 }, scope: 'whole' })
     })
 
     it('converts to a single entry, carrying the edits made with it', () => {
@@ -487,10 +486,10 @@ describe('templateEdits', () => {
   it('moves only the end of a clamped month without asking', () => {
     expect(
       planSave(february, valid({ ...asShown, endMonth: m('2026-06') }, m('2026-02'))),
-    ).toMatchObject({ template: null, onwards: null, endMonth: '2026-06', scope: 'none' })
+    ).toMatchObject({ edits: null, endMonth: '2026-06', scope: 'none' })
   })
 
-  it('does not copy a one-month override into the months after it', () => {
+  it('carries only what the form changed, not the override it opened with', () => {
     const overridden: Recurrence = {
       ...rule,
       exceptions: { [m('2026-03')]: { override: { amount: cents(150) } } },
@@ -508,11 +507,8 @@ describe('templateEdits', () => {
         m('2026-03'),
       ),
     )
-    expect(plan).toMatchObject({
-      template: { name: 'Home', day: 31, amount: 150 },
-      onwards: { name: 'Home', day: 31, amount: 100 },
-      scope: 'ask',
-    })
+    expect(plan).toMatchObject({ edits: { name: 'Home' }, scope: 'ask' })
+    expect(plan?.action === 'editRule' && plan.edits).toEqual({ name: 'Home' })
   })
 })
 
@@ -688,13 +684,14 @@ describe('"Adicionar detalhes" — card and note', () => {
         occurrenceTarget(rule, m('2026-12')),
         valid({ ...asIs, cardId: null, description: '' }, m('2026-12')),
       )
-      if (plan?.action !== 'editRule' || plan.template === null) throw new Error('no edit')
-      expect('cardId' in plan.template).toBe(false)
-      expect('description' in plan.template).toBe(false)
-      expect(overrideFor(rule.template, plan.template)).toEqual({
+      if (plan?.action !== 'editRule' || plan.edits === null) throw new Error('no edit')
+      const template = withEdits(rule.template, plan.edits)
+      expect('cardId' in template).toBe(false)
+      expect('description' in template).toBe(false)
+      expect(overrideFor(rule.template, template)).toEqual({
         override: { cardId: null, description: null },
       })
-      expect(plan.onwards).toEqual({
+      expect(template).toEqual({
         name: 'Phone',
         day: 5,
         amount: 9900,
@@ -707,8 +704,10 @@ describe('"Adicionar detalhes" — card and note', () => {
         occurrenceTarget(rule, m('2026-12')),
         valid({ ...asIs, cardId: 'itau' as CardId }, m('2026-12')),
       )
-      if (plan?.action !== 'editRule' || plan.template === null) throw new Error('no edit')
-      expect(overrideFor(rule.template, plan.template)).toEqual({ override: { cardId: 'itau' } })
+      if (plan?.action !== 'editRule' || plan.edits === null) throw new Error('no edit')
+      expect(overrideFor(rule.template, withEdits(rule.template, plan.edits))).toEqual({
+        override: { cardId: 'itau' },
+      })
     })
 
     it('opens a month whose override cleared the card with no card', () => {
