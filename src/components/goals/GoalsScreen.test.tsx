@@ -311,6 +311,19 @@ describe('GoalsScreen', () => {
       expect(useToastStore.getState().toasts.at(-1)?.message).toBe('Goal updated')
     })
 
+    it('saves only what was changed, keeping what another tab changed meanwhile', async () => {
+      const { user } = render(<GoalsScreen />)
+
+      await user.click(screen.getByRole('button', { name: 'Edit Emergency fund' }))
+      usePlanningStore.getState().updateGoal(RESERVE.id, { targetAmount: 1 as Cents })
+      const name = within(screen.getByRole('dialog')).getByTestId('goal-name')
+      await user.clear(name)
+      await user.type(name, 'Rainy day')
+      await user.click(screen.getByTestId('goal-form-save'))
+
+      expect(goal('reserve')).toMatchObject({ name: 'Rainy day', targetAmount: 1 })
+    })
+
     it('renames an overdue goal without moving its deadline', async () => {
       const { user } = render(<GoalsScreen />)
 

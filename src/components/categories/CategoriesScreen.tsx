@@ -7,6 +7,7 @@ import {
   DuplicateCategoryIdError,
   InvalidCategoryIdError,
 } from '@/domain/categories'
+import { changedFields } from '@/domain/changes'
 import type { Category, CategoryId } from '@/domain/entities'
 import { useDragReorder } from '@/hooks/use-drag-reorder'
 import { useCatalogStore } from '@/stores/catalog-store'
@@ -101,6 +102,11 @@ export function CategoriesScreen() {
     setFormTarget(category)
   }
 
+  function formValuesOf(category: Category): CategoryFormValues {
+    const { type, color, icon } = category
+    return { name: categoryLabel(category, defaults), type, color, icon }
+  }
+
   function handleSubmit(values: CategoryFormValues) {
     try {
       if (formTarget === 'new') {
@@ -110,11 +116,10 @@ export function CategoriesScreen() {
           icon: values.icon,
         })
       } else if (formTarget) {
+        const { name, ...changes } = changedFields(formValuesOf(formTarget), values)
         updateCategory(formTarget.id, {
-          type: values.type,
-          customLabel: values.name,
-          color: values.color,
-          icon: values.icon,
+          ...changes,
+          ...(name !== undefined && { customLabel: name }),
         })
       }
       closeForm()
@@ -192,12 +197,7 @@ export function CategoriesScreen() {
         mode={formTargetForDisplay && formTargetForDisplay !== 'new' ? 'edit' : 'create'}
         initialValues={
           formTargetForDisplay && formTargetForDisplay !== 'new'
-            ? {
-                name: categoryLabel(formTargetForDisplay, defaults),
-                type: formTargetForDisplay.type,
-                color: formTargetForDisplay.color,
-                icon: formTargetForDisplay.icon,
-              }
+            ? formValuesOf(formTargetForDisplay)
             : BLANK_CATEGORY
         }
         nameErrorKind={nameErrorKind}

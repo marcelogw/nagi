@@ -98,6 +98,22 @@ describe('CardsScreen', () => {
     expect(screen.getByTestId('card-tile-nubank')).toHaveTextContent('Nubank Platinum')
   })
 
+  it('saves only what was changed, keeping what another tab changed meanwhile', async () => {
+    const { user } = render(<CardsScreen />)
+
+    await user.click(screen.getByTestId('card-edit-nubank'))
+    useCatalogStore.getState().updateCard(NUBANK.id, { limit: 123400 as Cents })
+    const nameInput = screen.getByTestId('card-name')
+    await user.clear(nameInput)
+    await user.type(nameInput, 'Nubank Platinum')
+    await user.click(screen.getByTestId('card-form-submit'))
+
+    expect(useCatalogStore.getState().creditCards.find((c) => c.id === 'nubank')).toMatchObject({
+      name: 'Nubank Platinum',
+      limit: 123400,
+    })
+  })
+
   // Regression: CardFormDialog used to be keyed by the edit target's id,
   // which forced React to unmount and remount the whole Dialog the instant
   // it closed (the key falls back to 'new' as soon as formTarget goes

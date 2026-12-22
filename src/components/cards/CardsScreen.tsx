@@ -3,6 +3,7 @@ import { useRef, useState } from 'react'
 import { useTranslations } from 'use-intl'
 import { EmptyState } from '@/components/states/EmptyState'
 import { Button } from '@/components/ui/button'
+import { changedFields } from '@/domain/changes'
 import type { CardId, CreditCard } from '@/domain/entities'
 import { currentMonth } from '@/domain/month'
 import { useDragReorder } from '@/hooks/use-drag-reorder'
@@ -91,7 +92,8 @@ export function CardsScreen() {
     if (formTarget === 'new') {
       createCard(values.name, { color: values.color, limit: values.limit })
     } else if (formTarget) {
-      updateCard(formTarget.id, { name: values.name, color: values.color, limit: values.limit })
+      const { name, color, limit } = formTarget
+      updateCard(formTarget.id, changedFields({ name, color, limit }, values))
     }
     closeForm()
   }

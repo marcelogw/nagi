@@ -7,6 +7,7 @@ import { Input } from '@/components/forms/Input'
 import { ModalSheet } from '@/components/overlays/ModalSheet'
 import { IconPicker } from '@/components/pickers/IconPicker'
 import { Button } from '@/components/ui/button'
+import { changedFields } from '@/domain/changes'
 import type { Goal } from '@/domain/entities'
 import {
   deadlineMonthChoices,
@@ -173,7 +174,8 @@ function GoalForm({ formId, goal, nameRef, deadlineRef, onIconChange, onSaved }:
       createGoal({ ...result.draft, color: GOAL_DEFAULT_COLOR })
       showToast({ message: t('toast.created'), icon: CheckCircle2 })
     } else {
-      updateGoal(goal.id, result.draft)
+      const { name, icon, targetAmount, deadline } = goal
+      updateGoal(goal.id, changedFields({ name, icon, targetAmount, deadline }, result.draft))
       showToast({ message: t('toast.updated'), icon: CheckCircle2 })
     }
     onSaved()

@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { render, screen, waitFor, within } from '@/test/render'
 import { DEFAULT_CATEGORIES } from '@/domain/categories'
-import { SYSTEM_CATEGORY_IDS } from '@/domain/entities'
+import { SYSTEM_CATEGORY_IDS, type CategoryId } from '@/domain/entities'
 import { useCatalogStore } from '@/stores/catalog-store'
 import { useLedgerStore } from '@/stores/ledger-store'
 import { CategoriesScreen } from './CategoriesScreen'
@@ -74,6 +74,34 @@ describe('CategoriesScreen', () => {
     const updated = useCatalogStore.getState().categories.find((c) => c.id === 'groceries')
     expect(updated?.customLabel).toBe('Supermarket')
     expect(screen.getByTestId('category-row-groceries')).toHaveTextContent('Supermarket')
+  })
+
+  it('saves only what was changed, keeping what another tab changed meanwhile', async () => {
+    const { user } = render(<CategoriesScreen />)
+
+    await user.click(screen.getByTestId('category-edit-groceries'))
+    useCatalogStore.getState().updateCategory('groceries' as CategoryId, { icon: 'gift' })
+    const nameInput = screen.getByTestId('category-name')
+    await user.clear(nameInput)
+    await user.type(nameInput, 'Supermarket')
+    await user.click(screen.getByTestId('category-form-submit'))
+
+    expect(useCatalogStore.getState().categories.find((c) => c.id === 'groceries')).toMatchObject({
+      customLabel: 'Supermarket',
+      icon: 'gift',
+    })
+  })
+
+  it('gives a default category no name of its own when only its type was saved', async () => {
+    const { user } = render(<CategoriesScreen />)
+
+    await user.click(screen.getByTestId('category-edit-groceries'))
+    await user.click(screen.getByRole('radio', { name: 'Savings' }))
+    await user.click(screen.getByTestId('category-form-submit'))
+
+    const updated = useCatalogStore.getState().categories.find((c) => c.id === 'groceries')
+    expect(updated?.type).toBe('savings')
+    expect(updated?.customLabel).toBeUndefined()
   })
 
   // Without the type control every category a user made was silently an expense.
