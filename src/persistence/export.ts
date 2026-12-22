@@ -1,3 +1,4 @@
+import { now as timestamp, type Timestamp } from '@/domain/date'
 import type { DomainState } from '@/domain/invariants'
 import type { CatalogData } from '@/stores/catalog-store'
 import type { LedgerData } from '@/stores/ledger-store'
@@ -18,7 +19,7 @@ export const SNAPSHOT_VERSION = 4
 
 export type Snapshot = {
   version: number
-  exportedAt: string
+  exportedAt: Timestamp
 } & DomainState
 
 export function buildSnapshot(params: {
@@ -29,7 +30,7 @@ export function buildSnapshot(params: {
 }): Snapshot {
   return {
     version: SNAPSHOT_VERSION,
-    exportedAt: new Date(params.now()).toISOString(),
+    exportedAt: timestamp(() => new Date(params.now())),
     categories: params.catalog.categories,
     creditCards: params.catalog.creditCards,
     incomes: params.ledger.incomes,

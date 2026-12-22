@@ -1,3 +1,4 @@
+import { isTimestamp } from '@/domain/date'
 import { validate } from '@/domain/invariants'
 import type { CatalogData } from '@/stores/catalog-store'
 import type { LedgerData } from '@/stores/ledger-store'
@@ -36,38 +37,52 @@ function upgrade(snapshot: Snapshot): Snapshot {
   return current
 }
 
-export type ImportResult = { ok: true } | { ok: false; errors: string[] }
+/**
+ * Why a file was refused, for a screen to word. `errors` says it in detail, in
+ * English, for a bug report.
+ *
+ * - `unreadable`: not JSON, or not the shape of a snapshot
+ * - `unsupported-version`: a snapshot, of a version with no way up to this one
+ * - `invalid`: a snapshot whose rows break an invariant or are malformed
+ */
+export type ImportFailureReason = 'unreadable' | 'unsupported-version' | 'invalid'
+
+export type ImportFailure = { ok: false; reason: ImportFailureReason; errors: string[] }
+
+export type ImportResult = { ok: true } | ImportFailure
+
+export type ReadResult = { ok: true; snapshot: Snapshot } | ImportFailure
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
-export function parseSnapshot(
-  json: string,
-): { ok: true; snapshot: Snapshot } | { ok: false; errors: string[] } {
+export function parseSnapshot(json: string): ReadResult {
   let parsed: unknown
   try {
     parsed = JSON.parse(json)
   } catch {
-    return { ok: false, errors: ['Invalid JSON format'] }
+    return { ok: false, reason: 'unreadable', errors: ['Invalid JSON format'] }
   }
 
   if (!isRecord(parsed)) {
-    return { ok: false, errors: ['Snapshot must be a JSON object'] }
+    return { ok: false, reason: 'unreadable', errors: ['Snapshot must be a JSON object'] }
   }
 
   const errors: string[] = []
+  let reason: ImportFailureReason = 'unreadable'
 
   if (typeof parsed['version'] !== 'number') {
     errors.push('Snapshot missing or invalid "version" field')
   } else if (!READABLE_VERSIONS.includes(parsed['version'])) {
     // Named as a version mismatch rather than left to fail as a dozen invariant
     // violations further down, which is one root cause reported a dozen times.
+    reason = 'unsupported-version'
     errors.push(
       `Snapshot version ${parsed['version']} is not supported — this app reads versions ${READABLE_VERSIONS.join(', ')}`,
     )
   }
-  if (typeof parsed['exportedAt'] !== 'string') {
+  if (!isTimestamp(parsed['exportedAt'])) {
     errors.push('Snapshot missing or invalid "exportedAt" field')
   }
   if (!Array.isArray(parsed['categories'])) {
@@ -108,7 +123,7 @@ export function parseSnapshot(
   }
 
   if (errors.length > 0) {
-    return { ok: false, errors }
+    return { ok: false, reason, errors }
   }
 
   const snapshot = parsed as Snapshot
@@ -120,9 +135,42 @@ export function parseSnapshot(
   } catch {
     return {
       ok: false,
+      reason: 'invalid',
       errors: [`Snapshot version ${snapshot.version} could not be upgraded: a row is malformed`],
     }
   }
+}
+
+/** Every invariant, over a snapshot whose rows may be any JSON at all. */
+function checkSnapshot(snapshot: Snapshot): ImportResult {
+  let result: ReturnType<typeof validate>
+  try {
+    result = validate(snapshot)
+  } catch {
+    // The validator reads rows as typed; a `null` one throws out of it.
+    return {
+      ok: false,
+      reason: 'invalid',
+      errors: ['Snapshot could not be checked: a row is malformed'],
+    }
+  }
+  if (result.ok) return { ok: true }
+  return {
+    ok: false,
+    reason: 'invalid',
+    errors: result.violations.map((v) => `${v.entity} ${v.id}: ${v.reason}`),
+  }
+}
+
+/**
+ * A backup file's text, read and checked in full without touching a store — so
+ * a screen can refuse a bad file before it asks whether to replace anything.
+ */
+export function readSnapshot(json: string): ReadResult {
+  const parsed = parseSnapshot(json)
+  if (!parsed.ok) return parsed
+  const checked = checkSnapshot(parsed.snapshot)
+  return checked.ok ? parsed : checked
 }
 
 export function commitSnapshot(
@@ -133,13 +181,8 @@ export function commitSnapshot(
     setPlanning: (s: PlanningData) => void
   },
 ): ImportResult {
-  const validationResult = validate(snapshot)
-  if (!validationResult.ok) {
-    return {
-      ok: false,
-      errors: validationResult.violations.map((v) => `${v.entity} ${v.id}: ${v.reason}`),
-    }
-  }
+  const checked = checkSnapshot(snapshot)
+  if (!checked.ok) return checked
 
   stores.setCatalog({
     categories: snapshot.categories,

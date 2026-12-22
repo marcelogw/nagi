@@ -116,6 +116,12 @@ export function isTimestamp(value: unknown): value is Timestamp {
   return !Number.isNaN(Date.parse(value))
 }
 
+/** The instant a valid timestamp names, for handing to `Intl` or reading its local day. */
+export function timestampToDate(value: Timestamp): Date {
+  // check-patterns-ignore-next-line: a timestamp carries its offset, so parsing it is unambiguous
+  return new Date(value)
+}
+
 /** The local calendar day a `Date` falls on — read from its local parts, never `toISOString()`, which is the UTC day. */
 export function isoDateOf(date: Date): IsoDate {
   const year = String(date.getFullYear()).padStart(4, '0')

@@ -17,7 +17,7 @@ import { LEDGER_STORAGE_KEY, useLedgerStore } from '@/stores/ledger-store'
 import { PLANNING_STORAGE_KEY, usePlanningStore } from '@/stores/planning-store'
 import { indexedDbAdapter } from './db'
 import { buildSnapshot, SNAPSHOT_VERSION, toJson } from './export'
-import { commitSnapshot, parseSnapshot } from './import'
+import { commitSnapshot, parseSnapshot, readSnapshot } from './import'
 
 describe('persistence/import', () => {
   it('parseSnapshot parses valid JSON snapshot', () => {
@@ -129,7 +129,7 @@ describe('persistence/import', () => {
     // Snapshot containing an expense with invalid categoryId 'non-existent'
     const invalidSnapshot = {
       version: SNAPSHOT_VERSION,
-      exportedAt: '2026-08-05T12:00:00.000Z',
+      exportedAt: '2026-08-05T12:00:00.000Z' as Timestamp,
       categories: systemCategories(),
       creditCards: [],
       incomes: {},
@@ -410,5 +410,48 @@ describe('a v3 snapshot', () => {
     })
 
     expect(committed.ok).toBe(false)
+  })
+})
+
+describe('readSnapshot', () => {
+  const valid = {
+    version: SNAPSHOT_VERSION,
+    exportedAt: '2026-12-22T11:14:00.000Z',
+    categories: systemCategories(),
+    creditCards: [],
+    incomes: {},
+    expenses: {},
+    savingsEntries: {},
+    recurrences: [],
+    installments: [],
+    goals: [],
+    horizon: '2026-12',
+  }
+  const reasonFor = (value: unknown) => {
+    const result = readSnapshot(typeof value === 'string' ? value : JSON.stringify(value))
+    return result.ok ? null : result.reason
+  }
+
+  it('accepts a file that holds every invariant', () => {
+    expect(readSnapshot(JSON.stringify(valid))).toEqual({ ok: true, snapshot: valid })
+  })
+
+  it('calls anything that is not a snapshot unreadable', () => {
+    expect(reasonFor('not json')).toBe('unreadable')
+    expect(reasonFor([])).toBe('unreadable')
+    expect(reasonFor({ name: 'something-else', version: '1.0.0' })).toBe('unreadable')
+    // A date the confirmation could not show.
+    expect(reasonFor({ ...valid, exportedAt: 'yesterday' })).toBe('unreadable')
+  })
+
+  it('names a version it cannot lift, older or newer', () => {
+    expect(reasonFor({ ...valid, version: 1 })).toBe('unsupported-version')
+    expect(reasonFor({ ...valid, version: SNAPSHOT_VERSION + 1 })).toBe('unsupported-version')
+  })
+
+  it('refuses a broken invariant, and a row that is not an object, without throwing', () => {
+    expect(reasonFor({ ...valid, categories: [] })).toBe('invalid')
+    expect(reasonFor({ ...valid, expenses: { '2026-08': [null] } })).toBe('invalid')
+    expect(reasonFor({ ...valid, recurrences: [{}] })).toBe('invalid')
   })
 })
