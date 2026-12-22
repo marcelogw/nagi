@@ -10,7 +10,6 @@ import { MonthlyViewRoute } from './components/monthly-view/MonthlyViewScreen'
 import { isAnalyticsWindow, type AnalyticsWindow } from './domain/analytics'
 import { currentMonth, diffMonths, effectiveHorizon, isMonth } from './domain/month'
 import { RootErrorRoute } from './routes/root-error'
-import { RoutePlaceholder } from './routes/placeholder'
 import { ShellRoute } from './routes/shell'
 import { waitForHydration } from './stores/hydration'
 import { HYDRATED_STORES } from './stores/hydrated-stores'
@@ -143,7 +142,10 @@ const goalHistoryRoute = createRoute({
 const settingsRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/settings',
-  component: () => <RoutePlaceholder route="settings" />,
+  component: lazyRouteComponent(
+    () => import('./components/settings/SettingsScreen'),
+    'SettingsScreen',
+  ),
 })
 
 export const routeTree = rootRoute.addChildren([

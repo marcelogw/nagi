@@ -55,6 +55,7 @@
      whose cancel is the corner ✕ (the #147 review, "Escopo"). */
   --confirm-width: 22rem; /* 352 */
   --confirm-width-wide: 25.5rem; /* 408 */
+  --settings-width: 40rem; /* 640 */
 
   /* Monthly view (ui-kit/visao-mensal.card.html). Despesas is a tenth wider
      than Entradas — the anchor's `1fr 1.1fr`, a proportion rather than a step

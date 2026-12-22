@@ -15,18 +15,15 @@ import { expect, test, type Page } from '@playwright/test'
 
 /** Which screen the router settled on, independent of copy and of the URL. */
 async function expectRoute(page: Page, route: string) {
-  // The built screens this file visits; any other route is taken for a placeholder.
   const screens: Record<string, string> = {
     dashboard: 'dashboard-screen',
     month: 'monthly-view',
     goals: 'goals-screen',
+    settings: 'settings-screen',
   }
   const screen = screens[route]
-  if (screen) {
-    await expect(page.getByTestId(screen)).toBeVisible()
-    return
-  }
-  await expect(page.getByTestId('route-placeholder')).toHaveAttribute('data-route', route)
+  if (!screen) throw new Error(`No screen registered for the route "${route}"`)
+  await expect(page.getByTestId(screen)).toBeVisible()
 }
 
 test('boots, renders the shell, and `/` lands on the dashboard', async ({ page }) => {

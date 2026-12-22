@@ -1,0 +1,162 @@
+/// <reference lib="dom" />
+import { readFile } from 'node:fs/promises'
+import { expect, test, type Page } from '@playwright/test'
+
+/**
+ * /settings — card #194: the backup is a real file that leaves the browser and
+ * comes back. In every language, since it is the way data survives a device.
+ */
+
+const TODAY = new Date(2026, 6, 16, 10, 0)
+const NOW = '2026-01-01T00:00:00.000Z'
+
+const LEDGER = {
+  state: {
+    incomes: {
+      '2026-07': [
+        {
+          id: 'salary',
+          month: '2026-07',
+          date: '2026-07-05',
+          name: 'Salário de julho',
+          amount: 650000,
+          categoryId: 'other-income',
+          createdAt: NOW,
+          updatedAt: NOW,
+        },
+      ],
+    },
+    expenses: {},
+    savingsEntries: {},
+    recurrences: [
+      {
+        id: 'rent',
+        kind: 'expense',
+        startMonth: '2026-01',
+        endMonth: null,
+        template: { name: 'Rent', day: 5, amount: 220000, categoryId: 'other-expense' },
+        exceptions: { '2026-03': { skip: true } },
+      },
+    ],
+    horizon: '2027-06',
+  },
+  version: 3,
+}
+
+/** Runs one request against the store the app persists to. */
+async function storage(page: Page, action: 'write' | 'read' | 'clear', value?: string) {
+  return page.evaluate(
+    ([kind, stored]) =>
+      new Promise<string | undefined>((resolve, reject) => {
+        const open = indexedDB.open('keyval-store')
+        open.onupgradeneeded = () => open.result.createObjectStore('keyval')
+        open.onerror = () => reject(open.error)
+        open.onsuccess = () => {
+          const tx = open.result.transaction('keyval', 'readwrite')
+          const store = tx.objectStore('keyval')
+          const request =
+            kind === 'write'
+              ? store.put(stored, 'nagi-ledger')
+              : kind === 'clear'
+                ? store.clear()
+                : store.get('nagi-ledger')
+          tx.oncomplete = () => {
+            open.result.close()
+            resolve(kind === 'read' ? (request.result as string) : undefined)
+          }
+          tx.onerror = () => reject(tx.error)
+        }
+      }),
+    [action, value] as const,
+  )
+}
+
+const ledgerIn = async (page: Page) =>
+  (JSON.parse((await storage(page, 'read')) ?? '{"state":null}') as typeof LEDGER).state
+
+test.beforeEach(async ({ page }) => {
+  await page.clock.setFixedTime(TODAY)
+})
+
+for (const locale of ['en-US', 'pt-BR']) {
+  test.describe(locale, () => {
+    test.use({ locale })
+
+    test('a backup leaves the device as a file and brings everything back', async ({ page }) => {
+      await page.goto('/settings')
+      await storage(page, 'write', JSON.stringify(LEDGER))
+      await page.reload()
+
+      const downloading = page.waitForEvent('download')
+      await page.getByTestId('backup-export').click()
+      const download = await downloading
+      expect(download.suggestedFilename()).toBe('nagi-2026-07-16.json')
+      const file = await download.path()
+      expect(JSON.parse(await readFile(file, 'utf8'))).toMatchObject(LEDGER.state)
+
+      // A new device: nothing stored, so nothing to export first.
+      await storage(page, 'clear')
+      await page.reload()
+      await page.getByTestId('backup-file').setInputFiles(file)
+      await expect(page.getByTestId('import-confirm')).toBeVisible()
+      await expect(page.getByTestId('import-export-first')).toHaveCount(0)
+      await page.getByTestId('import-only').click()
+      await expect(page.getByTestId('import-confirm')).toHaveCount(0)
+
+      await expect.poll(() => ledgerIn(page)).toEqual(LEDGER.state)
+      await page.goto('/months/2026-07')
+      await expect(page.getByText('Salário de julho')).toBeVisible()
+    })
+  })
+}
+
+test('replacing data offers to save it first, and the keyboard is never lost', async ({ page }) => {
+  await page.goto('/settings')
+  await storage(page, 'write', JSON.stringify(LEDGER))
+  await page.reload()
+  const other = {
+    version: 4,
+    exportedAt: NOW,
+    categories: ['income', 'expense', 'savings'].map((type, order) => ({
+      id: `other-${type}`,
+      type,
+      color: 'brand-ink',
+      icon: null,
+      isSystem: true,
+      order,
+    })),
+    creditCards: [],
+    ...LEDGER.state,
+    incomes: {},
+    installments: [],
+    goals: [],
+  }
+  const choose = async () => {
+    const choosing = page.waitForEvent('filechooser')
+    await page.getByTestId('backup-import').press('Enter')
+    await (
+      await choosing
+    ).setFiles({
+      name: 'other.json',
+      mimeType: 'application/json',
+      buffer: Buffer.from(JSON.stringify(other)),
+    })
+    await expect(page.getByTestId('import-confirm')).toBeVisible()
+  }
+
+  await choose()
+  await page.keyboard.press('Escape')
+  await expect(page.getByTestId('import-confirm')).toHaveCount(0)
+  await expect(page.getByTestId('backup-import')).toBeFocused()
+
+  await choose()
+  const downloading = page.waitForEvent('download')
+  await page.getByTestId('import-export-first').click()
+  const saved = JSON.parse(await readFile(await (await downloading).path(), 'utf8'))
+  expect(saved).toMatchObject(LEDGER.state)
+  await expect.poll(async () => (await ledgerIn(page))?.incomes).toEqual({})
+  await expect(page.getByTestId('backup-import')).toBeFocused()
+
+  await page.getByTestId('toast').getByRole('button', { name: 'Undo' }).click()
+  await expect.poll(() => ledgerIn(page)).toEqual(LEDGER.state)
+})

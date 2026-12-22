@@ -560,5 +560,40 @@
       "empty": "Nenhuma movimentação ainda.",
       "reactivate": "Reativar"
     }
+  },
+  "settings": {
+    "title": "Perfil",
+    "subtitle": "Seus dados, guardados neste aparelho.",
+    "backup": {
+      "group": "Dados",
+      "exportTitle": "Backup local",
+      "neverExported": "Nenhum arquivo ainda",
+      "lastExport": "Último arquivo: {when}",
+      "today": "hoje, {time}",
+      "export": "Exportar dados",
+      "exported": "Backup exportado",
+      "importTitle": "Restaurar de um arquivo",
+      "importDescription": "Substitui o que está neste aparelho",
+      "import": "Importar dados",
+      "imported": "Backup importado",
+      "undo": "Desfazer",
+      "error": {
+        "unreadable": "Este arquivo não é um backup do Nagi.",
+        "unsupported-version": "Este backup é de uma versão do Nagi que este app não lê.",
+        "invalid": "Este backup está danificado e não pode ser importado.",
+        "unchanged": "Nada neste aparelho foi alterado.",
+        "details": "Detalhes técnicos"
+      },
+      "confirm": {
+        "replaceTitle": "Substituir os dados deste aparelho?",
+        "replaceMessage": "Tudo o que está registrado aqui dá lugar ao backup de {when}. Para guardar uma cópia, exporte antes. Tema, idioma e moeda continuam como estão.",
+        "restoreTitle": "Importar este backup?",
+        "restoreMessage": "Este aparelho recebe tudo o que está no backup de {when}.",
+        "cancel": "Cancelar",
+        "exportFirst": "Exportar e importar",
+        "importOnly": "Só importar",
+        "import": "Importar"
+      }
+    }
   }
 }

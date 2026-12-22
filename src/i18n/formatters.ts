@@ -1,7 +1,7 @@
 import { useMemo } from 'react'
 import { useFormatter, useLocale } from 'use-intl'
 import type { DecimalSeparator } from '@/domain/money'
-import { isoDateToDate, type IsoDate } from '@/domain/date'
+import { isoDateToDate, timestampToDate, type IsoDate, type Timestamp } from '@/domain/date'
 import { monthToDate, type Month } from '@/domain/month'
 import { useSettingsStore } from '@/stores/settings-store'
 import { APP_TIME_ZONE } from './locales'
@@ -194,6 +194,20 @@ export function useFormatters() {
      */
     date: (date: IsoDate) =>
       format.dateTime(isoDateToDate(date), { day: '2-digit', month: 'short', year: 'numeric' }),
+
+    /** An instant's day and time — `22 Dec 2026, 08:14` — in the locale's own order. */
+    dateTime: (at: Timestamp) =>
+      format.dateTime(timestampToDate(at), {
+        day: '2-digit',
+        month: 'short',
+        year: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit',
+      }),
+
+    /** An instant's time of day alone — `08:14` — for one whose day is already said. */
+    time: (at: Timestamp) =>
+      format.dateTime(timestampToDate(at), { hour: '2-digit', minute: '2-digit' }),
 
     /**
      * A day within its month, as a row's meta line draws it — `05 dez`,

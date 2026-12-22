@@ -1823,6 +1823,36 @@ lines from 1200px up and under them below that. The design leaves these open:
 - **Nothing spent, no card**, as in the monthly view, and the lines take the
   whole row.
 
+### Exporting and importing a backup
+
+_2026-12-22 · to confirm with the maintainer_
+
+/settings opens with its data group (#194), the user's only backup while Nagi
+is local. `ui-kit/perfil.card.html` draws two variants and, in its self-hosted
+mode, one row: "Backup local", the time of the last file, "Exportar dados".
+What is decided here:
+
+- **The layout is variant 1a**, the 640px reading column of titled groups.
+  Variant 1b is built around a profile hero, and without an account there is no
+  profile to put in it.
+- **The group is called "Data"**, not "Sincronização": nothing syncs. A group
+  appears when it is built, so the screen has only this one until the next.
+- **Import is a second row** of the same shape. The mockup has no way back in,
+  and a backup that cannot be restored is not one.
+- **The file is checked in full before anything is asked.** A refused one says
+  why under the row: not a Nagi backup, a version this app cannot read, or
+  damaged. The validator's own lines are under "Technical details", in English.
+- **Importing replaces, never merges**, and the confirmation says so. With data
+  on the device it is the two-answer `ConfirmDialog`: "Export and import", the
+  primary, and "Just import". A fresh install has nothing to lose and gets one
+  answer. The danger zone (#197) makes the same offer.
+- **The import can be undone** from its toast, which puts back exactly what was
+  there. The browser does not say whether a download was really saved, so the
+  exported file cannot be the only way back.
+- **Theme, language and currency stay out of the file**, as before, and the
+  confirmation says they do not change. The time of the last export is kept with
+  them: it is about the device, not the data.
+
 ## Open
 
 Each of these has to be settled before the feature it belongs to is built —
