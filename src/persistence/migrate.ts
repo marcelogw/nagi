@@ -21,6 +21,14 @@ export class MissingMigrationError extends Error {
   }
 }
 
+/** The stored data was written by a newer version of the app than this one. */
+export class NewerDataError extends Error {
+  constructor(storedVersion: number, targetVersion: number) {
+    super(`Stored data is at version ${storedVersion}; this app only knows ${targetVersion}`)
+    this.name = 'NewerDataError'
+  }
+}
+
 export type MigrateParams<T> = {
   key: string
   storedVersion: number
@@ -36,13 +44,19 @@ export type MigrateParams<T> = {
  * Runs versioned state migrations for persisted Zustand stores.
  *
  * Backs up pre-migration state before applying migrations, keeps at most 3 backups,
- * and executes migrations sequentially without mutating input state.
+ * and executes migrations sequentially without mutating input state. Data from a
+ * newer version is refused: returned as it is, `persist` would write it back
+ * labelled with the older version, and the newer app would migrate it twice.
  */
 export async function migrate<T>(params: MigrateParams<T>): Promise<T> {
   const { key, storedVersion, targetVersion, state, now, adapter, migrations } = params
 
   if (storedVersion === targetVersion) {
     return state
+  }
+
+  if (storedVersion > targetVersion) {
+    throw new NewerDataError(storedVersion, targetVersion)
   }
 
   await adapter.writeBackup(key, state, now())

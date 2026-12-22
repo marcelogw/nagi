@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { indexedDbAdapter } from './db'
-import { migrate, MissingMigrationError, type Migration } from './migrate'
+import { migrate, MissingMigrationError, NewerDataError, type Migration } from './migrate'
 import { CATALOG_MIGRATIONS, LEDGER_MIGRATIONS, PLANNING_MIGRATIONS } from './migrations'
 
 describe('persistence/migrate', () => {
@@ -70,6 +70,21 @@ describe('persistence/migrate', () => {
       expect(err).toBeInstanceOf(MissingMigrationError)
       expect((err as MissingMigrationError).version).toBe(1)
     }
+  })
+
+  it('refuses data from a newer version, and writes nothing', async () => {
+    await expect(
+      migrate({
+        key: 'test-newer',
+        storedVersion: 4,
+        targetVersion: 3,
+        state: { val: 'a' },
+        now: () => 1000,
+        adapter: indexedDbAdapter,
+        migrations: {},
+      }),
+    ).rejects.toThrow(NewerDataError)
+    expect(await indexedDbAdapter.listBackups('test-newer')).toEqual([])
   })
 
   it('executes migration chain, backs up pre-migration state, prunes backups, and does not mutate input state', async () => {
