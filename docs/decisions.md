@@ -1705,6 +1705,27 @@ open:
 - **Below 960px the control goes under the title**, full width, as the other
   screens' heads stack. `responsivo.card.html` does not draw the Painel.
 
+### The Painel's four tiles
+
+_2026-12-22 · to confirm with the maintainer_
+
+Entrou, Saiu, Guardou and Sobrou over the window (#187), from
+`ui-kit/painel.card.html`. What the mockup leaves open:
+
+- **Sobrou below zero is amber**, the whole tile solid `--warning` with a
+  `circle-alert` icon in place of the wallet: the month summary's rule, on the
+  screen that adds those months up. The sign is taken before rounding, so 30
+  cents short is amber although the figure reads zero.
+- **Whole units, as drawn.** Each total is rounded on its own from its cents,
+  so the four can look one unit apart from adding up. The cents are in the
+  monthly view.
+- **A long figure never clips.** From 1200px up the tiles share one row and one
+  with a longer figure takes more of it, as the mockup's flex row does; when
+  they still do not fit, the last wraps. From 960px they are two by two, and
+  below that stacked. The mockup draws only its 1320px frame.
+- **The change against the previous month is not on them yet.** The mockup
+  draws it as a badge under each figure; it is card #182.
+
 ## Open
 
 Each of these has to be settled before the feature it belongs to is built —
