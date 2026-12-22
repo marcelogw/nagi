@@ -1,7 +1,8 @@
-import { Calendar, Check, ChevronDown, ChevronLeft, ChevronRight } from 'lucide-react'
+import { Calendar, ChevronDown, ChevronLeft, ChevronRight } from 'lucide-react'
 import { Select as SelectPrimitive } from 'radix-ui'
 import type { ReactNode } from 'react'
 import { useTranslations } from 'use-intl'
+import { SelectMenu } from '@/components/forms/SelectMenu'
 import { diffMonths, type Month } from '@/domain/month'
 import { useFormatters } from '@/i18n/formatters'
 
@@ -71,29 +72,7 @@ export function MonthSelect({
           </SelectPrimitive.Icon>
         </SelectPrimitive.Trigger>
 
-        <SelectPrimitive.Portal>
-          <SelectPrimitive.Content
-            position="popper"
-            sideOffset={8}
-            align="end"
-            className="z-50 max-h-80 min-w-(--radix-select-trigger-width) overflow-hidden rounded-md border border-border bg-surface shadow-lg state-open:animate-fade-in state-closed:animate-fade-out motion-reduce:state-open:animate-fade-in-fast motion-reduce:state-closed:animate-fade-out-fast"
-          >
-            <SelectPrimitive.Viewport className="p-1">
-              {months.map((value) => (
-                <SelectPrimitive.Item
-                  key={value}
-                  value={value}
-                  className="flex cursor-pointer items-center gap-2 rounded-sm px-2.5 py-2 text-body text-foreground outline-none transition-colors duration-fast ease-settle select-none data-highlighted:bg-surface-muted state-checked:bg-surface-muted motion-reduce:transition-none"
-                >
-                  <SelectPrimitive.ItemText>{name(value)}</SelectPrimitive.ItemText>
-                  <SelectPrimitive.ItemIndicator className="ml-auto">
-                    <Check aria-hidden className="size-icon-sm text-primary-text" />
-                  </SelectPrimitive.ItemIndicator>
-                </SelectPrimitive.Item>
-              ))}
-            </SelectPrimitive.Viewport>
-          </SelectPrimitive.Content>
-        </SelectPrimitive.Portal>
+        <SelectMenu options={months.map((value) => ({ value, label: name(value) }))} />
       </SelectPrimitive.Root>
 
       <StepButton label={t('next')} target={next} onChange={onChange}>
