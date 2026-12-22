@@ -55,6 +55,8 @@ export function useFormatters() {
         maximumFractionDigits: 0,
         signDisplay: 'negative',
       }),
+      // Two digits: an axis step is never finer than a quarter of its magnitude.
+      compact: new Intl.NumberFormat(locale, { notation: 'compact', maximumFractionDigits: 2 }),
       plain,
       decimalSeparator: (plain.formatToParts(1.5).find((part) => part.type === 'decimal')?.value ??
         '.') as DecimalSeparator,
@@ -118,6 +120,12 @@ export function useFormatters() {
 
     /** The amount rounded to whole units — `R$ 54.617` — for a total read at a glance. */
     currencyWhole: (cents: number) => intl.whole.format(cents / 100),
+
+    /**
+     * An amount on a chart's axis — `2.5K`, `2,5 mil` — as short as the locale
+     * writes it and without the symbol, which every other figure there carries.
+     */
+    amountCompact: (cents: number) => intl.compact.format(cents / 100),
 
     /** An amount as an amount field edits it — `1.234,50`, no symbol. */
     amountInput: (cents: number) => intl.plain.format(cents / 100),

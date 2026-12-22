@@ -282,6 +282,12 @@
       "netBalance": "Sobrou",
       "justBelowZero": "pouco abaixo de zero"
     },
+    "monthlyBars": {
+      "title": "Renda, despesa e guardou",
+      "subtitle": "Comparação mês a mês · {count, plural, =0 {# meses} one {# mês} other {# meses}}",
+      "month": "Mês",
+      "unspent": "Guardou + sobrou"
+    },
     "empty": {
       "title": "Ainda não há meses para comparar",
       "message": "Lance suas entradas, suas despesas e o que você guardou. Aqui você vê como os meses evoluem.",

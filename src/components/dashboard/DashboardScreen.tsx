@@ -15,6 +15,7 @@ import {
 import { currentMonth } from '@/domain/month'
 import { useWindowColumns } from '@/hooks/use-window-columns'
 import { useFormatters } from '@/i18n/formatters'
+import { MonthlyBarsCard } from './MonthlyBarsCard'
 import { WindowSummaryTiles } from './WindowSummaryTiles'
 
 type DashboardScreenProps = {
@@ -51,9 +52,9 @@ function hasRows({ income, expense, savings }: MonthColumns): boolean {
 
 /**
  * /dashboard — `ui-kit/painel.card.html`: the title, the months being compared,
- * the window control, which is the only control there is, and the window's four
- * totals. The charts the mockup draws under them are not built yet; they take
- * their rows from the same `useWindowColumns`.
+ * the window control, which is the only control there is, the window's four
+ * totals and the monthly bars. The two charts the mockup draws under those are
+ * not built yet; they take their rows from the same `useWindowColumns`.
  *
  * With nothing recorded yet the control goes too, as /goals hides its filter
  * (`docs/decisions.md`, "The Painel's window and empty states").
@@ -63,6 +64,8 @@ export function DashboardScreen({ window, onWindowChange }: DashboardScreenProps
   const format = useFormatters()
   const month = currentMonth()
   const columns = useWindowColumns(window, month)
+
+  const months = monthlySummaries(columns)
 
   const first = columns.at(0)
   const last = columns.at(-1)
@@ -100,7 +103,10 @@ export function DashboardScreen({ window, onWindowChange }: DashboardScreenProps
       </div>
 
       {columns.some(hasRows) ? (
-        <WindowSummaryTiles summary={windowSummary(monthlySummaries(columns))} />
+        <>
+          <WindowSummaryTiles summary={windowSummary(months)} />
+          <MonthlyBarsCard months={months} />
+        </>
       ) : (
         <EmptyState
           accent="coral"

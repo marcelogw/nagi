@@ -106,6 +106,26 @@ describe('format.currencyParts', () => {
   })
 })
 
+describe('format.amountCompact', () => {
+  function Compact({ cents }: { cents: number }) {
+    return <output>{useFormatters().amountCompact(cents)}</output>
+  }
+
+  it.each([
+    [250_000, '2.5K', '2,5 mil'],
+    [125_000, '1.25K', '1,25 mil'],
+    [0, '0', '0'],
+    [-200_000, '-2K', '-2 mil'],
+    [120_000_000, '1.2M', '1,2 mi'],
+  ])('writes %i cents short, without the symbol', (cents, en, pt) => {
+    const { unmount } = render(<Compact cents={cents} />)
+    expect(formatted()).toHaveTextContent(en)
+    unmount()
+    render(<Compact cents={cents} />, { locale: 'pt-BR' })
+    expect(formatted()).toHaveTextContent(pt)
+  })
+})
+
 describe('format.month', () => {
   it('names the month the string actually denotes', () => {
     // The regression guard, and it only bites because the suite runs in São

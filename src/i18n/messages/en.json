@@ -282,6 +282,12 @@
       "netBalance": "Left over",
       "justBelowZero": "just below zero"
     },
+    "monthlyBars": {
+      "title": "Income, expenses and savings",
+      "subtitle": "Month by month · {count, plural, one {# month} other {# months}}",
+      "month": "Month",
+      "unspent": "Saved + left over"
+    },
     "empty": {
       "title": "No months to compare yet",
       "message": "Add your income, spending and savings, and this is where you see how your months change.",

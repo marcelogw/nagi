@@ -194,6 +194,80 @@ describe('/dashboard', () => {
     })
   })
 
+  describe('the monthly bars', () => {
+    const cents = (value: number) => value as Cents
+    const june = m('2026-06')
+    const july = m('2026-07')
+    const table = () => screen.getByRole('table', { name: 'Income, expenses and savings' })
+    const cells = () =>
+      within(table())
+        .getAllByRole('row')
+        .map((row) => [...row.children].map((cell) => cell.textContent))
+    /** Where a bar starts and ends, down from the top of the plot. */
+    const ends = (id: string) =>
+      screen.getAllByTestId(`monthly-bar-${id}`).map((bar) => {
+        const [, zero, , end] = /^M\S+ (\S+)V(\S+)Q\S+ (\S+) /.exec(bar.getAttribute('d')!)!
+        return [Number(zero), Number(end)]
+      })
+
+    beforeEach(() => {
+      useLedgerStore.setState({
+        recurrences: [],
+        incomes: { [june]: [makeIncome({ month: june, amount: cents(800_000) })] },
+        expenses: {
+          [june]: [makeExpense({ month: june, amount: cents(400_000) })],
+          [july]: [makeExpense({ month: july, amount: cents(200_000) })],
+        },
+        savingsEntries: { [june]: [makeSavingsEntry({ month: june, amount: cents(100_050) })] },
+      })
+    })
+    afterEach(() => {
+      useLedgerStore.setState({ incomes: {}, savingsEntries: {} })
+    })
+
+    it('says every bar in a table, months in full and amounts to the cent', async () => {
+      await renderRoute('/dashboard')
+      expect(cells()).toEqual([
+        ['Month', 'Came in', 'Spent', 'Saved', 'Saved + left over'],
+        ['June 2026', 'R$8,000.00', 'R$4,000.00', 'R$1,000.50', 'R$4,000.00'],
+        ['July 2026', 'R$0.00', 'R$2,000.00', 'R$0.00', '-R$2,000.00'],
+      ])
+      expect(screen.getByText('Month by month · 2 months')).toBeInTheDocument()
+    })
+
+    it('draws up from zero, and down from it for a month that spent more than came in', async () => {
+      await renderRoute('/dashboard')
+      const [juneIncome] = ends('income')
+      const [juneUnspent, julyUnspent] = ends('unspent')
+      const zero = juneIncome![0]!
+      expect(juneIncome![1]).toBeLessThan(juneUnspent![1]!)
+      expect(juneUnspent![1]).toBeLessThan(zero)
+      expect(julyUnspent![0]).toBe(zero)
+      expect(julyUnspent![1]).toBeGreaterThan(zero)
+      // As far below as half of June's is above.
+      expect(julyUnspent![1]! - zero).toBeCloseTo((zero - juneUnspent![1]!) / 2)
+      // Nothing came in, and the bar still shows where it would be.
+      expect(ends('income')[1]).toEqual([zero, zero - 1])
+    })
+
+    it('gives a pointer the amount of the bar it is on', async () => {
+      await renderRoute('/dashboard')
+      expect(screen.getAllByTestId('monthly-bar-savings')[0]).toHaveTextContent('Saved: R$1,000.50')
+    })
+
+    it('names every month up to six, and hides every other name on a phone past that', async () => {
+      useLedgerStore.setState({ recurrences: [makeRecurrence({ startMonth: m('2025-01') })] })
+      const { user } = await renderRoute('/dashboard')
+      const name = (text: string) =>
+        within(screen.getByTestId('monthly-bars')).getByText(text, { selector: 'span' })
+      expect(name('Jun')).not.toHaveClass('invisible')
+
+      await user.click(option('Year'))
+      await waitFor(() => expect(name('Jun')).toHaveClass('invisible', 'wide:visible'))
+      expect(name('Jul')).not.toHaveClass('invisible')
+    })
+  })
+
   it('reads in Portuguese', async () => {
     await renderRoute('/dashboard', { locale: 'pt-BR' })
     expect(screen.getByRole('heading', { level: 2, name: 'Painel' })).toBeInTheDocument()
@@ -204,5 +278,9 @@ describe('/dashboard', () => {
         .getAllByRole('term')
         .map((term) => term.textContent),
     ).toEqual(['Entrou', 'Saiu', 'Guardou', 'Sobrou'])
+    const bars = screen.getByRole('table', { name: 'Renda, despesa e guardou' })
+    expect(within(bars).getByRole('columnheader', { name: 'Guardou + sobrou' })).toBeInTheDocument()
+    expect(within(bars).getByRole('rowheader', { name: 'julho de 2026' })).toBeInTheDocument()
+    expect(screen.getByText('Comparação mês a mês · 6 meses')).toBeInTheDocument()
   })
 })

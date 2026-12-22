@@ -154,3 +154,24 @@ for (const { width, amount, income, rows } of [
     expect(sideways).toBe(0)
   })
 }
+
+for (const width of [360, 960, 1320]) {
+  test(`a year of bars fits at ${width}px, each month over its name`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 })
+    await seedRule(page, '2025-01', { amount: 700_000, income: 990_000 })
+    await page.getByTestId('dashboard-window').locator('label').last().click()
+    const bars = page.getByTestId('monthly-bars')
+    await expect(bars.getByTestId('monthly-bar-income')).toHaveCount(12)
+
+    const sideways = await page.evaluate(
+      () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    )
+    expect(sideways).toBe(0)
+    // No two bars touch, whatever the month was squeezed to.
+    const boxes = await bars
+      .locator('path')
+      .evaluateAll((all) => all.map((bar) => bar.getBoundingClientRect().toJSON()))
+    for (const [index, box] of boxes.slice(1).entries())
+      expect(box.left).toBeGreaterThan(boxes[index]!.right)
+  })
+}

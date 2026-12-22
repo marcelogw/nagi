@@ -1730,6 +1730,35 @@ Entrou, Saiu, Guardou and Sobrou over the window (#187), from
 - **The change against the previous month is not on them yet.** The mockup
   draws it as a badge under each figure; it is card #182.
 
+### The Painel's monthly bars
+
+_2026-12-22 · to confirm with the maintainer_
+
+"Renda, despesa e guardou" (#189): Entrou, Saiu, Guardou and Guardou + sobrou,
+month by month, from `ui-kit/painel.card.html`. What the mockup leaves open:
+
+- **"Guardou + sobrou" gets one new token, `--unspent`.** The mockup paints it
+  in a raw colour that is in no token and is under 3:1 on the dark surface. It
+  stands next to Guardou, `--primary`, so that is the pair that has to read as
+  two colours. The nearest existing token, `--primary-text`, is ΔE 8.5 from it
+  in light (OKLab ×100; 15 is the floor for full colour vision). `--unspent` is
+  17.6 in light and 19.8 in dark, still the savings blue: darker in light, as
+  drawn, and lighter in dark. Both are above 3:1 on `--surface`. `--income` and
+  `--expense-strong` stay as the design has them, under 3:1 in light: the
+  legend, the fixed order and the table carry what the colour does not.
+- **The axis is computed**, where the mockup stops at a fixed 10k: at most four
+  steps of 1, 2, 2.5 or 5 times a power of ten, one more when it crosses zero.
+  Its labels are the locale's own short form, so "2,5 mil" where the mockup
+  writes "2,5k".
+- **A month that spent more than came in** has its "Guardou + sobrou" bar hang
+  below the zero line, in the same colour, and the zero line is then the darker
+  one. Amber is for Sobrou alone, and this is another figure.
+- **On a phone the bars get narrower** instead of scrolling, and past six
+  months every other month is named, the last one always.
+- **The amounts** are each bar's tooltip and, for a screen reader, a table in
+  place of the drawing. Someone on a touch screen reads the axis only: no
+  design shows the amounts there.
+
 ## Open
 
 Each of these has to be settled before the feature it belongs to is built —
