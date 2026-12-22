@@ -279,7 +279,8 @@
       "income": "Entrou",
       "expenses": "Saiu",
       "savings": "Guardou",
-      "netBalance": "Sobrou"
+      "netBalance": "Sobrou",
+      "justBelowZero": "pouco abaixo de zero"
     },
     "empty": {
       "title": "Ainda não há meses para comparar",

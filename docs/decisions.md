@@ -1725,6 +1725,8 @@ Entrou, Saiu, Guardou and Sobrou over the window (#187), from
   that stacked. The mockup draws only its 1320px frame. Totals fit down to
   360px up to seven digits in reais, minus included; past that the display
   figure has no smaller size to fall back to.
+- **A shortfall the figure rounds away is said in words** to a screen reader,
+  "R$ 0, just below zero", where the eye has the amber and the icon.
 - **The change against the previous month is not on them yet.** The mockup
   draws it as a badge under each figure; it is card #182.
 

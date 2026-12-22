@@ -2,8 +2,9 @@ import { ArrowDownLeft, ArrowUpRight, CircleAlert, PiggyBank, Wallet } from 'luc
 import type { ReactNode } from 'react'
 import { useTranslations } from 'use-intl'
 import { MoneyText } from '@/components/data-display/MoneyText'
-import type { Cents } from '@/domain/money'
+import { ZERO_CENTS, type Cents } from '@/domain/money'
 import type { MonthSummary } from '@/domain/totals'
+import { useFormatters } from '@/i18n/formatters'
 import { cn } from '@/lib/utils'
 
 type WindowSummaryTilesProps = {
@@ -18,7 +19,8 @@ type WindowSummaryTilesProps = {
  * are its context. Whole units, as the mockup draws them.
  *
  * Sobrou below zero is amber with an alert icon, as in the month summary
- * (`docs/decisions.md`, "The Painel's four tiles").
+ * (`docs/decisions.md`, "The Painel's four tiles"). Short by less than the
+ * figure shows, it reads as zero, so the amber is also said in words.
  *
  * One row from 1200px up, where a tile with a long figure takes more of the
  * row and the last one wraps if they still do not fit; two by two from 960px,
@@ -26,7 +28,9 @@ type WindowSummaryTilesProps = {
  */
 export function WindowSummaryTiles({ summary }: WindowSummaryTilesProps) {
   const t = useTranslations('dashboard.totals')
+  const format = useFormatters()
   const short = summary.netBalance < 0
+  const readsAsZero = format.currencyWhole(summary.netBalance) === format.currencyWhole(ZERO_CENTS)
 
   return (
     <dl
@@ -59,6 +63,7 @@ export function WindowSummaryTiles({ summary }: WindowSummaryTilesProps) {
         value={summary.netBalance}
         hero
         attention={short}
+        note={short && readsAsZero ? t('justBelowZero') : undefined}
         testId="dashboard-total-net-balance"
       />
     </dl>
@@ -73,10 +78,12 @@ type TileProps = {
   hero?: boolean
   /** The solid amber pair, for a figure below zero. */
   attention?: boolean
+  /** What the figure does not say, for a screen reader. */
+  note?: string | undefined
   testId: string
 }
 
-function Tile({ icon, label, value, hero = false, attention = false, testId }: TileProps) {
+function Tile({ icon, label, value, hero = false, attention = false, note, testId }: TileProps) {
   return (
     <div
       data-testid={testId}
@@ -106,6 +113,7 @@ function Tile({ icon, label, value, hero = false, attention = false, testId }: T
         )}
       >
         <MoneyText value={value} whole />
+        {note === undefined ? null : <span className="sr-only">{` ${note}`}</span>}
       </dd>
     </div>
   )

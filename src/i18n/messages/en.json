@@ -279,7 +279,8 @@
       "income": "Came in",
       "expenses": "Spent",
       "savings": "Saved",
-      "netBalance": "Left over"
+      "netBalance": "Left over",
+      "justBelowZero": "just below zero"
     },
     "empty": {
       "title": "No months to compare yet",

@@ -165,14 +165,14 @@ describe('/dashboard', () => {
 
       spend(1_100_000)
       const { unmount } = await renderRoute('/dashboard')
-      expect(total('net-balance')).toHaveTextContent('R$0')
+      expect(total('net-balance')).toHaveTextContent(/^Left overR\$0$/)
       expect(total('net-balance')).toHaveAttribute('data-attention', 'false')
       unmount()
 
       // Short by less than the figure shows: the sign is the cents', not the text's.
       spend(1_100_030)
       const cent = await renderRoute('/dashboard')
-      expect(total('net-balance')).toHaveTextContent(/^Left overR\$0$/)
+      expect(total('net-balance')).toHaveTextContent(/^Left overR\$0 just below zero$/)
       expect(total('net-balance')).toHaveAttribute('data-attention', 'true')
       cent.unmount()
 
