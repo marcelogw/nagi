@@ -458,6 +458,23 @@ describe('/dashboard', () => {
       ])
     })
 
+    it('tells the two lines apart by a dash as well as by hue, in the legend too', async () => {
+      await renderRoute('/dashboard')
+      const dash = (element: Element) => element.getAttribute('stroke-dasharray')
+      expect(dash(screen.getByTestId('savings-line-savings'))).toBeNull()
+      const leftOver = dash(screen.getByTestId('savings-line-netBalance'))
+      expect(leftOver).not.toBeNull()
+
+      const legend = [...card().querySelectorAll('li')].map((item) => [
+        item.textContent,
+        dash(item.querySelector('line')!),
+      ])
+      expect(legend).toEqual([
+        ['Saved', null],
+        ['Left over', leftOver],
+      ])
+    })
+
     it('marks each month with a hollow dot and the last with a larger, filled one', async () => {
       await renderRoute('/dashboard')
       const dots = screen.getAllByTestId('savings-dot-netBalance')

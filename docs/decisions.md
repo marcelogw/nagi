@@ -1786,13 +1786,13 @@ _2026-12-22 · to confirm with the maintainer_
   named, as under the bars.
 - **The amounts** are a tooltip per month, with both figures, and a table for a
   screen reader. Touch has none, as with the bars.
-- **The colours are the mockup's, and in dark they are close**: ΔE 10.1 between
-  `--primary` and `--success` (OKLab ×100, where the bars' floor is 15), and
-  the same lightness. In light it is 20.7, but Sobrou's line is 2.25:1 on the
-  surface. The lines cross, so the legend's hue is what names them; the tooltip
-  and the table carry the figures, and touch has neither. A cue besides hue (a
-  dashed line, a name at each line's end) is not designed: this is the open
-  question here.
+- **Sobrou's line is dashed**, in both themes, and the legend shows each line
+  as it is drawn. The mockup has two solid lines, but in dark `--primary` and
+  `--success` are ΔE 10.1 apart (OKLab ×100, where the bars' floor is 15) at
+  the same lightness, the lines cross, and hue was all that named them. In
+  light they are 20.7 apart, with Sobrou's line at 2.25:1 on the surface. A
+  name at each line's end was the other way; it needs room the phone's plot
+  does not have.
 - **The lines are uncovered from left to right** instead of drawn by their dash:
   a stroke that keeps its width while the plot stretches cannot be measured in
   dashes.

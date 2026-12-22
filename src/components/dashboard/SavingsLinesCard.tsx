@@ -16,24 +16,33 @@ const LAST_DOT_RADIUS = 4
 const LINE_DELAY_MS = 120
 const DOTS_DELAY_MS = 300
 
+/**
+ * Sobrou's dash and gap, in pixels: hue alone does not tell the two lines apart
+ * in dark. The round caps give each dash the stroke's width back out of its gap.
+ */
+const NET_BALANCE_DASH = '6 6'
+
 /** The two lines, in the order they are drawn and named. */
 const SERIES = [
   {
     id: 'savings',
     stroke: 'stroke-primary',
     fill: 'fill-primary',
+    dash: undefined,
     of: (month) => month.savings,
   },
   {
     id: 'netBalance',
     stroke: 'stroke-success',
     fill: 'fill-success',
+    dash: NET_BALANCE_DASH,
     of: (month) => month.netBalance,
   },
 ] as const satisfies readonly {
   id: string
   stroke: string
   fill: string
+  dash: string | undefined
   of: (month: MonthlySummary) => Cents
 }[]
 
@@ -44,9 +53,9 @@ type SavingsLinesCardProps = {
 
 /**
  * "Guardou e sobrou no período" — what was put away and what was left over,
- * month by month, as two lines (`ui-kit/painel.card.html`). Sobrou can close
- * below zero, and its line then crosses the zero line (`docs/decisions.md`,
- * "The Painel's two lines").
+ * month by month, as two lines (`ui-kit/painel.card.html`). Sobrou is dashed,
+ * and can close below zero, where its line crosses the zero line
+ * (`docs/decisions.md`, "The Painel's two lines").
  *
  * The plot is as wide as its card: everything across it is a percentage, so
  * the strokes, dots and text keep their size and nothing is measured. A screen
@@ -82,10 +91,20 @@ export function SavingsLinesCard({ months }: SavingsLinesCardProps) {
           aria-hidden
           className="flex shrink-0 flex-wrap gap-x-4 gap-y-1 text-caption text-foreground-muted"
         >
-          {series.map(({ id, fill, label }) => (
+          {series.map(({ id, stroke, dash, label }) => (
             <li key={id} className="flex items-center gap-1.5">
-              <svg viewBox="0 0 9 9" className="size-2.25">
-                <circle cx="4.5" cy="4.5" r="4.5" className={fill} />
+              {/* The line itself, so the dash is named and not only the hue. */}
+              <svg viewBox="0 0 24 9" className="h-2.25 w-6">
+                <line
+                  x1="2"
+                  x2="22"
+                  y1="4.5"
+                  y2="4.5"
+                  strokeWidth="2.5"
+                  strokeLinecap="round"
+                  strokeDasharray={dash}
+                  className={stroke}
+                />
               </svg>
               {label}
             </li>
@@ -121,7 +140,7 @@ export function SavingsLinesCard({ months }: SavingsLinesCardProps) {
             </svg>
             {/* Keyed by its months: another window draws itself in again. */}
             <div key={`${months.at(0)?.month}/${months.length}`}>
-              {series.map(({ id, stroke, fill, of }, position) => (
+              {series.map(({ id, stroke, fill, dash, of }, position) => (
                 <div key={id}>
                   <svg
                     viewBox="0 0 100 100"
@@ -135,6 +154,7 @@ export function SavingsLinesCard({ months }: SavingsLinesCardProps) {
                         .join(' ')}
                       fill="none"
                       strokeWidth="2.5"
+                      strokeDasharray={dash}
                       strokeLinecap="round"
                       strokeLinejoin="round"
                       vectorEffect="non-scaling-stroke"
