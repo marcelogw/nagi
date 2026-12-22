@@ -33,4 +33,17 @@ describe('MoneyText', () => {
 
     expect(container).toHaveTextContent('R$ 4.280,50')
   })
+
+  it('rounds to whole units when asked, with no minus on zero', () => {
+    const { container, rerender } = render(<MoneyText value={cents(5461750)} whole />, {
+      locale: 'pt-BR',
+    })
+    expect(container.textContent).toBe('R$\u00a054.618')
+
+    rerender(<MoneyText value={cents(-128050)} whole />)
+    expect(container.textContent).toBe('-R$\u00a01.281')
+
+    rerender(<MoneyText value={cents(-30)} whole />)
+    expect(container.textContent).toBe('R$\u00a00')
+  })
 })

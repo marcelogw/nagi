@@ -8,11 +8,20 @@ export type MoneyTone = 'income' | 'expense' | 'savings'
 type MoneyTextProps = {
   /** Integer cents. Never a float and never a pre-formatted string. */
   value: Cents
-  /** Always show the sign, so an income reads `+` rather than merely lacking a `−`. */
-  signed?: boolean
   /** What the amount *is*, which is what decides its colour. */
   tone?: MoneyTone
-}
+} & (
+  | {
+      /** Always show the sign, so an income reads `+` rather than merely lacking a `−`. */
+      signed?: boolean
+      whole?: false
+    }
+  | {
+      /** Round to whole units, with no cents: a total read at a glance, not an entry to check. */
+      whole: true
+      signed?: never
+    }
+)
 
 /**
  * An amount, rendered.
@@ -37,9 +46,11 @@ type MoneyTextProps = {
  * never `--expense`: that token is a data-viz slate for fills, unreadable as
  * text. Red on a grocery bill would turn ordinary spending into an error.
  */
-export function MoneyText({ value, signed = false, tone }: MoneyTextProps) {
+export function MoneyText({ value, signed = false, whole = false, tone }: MoneyTextProps) {
   const format = useFormatters()
-  const { main, fraction, trailing } = format.currencyParts(value, { signed })
+  const { main, fraction, trailing } = whole
+    ? { main: format.currencyWhole(value), fraction: '', trailing: '' }
+    : format.currencyParts(value, { signed })
 
   return (
     <span

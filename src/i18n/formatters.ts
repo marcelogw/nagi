@@ -47,6 +47,14 @@ export function useFormatters() {
         currency,
         signDisplay: 'always',
       }),
+      // No cents, and no minus on what rounds to zero.
+      whole: new Intl.NumberFormat(locale, {
+        style: 'currency',
+        currency,
+        minimumFractionDigits: 0,
+        maximumFractionDigits: 0,
+        signDisplay: 'negative',
+      }),
       plain,
       decimalSeparator: (plain.formatToParts(1.5).find((part) => part.type === 'decimal')?.value ??
         '.') as DecimalSeparator,
@@ -107,6 +115,9 @@ export function useFormatters() {
         trailing: join(parts.slice(lastFraction + 1)),
       }
     },
+
+    /** The amount rounded to whole units — `R$ 54.617` — for a total read at a glance. */
+    currencyWhole: (cents: number) => intl.whole.format(cents / 100),
 
     /** An amount as an amount field edits it — `1.234,50`, no symbol. */
     amountInput: (cents: number) => intl.plain.format(cents / 100),
