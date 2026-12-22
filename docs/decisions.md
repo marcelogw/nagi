@@ -1591,13 +1591,37 @@ _2026-12-21 · Sobrou below zero settled by the maintainer 2026-12-21 · the res
   whole, and four zeros would say nothing it does not.
 - **The rail.** 322px on `--surface-subtle` behind a divider, bled to the
   edges of the content area as the anchor runs it to the window's. Only the
-  summary sits in it: "Para onde foi o dinheiro" belongs to the charts.
+  summary and "Para onde foi o dinheiro" sit in it.
 - **The rail starts at 1200px** (`--breakpoint-rail`), not at 960px. At
   960px it would leave each column about 170px and cut the amounts; between
   the two the summary is the top card, in its wide dress. The anchor is drawn
   at 1320px and defines nothing narrower. The rail scrolls with the page
   (the anchor scrolls it on its own), and the `responsivo` "Neste
   dispositivo" badge is not drawn.
+
+### Where the month's money went
+
+_2026-12-21 · to confirm with the maintainer_
+
+"Para onde foi o dinheiro" (`ui-kit/visao-mensal.card.html`, the right rail's
+second card), from `spendingBreakdown` in `domain/monthly-view.ts` (card #184):
+
+- **Installments are one line.** Every plan's month adds to a single
+  "Installments" / "Parcelas" line, whatever category the plan carries — never
+  "Other" (P-10). A card purchase paid at once stays with its category, and so
+  does a rule's month. The mockup's "Cartão" bar is not built: a card is how
+  something was paid, and its purchases have categories.
+- **The lines add up to Saiu.** Each expense row is in exactly one line, and
+  each line is summed by `domain/totals.ts`.
+- **Bars.** Scaled to the largest line and painted in the category's own
+  colour, as the anchor draws them. Installments and the system category have
+  no colour of their own and take the neutral `--expense-strong`.
+- **Five lines, then "See all N →"**, which lists the rest in place, as a
+  column's group does. The mockup's "Ver todas as categorias →" shows always
+  and says nothing of where it leads; here it shows only when lines are hidden.
+- **Below 1200px the card comes after the columns.** `responsivo.card.html`
+  does not draw it: the summary answers first, then the lists, then the chart.
+- **Nothing spent, no card.** The Despesas column already says so.
 
 ### The month-over-month change belongs to the Painel
 
