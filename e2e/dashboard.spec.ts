@@ -13,7 +13,7 @@ const TODAY = new Date(2026, 6, 16, 10, 0)
 async function seedRule(
   page: Page,
   startMonth: string,
-  { kind = 'expense', amount = 180000 }: { kind?: 'income' | 'expense'; amount?: number } = {},
+  { amount = 180000, income }: { amount?: number; income?: number } = {},
 ) {
   await page.goto('/dashboard')
   await expect(page.getByTestId('dashboard-screen')).toBeVisible()
@@ -25,12 +25,24 @@ async function seedRule(
       recurrences: [
         {
           id: 'rent',
-          kind,
+          kind: 'expense',
           startMonth,
           endMonth: null,
           template: { name: 'Rent', day: 5, amount, categoryId: 'housing' },
           exceptions: {},
         },
+        ...(income === undefined
+          ? []
+          : [
+              {
+                id: 'salary',
+                kind: 'income',
+                startMonth,
+                endMonth: null,
+                template: { name: 'Salary', day: 5, amount: income, categoryId: 'other-income' },
+                exceptions: {},
+              },
+            ]),
       ],
       horizon: '2026-12',
     },
@@ -113,17 +125,29 @@ test('the totals follow the window, and an amber Sobrou says so', async ({ page 
   await expect(page.getByTestId('dashboard-total-expenses')).toContainText('3,600')
 })
 
-for (const width of [360, 960, 1200]) {
-  test(`seven-digit totals fit their tiles at ${width}px`, async ({ page }) => {
+for (const { width, amount, income, rows } of [
+  { width: 360, amount: 123_456_700, rows: 4 },
+  { width: 960, amount: 123_456_700, rows: 2 },
+  { width: 1200, amount: 1_234_500, rows: 1 },
+  // Too long for one row: the last tile wraps.
+  { width: 1200, amount: 3_703_701_000, income: 1_234_567_000, rows: 2 },
+]) {
+  test(`totals of ${amount} a month fit in ${rows} row(s) at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 800 })
-    await seedRule(page, '2025-01', { kind: 'income', amount: 123_456_700 })
-    await expect(page.getByTestId('dashboard-total-income')).toContainText('7,407,402')
+    // Spending past the income: Sobrou is negative, the longest figure there is.
+    await seedRule(page, '2025-01', { amount, income })
+    const tiles = page.getByTestId('dashboard-totals').locator('> div')
+    await expect(tiles).toHaveCount(4)
 
-    const overflowing = await page
-      .getByTestId('dashboard-totals')
-      .locator('> div')
-      .evaluateAll((tiles) => tiles.filter((tile) => tile.scrollWidth > tile.clientWidth).length)
-    expect(overflowing).toBe(0)
+    const tops = await tiles.evaluateAll((all) =>
+      all.map((tile) => Math.round(tile.getBoundingClientRect().top)),
+    )
+    expect(new Set(tops).size).toBe(rows)
+    // The figure's own box, so running into the tile's padding counts too.
+    const clipped = await tiles
+      .locator('dd')
+      .evaluateAll((all) => all.filter((figure) => figure.scrollWidth > figure.clientWidth).length)
+    expect(clipped).toBe(0)
     const sideways = await page.evaluate(
       () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
     )

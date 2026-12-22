@@ -1719,10 +1719,12 @@ Entrou, Saiu, Guardou and Sobrou over the window (#187), from
 - **Whole units, as drawn.** Each total is rounded on its own from its cents,
   so the four can look one unit apart from adding up. The cents are in the
   monthly view.
-- **A long figure never clips.** From 1200px up the tiles share one row and one
-  with a longer figure takes more of it, as the mockup's flex row does; when
-  they still do not fit, the last wraps. From 960px they are two by two, and
-  below that stacked. The mockup draws only its 1320px frame.
+- **Three layouts.** From 1200px up the tiles share one row and one with a
+  longer figure takes more of it, as the mockup's flex row does; when they
+  still do not fit, the last wraps. From 960px they are two by two, and below
+  that stacked. The mockup draws only its 1320px frame. Totals fit down to
+  360px up to seven digits in reais, minus included; past that the display
+  figure has no smaller size to fall back to.
 - **The change against the previous month is not on them yet.** The mockup
   draws it as a badge under each figure; it is card #182.
 
