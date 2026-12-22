@@ -54,6 +54,8 @@ a new catalogue plus a registry entry and changes nothing in this file.
 | description | `description` — optional detail on an entry, read in its info panel and by search |
 | monthly view | route `/months/$month`, destination id `months` |
 | dashboard | route `/dashboard`, destination id `dashboard` |
+| backup | `Snapshot` — everything the app holds except the settings, as one JSON file the user keeps. `lastExportedAt` is when this device last wrote one |
+| export · import | `exportBackup`, `importBackup` — writing that file, and replacing what is on the device with one |
 | profile | destination id `profile`, route `/settings` |
 
 `income − expenses − savings = net balance`. Savings are subtracted rather than

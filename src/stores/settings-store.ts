@@ -1,6 +1,7 @@
 import { create } from 'zustand'
 import { createJSONStorage, persist } from 'zustand/middleware'
 import { immer } from 'zustand/middleware/immer'
+import type { Timestamp } from '@/domain/date'
 import { detectLocale, type Locale } from '@/i18n/locales'
 import type { Theme } from '@/lib/theme'
 
@@ -25,6 +26,13 @@ interface SettingsState {
   setLocale: (locale: Locale) => void
   setCurrency: (currency: string) => void
   setTheme: (theme: Theme) => void
+  /**
+   * When this device last wrote a backup file, or `null` if it never has. Here
+   * rather than in the ledger: it is about the device, and a backup that
+   * carried it would restore another device's answer.
+   */
+  lastExportedAt: Timestamp | null
+  setLastExportedAt: (at: Timestamp) => void
 }
 
 export const useSettingsStore = create<SettingsState>()(
@@ -48,6 +56,11 @@ export const useSettingsStore = create<SettingsState>()(
       setTheme: (theme) =>
         set((state) => {
           state.theme = theme
+        }),
+      lastExportedAt: null,
+      setLastExportedAt: (at) =>
+        set((state) => {
+          state.lastExportedAt = at
         }),
     })),
     {
