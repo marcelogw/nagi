@@ -280,7 +280,8 @@
       "expenses": "Spent",
       "savings": "Saved",
       "netBalance": "Left over",
-      "justBelowZero": "just below zero"
+      "justBelowZero": "just below zero",
+      "change": "{change} vs. previous month"
     },
     "monthlyBars": {
       "title": "Income, expenses and savings",

@@ -126,6 +126,28 @@ describe('format.amountCompact', () => {
   })
 })
 
+describe('format.percentChange and format.currencyWholeChange', () => {
+  function Change({ whole, cents }: { whole: number; cents: number }) {
+    const format = useFormatters()
+    return (
+      <output>{`${format.percentChange(whole)} | ${format.currencyWholeChange(cents)}`}</output>
+    )
+  }
+
+  it.each([
+    [12, 50_000, '+12% | +R$500', '+12% | +R$ 500'],
+    [-8, -123_456, '-8% | -R$1,235', '-8% | -R$ 1.235'],
+    [0, -49, '0% | R$0', '0% | R$ 0'],
+  ])('signs a change of %i%% and %i cents, but not a zero', (whole, cents, en, pt) => {
+    useSettingsStore.setState({ currency: 'BRL' })
+    const { unmount } = render(<Change whole={whole} cents={cents} />)
+    expect(formatted()).toHaveTextContent(en)
+    unmount()
+    render(<Change whole={whole} cents={cents} />, { locale: 'pt-BR' })
+    expect(formatted()).toHaveTextContent(pt)
+  })
+})
+
 describe('format.month', () => {
   it('names the month the string actually denotes', () => {
     // The regression guard, and it only bites because the suite runs in São

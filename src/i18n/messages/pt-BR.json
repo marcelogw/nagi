@@ -280,7 +280,8 @@
       "expenses": "Saiu",
       "savings": "Guardou",
       "netBalance": "Sobrou",
-      "justBelowZero": "pouco abaixo de zero"
+      "justBelowZero": "pouco abaixo de zero",
+      "change": "{change} vs. mês anterior"
     },
     "monthlyBars": {
       "title": "Renda, despesa e guardou",

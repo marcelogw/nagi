@@ -55,6 +55,14 @@ export function useFormatters() {
         maximumFractionDigits: 0,
         signDisplay: 'negative',
       }),
+      // A change, not an amount: a rise says so, and what rounds to zero has no sign.
+      wholeChange: new Intl.NumberFormat(locale, {
+        style: 'currency',
+        currency,
+        minimumFractionDigits: 0,
+        maximumFractionDigits: 0,
+        signDisplay: 'exceptZero',
+      }),
       // Two digits: an axis step is never finer than a quarter of its magnitude.
       compact: new Intl.NumberFormat(locale, { notation: 'compact', maximumFractionDigits: 2 }),
       plain,
@@ -120,6 +128,9 @@ export function useFormatters() {
 
     /** The amount rounded to whole units — `R$ 54.617` — for a total read at a glance. */
     currencyWhole: (cents: number) => intl.whole.format(cents / 100),
+
+    /** A difference between two amounts, in whole units with its sign — `+R$ 500`. */
+    currencyWholeChange: (cents: number) => intl.wholeChange.format(cents / 100),
 
     /**
      * An amount on a chart's axis — `2.5K`, `2,5 mil` — as short as the locale
@@ -215,6 +226,14 @@ export function useFormatters() {
      */
     percent: (whole: number) =>
       format.number(whole / 100, { style: 'percent', maximumFractionDigits: 0 }),
+
+    /** A change as a whole percent with its sign — `+12%`, `-8%`, `0%`. Already rounded, as above. */
+    percentChange: (whole: number) =>
+      format.number(whole / 100, {
+        style: 'percent',
+        maximumFractionDigits: 0,
+        signDisplay: 'exceptZero',
+      }),
 
     /** Words joined as the locale lists them — `name and day`, `nome e dia`. */
     list: (items: readonly string[]) => format.list(items, { type: 'conjunction' }),

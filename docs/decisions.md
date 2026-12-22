@@ -1727,8 +1727,16 @@ Entrou, Saiu, Guardou and Sobrou over the window (#187), from
   figure has no smaller size to fall back to.
 - **A shortfall the figure rounds away is said in words** to a screen reader,
   "R$ 0, just below zero", where the eye has the amber and the icon.
-- **The change against the previous month is not on them yet.** The mockup
-  draws it as a badge under each figure; it is card #182.
+- **The change against the previous month is a badge under each figure**
+  (#182), in the tile's own colours as drawn, whichever way it went: it never
+  turns red, and a fall in Entrou stays teal. It compares the last two months,
+  while the figure above it is the whole window.
+- **Where the badge is not drawn:** from zero to something it gives the
+  difference in money, "+R$ 500", because there is no percentage. A change that
+  rounds to zero reads "0%" with no sign and no arrow, where the mockup prints
+  "+0%" with one pointing up. With one month alone there is no badge. On the
+  amber Sobrou it is plain text in the tile's own colour, since amber has no
+  tint.
 
 ### The Painel's monthly bars
 

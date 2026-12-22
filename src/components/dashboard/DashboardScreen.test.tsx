@@ -114,6 +114,8 @@ describe('/dashboard', () => {
   describe('the totals', () => {
     const cents = (value: number) => value as Cents
     const total = (name: string) => screen.getByTestId(`dashboard-total-${name}`)
+    const figure = (name: string) => within(total(name)).getAllByRole('definition')[0]
+    const change = (name: string) => within(total(name)).getAllByRole('definition')[1]
 
     beforeEach(() => {
       const june = m('2026-06')
@@ -135,10 +137,11 @@ describe('/dashboard', () => {
     it('adds up every month of the window, in whole units', async () => {
       await renderRoute('/dashboard')
 
-      expect(total('income')).toHaveTextContent(/^Came inR\$12,000$/)
-      expect(total('expenses')).toHaveTextContent(/^SpentR\$4,500$/)
-      expect(total('savings')).toHaveTextContent(/^SavedR\$1,000$/)
-      expect(total('net-balance')).toHaveTextContent(/^Left overR\$6,500$/)
+      expect(within(total('income')).getByRole('term')).toHaveTextContent('Came in')
+      expect(figure('income')).toHaveTextContent(/^R\$12,000$/)
+      expect(figure('expenses')).toHaveTextContent(/^R\$4,500$/)
+      expect(figure('savings')).toHaveTextContent(/^R\$1,000$/)
+      expect(figure('net-balance')).toHaveTextContent(/^R\$6,500$/)
       expect(total('net-balance')).toHaveAttribute('data-attention', 'false')
     })
 
@@ -165,14 +168,14 @@ describe('/dashboard', () => {
 
       spend(1_100_000)
       const { unmount } = await renderRoute('/dashboard')
-      expect(total('net-balance')).toHaveTextContent(/^Left overR\$0$/)
+      expect(figure('net-balance')).toHaveTextContent(/^R\$0$/)
       expect(total('net-balance')).toHaveAttribute('data-attention', 'false')
       unmount()
 
       // Short by less than the figure shows: the sign is the cents', not the text's.
       spend(1_100_030)
       const cent = await renderRoute('/dashboard')
-      expect(total('net-balance')).toHaveTextContent(/^Left overR\$0 just below zero$/)
+      expect(figure('net-balance')).toHaveTextContent(/^R\$0 just below zero$/)
       expect(total('net-balance')).toHaveAttribute('data-attention', 'true')
       cent.unmount()
 
@@ -180,6 +183,57 @@ describe('/dashboard', () => {
       await renderRoute('/dashboard')
       expect(total('net-balance')).toHaveTextContent('-R$2,000')
       expect(total('net-balance')).toHaveAttribute('data-attention', 'true')
+    })
+
+    it('says how the last month moved from the one before, whatever the window', async () => {
+      await renderRoute('/dashboard')
+      expect(change('income')).toHaveTextContent(/^\+40% vs\. previous month$/)
+      // Nothing was spent in June, so there is no percent: the money is the change.
+      expect(change('expenses')).toHaveTextContent(/^\+R\$4,500 vs\. previous month$/)
+      expect(change('savings')).toHaveTextContent(/^-100% vs\. previous month$/)
+      expect(change('net-balance')).toHaveTextContent(/^-38% vs\. previous month$/)
+      const arrow = (name: string) => change(name)!.querySelector('svg')
+      expect(arrow('income')).toHaveClass('lucide-trending-up')
+      expect(arrow('savings')).toHaveClass('lucide-trending-down')
+    })
+
+    it('reads 0% with no arrow for no change, from zero to zero too', async () => {
+      useLedgerStore.setState({
+        recurrences: [makeRecurrence({ startMonth: m('2025-01') })],
+        incomes: {},
+        expenses: {},
+        savingsEntries: {},
+      })
+      await renderRoute('/dashboard')
+      for (const name of ['income', 'expenses', 'savings', 'net-balance']) {
+        expect(change(name)).toHaveTextContent(/^0% vs\. previous month$/)
+        expect(change(name)!.querySelector('svg')).toBeNull()
+      }
+    })
+
+    it('says nothing of a change with one month alone', async () => {
+      useLedgerStore.setState({ recurrences: [makeRecurrence({ startMonth: m('2026-07') })] })
+      useLedgerStore.setState({ incomes: {}, expenses: {}, savingsEntries: {} })
+      await renderRoute('/dashboard')
+      expect(change('expenses')).toBeUndefined()
+    })
+
+    it('keeps a badge in its tile’s colours whichever way it went, and off the amber', async () => {
+      const july = m('2026-07')
+      const { unmount } = await renderRoute('/dashboard')
+      const badge = (name: string) => change(name)!.firstElementChild
+      expect(badge('savings')).toHaveClass('bg-primary-tint', 'text-primary-text')
+      expect(badge('expenses')).toHaveClass('bg-surface-muted', 'text-foreground-muted')
+      expect(badge('net-balance')).toHaveClass('bg-success-tint', 'text-success-text')
+      unmount()
+
+      useLedgerStore.setState({
+        expenses: { [july]: [makeExpense({ month: july, amount: cents(1_300_000) })] },
+      })
+      await renderRoute('/dashboard')
+      expect(total('net-balance')).toHaveAttribute('data-attention', 'true')
+      expect(change('net-balance')).toHaveTextContent('-250% vs. previous month')
+      expect(badge('net-balance')?.className).not.toMatch(/bg-|text-success/)
     })
 
     it('leaves a window with no entries to its empty state', async () => {
@@ -333,6 +387,7 @@ describe('/dashboard', () => {
         .getAllByRole('term')
         .map((term) => term.textContent),
     ).toEqual(['Entrou', 'Saiu', 'Guardou', 'Sobrou'])
+    expect(screen.getByTestId('dashboard-total-expenses')).toHaveTextContent('0% vs. mês anterior')
     const bars = screen.getByRole('table', { name: 'Renda, despesa e guardou' })
     expect(within(bars).getByRole('columnheader', { name: 'Guardou + sobrou' })).toBeInTheDocument()
     expect(within(bars).getByRole('rowheader', { name: 'julho de 2026' })).toBeInTheDocument()

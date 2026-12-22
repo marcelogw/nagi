@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button'
 import {
   ANALYTICS_WINDOWS,
   DEFAULT_ANALYTICS_WINDOW,
+  latestChange,
   monthlySummaries,
   windowSummary,
   type AnalyticsWindow,
@@ -104,7 +105,7 @@ export function DashboardScreen({ window, onWindowChange }: DashboardScreenProps
 
       {columns.some(hasRows) ? (
         <>
-          <WindowSummaryTiles summary={windowSummary(months)} />
+          <WindowSummaryTiles summary={windowSummary(months)} change={latestChange(months)} />
           <MonthlyBarsCard months={months} />
         </>
       ) : (
