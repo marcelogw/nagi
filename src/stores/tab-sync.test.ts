@@ -70,6 +70,12 @@ describe('tab-sync', () => {
     ])
     await vi.waitFor(() => expect(heard).toHaveBeenCalledWith(['a', 'b']))
 
+    useLedgerStore.getState().createEntry('income', income('Here'))
+    // Two writes: the reset before each test, and this one.
+    await vi.waitFor(() =>
+      expect(heard.mock.calls.flat(2)).toEqual(['nagi-ledger', 'a', 'b', 'nagi-ledger']),
+    )
+
     heard.mockClear()
     await writeElsewhere('Elsewhere')
     await vi.waitFor(() => expect(names()).toEqual(['Elsewhere']))

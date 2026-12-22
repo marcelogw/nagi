@@ -17,6 +17,7 @@ import {
 import { newId, type Uuid } from '@/domain/ids'
 import {
   applyInstallmentChanges,
+  InstallmentNotFoundError,
   type InstallmentChanges,
   type InstallmentDraft,
 } from '@/domain/installments'
@@ -78,6 +79,9 @@ export const usePlanningStore = create<PlanningState>()(
       },
 
       updateInstallment: (id, changes) => {
+        if (!get().installments.some((installment) => installment.id === id)) {
+          throw new InstallmentNotFoundError(id)
+        }
         set((state) => {
           state.installments = state.installments.map((installment) =>
             installment.id === id ? applyInstallmentChanges(installment, changes) : installment,

@@ -199,7 +199,7 @@ test('an import in one tab survives an edit in another left open', async ({ page
 
   // Undo here would take the other tab's entry with it, so it declines.
   await page.getByTestId('toast').getByRole('button', { name: 'Undo' }).click()
-  await page.waitForTimeout(300)
+  await expect(page.getByText('The import was not undone')).toBeVisible()
   expect(await names()).toEqual(['Salário de julho', 'Refund'])
 })
 

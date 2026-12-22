@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { act } from '@testing-library/react'
 import type { IsoDate } from '@/domain/date'
 import type { Goal, SavingsEntry } from '@/domain/entities'
 import type { Uuid } from '@/domain/ids'
@@ -450,6 +451,24 @@ describe('GoalsScreen', () => {
       expect(screen.getByRole('dialog')).toHaveTextContent(copy.errors.amountRequired)
       expect(screen.getByTestId('contribution-amount')).toHaveFocus()
       expect(useLedgerStore.getState().savingsEntries[m('2026-07')]).toHaveLength(1)
+    })
+
+    it('saves nothing for a goal another tab deleted while the form was open', async () => {
+      const { user } = render(<GoalsScreen />)
+      await user.click(
+        within(screen.getByTestId('goal-card-reserve')).getByRole('button', { name: /^save$/i }),
+      )
+      await user.click(screen.getByRole('button', { name: 'R$250.00' }))
+      const before = useLedgerStore.getState().savingsEntries
+      const { toasts } = useToastStore.getState()
+      act(() => {
+        usePlanningStore.setState({ goals: [] })
+      })
+      await user.click(screen.getByTestId('contribution-save'))
+
+      expect(screen.getByRole('dialog')).toBeInTheDocument()
+      expect(useLedgerStore.getState().savingsEntries).toBe(before)
+      expect(useToastStore.getState().toasts).toBe(toasts)
     })
 
     it('opens from the list row too', async () => {

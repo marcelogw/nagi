@@ -19,6 +19,7 @@ import type { GoalView } from '@/domain/goal-list'
 import { useFormatters } from '@/i18n/formatters'
 import { useCatalogStore } from '@/stores/catalog-store'
 import { useLedgerStore } from '@/stores/ledger-store'
+import { usePlanningStore } from '@/stores/planning-store'
 import { useToastStore } from '@/stores/toast-store'
 import { GoalTile } from './GoalTile'
 
@@ -186,6 +187,9 @@ function ContributionForm({
     // The date is read again at save time: a form left open past midnight saves today.
     const saved = validateContribution(values, goal, categories, today())
     if (!saved.ok) return
+    // Another tab may have deleted the goal since the form opened. Nothing is
+    // drawn to say so (`docs/decisions.md`, "Open tabs read again what another one writes").
+    if (!usePlanningStore.getState().goals.some(({ id }) => id === goal.id)) return
     savedRef.current = true
     createSavingsEntry(saved.draft)
     const amount = format.currency(saved.draft.amount)

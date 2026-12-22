@@ -1,6 +1,7 @@
 import { dateInMonth } from './date'
 import type { Installment, InstallmentOccurrence } from './entities'
 import type { Cents } from './money'
+import type { Uuid } from './ids'
 import { diffMonths, offset, type Month } from './month'
 
 /**
@@ -92,4 +93,12 @@ export function applyInstallmentChanges(
   const { description, ...next } = { ...installment, ...defined }
   const cleared = 'description' in changes && changes.description === undefined
   return cleared || description === undefined ? next : { ...next, description }
+}
+
+/** Thrown when no installment plan has the id an action names. */
+export class InstallmentNotFoundError extends Error {
+  constructor(id: Uuid) {
+    super(`Installment plan not found: ${id}`)
+    this.name = 'InstallmentNotFoundError'
+  }
 }

@@ -1871,15 +1871,16 @@ read those stores again. Settings do the same through the browser's own
   and it needs a screen nobody has drawn. Reading again needs none: the other
   tab simply shows the new data.
 - **What cannot be read again reloads the page.** The usual cause is a newer
-  version of Nagi in the other tab, and reloading brings it here. Data from a
+  version of Nagi in the other tab, and reloading brings it here; a form open at
+  that moment is lost. Data from a
   newer version is now refused when it is read; it used to be written back
   labelled as the older one.
 - **A few milliseconds are left open**, between a write in one tab and the read
-  in the other. One person cannot edit both in that time.
-- **An open form is not told.** Saving an entry that was deleted in another tab
-  stores nothing and leaves the form open without a message, since none is
-  drawn. A new entry can also be saved under a category or a card deleted in
-  another tab after its form opened.
+  in the other. An edit landing exactly there would still win over the import;
+  one person cannot edit both in that time.
+- **An open form is not told.** Saving over an entry, plan or goal that another
+  tab deleted, or with a card it deleted, stores nothing and leaves the form
+  open without a message, since none is drawn.
 
 ### Theme, language and currency on the settings screen
 

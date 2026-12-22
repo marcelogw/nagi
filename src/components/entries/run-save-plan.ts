@@ -5,14 +5,37 @@ import {
   type SavePlan,
 } from '@/domain/entry-form'
 import { applyInstallmentChanges, lastInstallmentMonth } from '@/domain/installments'
+import { CardNotFoundError } from '@/domain/creditCards'
+import type { CardId } from '@/domain/entities'
 import type { Month } from '@/domain/month'
 import type { Uuid } from '@/domain/ids'
 import { requireRule } from '@/domain/ledger'
+import { useCatalogStore } from '@/stores/catalog-store'
 import { useLedgerStore } from '@/stores/ledger-store'
 import { usePlanningStore } from '@/stores/planning-store'
 
 /** The scope question's answer: "Só <mês>" or "<mês> em diante". */
 export type EditScope = 'month' | 'onwards'
+
+/** The card a plan would write, on whichever part of it carries one. */
+function cardOf(plan: SavePlan): CardId | undefined {
+  const written =
+    'changes' in plan
+      ? plan.changes
+      : plan.action === 'editRule'
+        ? plan.template
+        : plan.action === 'createRule'
+          ? plan.draft.template
+          : plan.draft
+  return written !== null && 'cardId' in written ? written.cardId : undefined
+}
+
+/** Another tab may have deleted the card since the form opened. */
+function requireCard(id: CardId | undefined) {
+  if (id === undefined) return
+  const { creditCards } = useCatalogStore.getState()
+  if (!creditCards.some((card) => card.id === id)) throw new CardNotFoundError(id)
+}
 
 /**
  * Runs a save plan against the ledger store. `scope` is the scope question's
@@ -20,8 +43,10 @@ export type EditScope = 'month' | 'onwards'
  *
  * Each step is one store action, so a save is as many writes as it has steps.
  * They run back to back in one event handler: nothing renders between them.
+ * Throws before the first write when the plan's card is gone.
  */
 export function runSavePlan(plan: SavePlan, scope?: EditScope): void {
+  requireCard(cardOf(plan))
   const ledger = useLedgerStore.getState()
 
   switch (plan.action) {
