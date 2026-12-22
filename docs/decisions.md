@@ -1682,19 +1682,26 @@ open:
 
 - **The window is in the URL**, `/dashboard?window=quarter`, and "Semestre" is
   what no param means. A reload keeps it and a link carries it. Changing it
-  replaces the history entry, so Back leaves the screen. It takes the place of
+  replaces the history entry, so Back leaves the screen. Unlike the /goals filter it changes what the
+  screen is about, not how it is laid out. The navigation links carry no
+  window, so coming back through them opens on "Semestre" again. It takes the place of
   the `year` param: the design has no period navigator, and nothing read it.
 - **The subtitle says the months actually compared**, so with two months of
   data "Ano" reads as those two. The year is said once, or on both ends when
-  the window crosses January.
+  the window crosses January. With a
+  single month of data every window shows that month, and all four stay.
 - **With nothing recorded up to this month, the control is hidden** and the
   empty state stands alone, as on /goals. Entries that only start in a later
   month are still nothing to compare.
 - **A window with no entries keeps the control** and says so: a longer
-  window may reach some.
+  window may reach some. It is the same coral empty state, as /goals shows
+  for a filter with no matches.
 - **The empty state's action goes to the current month**, where entries are
   made. The mockup draws no empty state for this screen; this is the shared
   `EmptyState`, coral as for any empty collection.
+- **/dashboard is a lazy chunk although `/` lands on it**, as "Screens past the
+  month load on the way to them" planned: opening the app waits for one more
+  chunk, 1.1 KB today.
 - **Below 960px the control goes under the title**, full width, as the other
   screens' heads stack. `responsivo.card.html` does not draw the Painel.
 

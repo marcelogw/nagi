@@ -96,7 +96,8 @@ const monthRoute = createRoute({
 // carries; every other screen arrives as its own chunk when it is navigated to,
 // and the router waits for it before rendering, so nothing flashes. A new
 // screen joins this list rather than the first download — `check:bundle`
-// budgets the two separately.
+// budgets the two separately. The dashboard is one of them although `/` lands
+// on it: opening the app there waits for one more, small chunk.
 const dashboardRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/dashboard',

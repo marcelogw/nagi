@@ -10,8 +10,7 @@ import { expect, test, type Page } from '@playwright/test'
  * final composited image at the target's bounding rect, ignoring stacking
  * order — masking `main` silently painted over the fixed tab bar too. Per
  * element sidesteps that, and also means no route the design system has
- * closed needs to exist for this to run (every route still renders
- * `RoutePlaceholder`, see #126/#127/#133) — nothing here reads `<main>`.
+ * closed needs to exist for this to run — nothing here reads `<main>`.
  *
  * Baselines are committed from a CI-equivalent Linux environment (Playwright's
  * own Docker image), not a local machine — font hinting/antialiasing differs

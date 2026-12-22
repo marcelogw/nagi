@@ -15,7 +15,7 @@ import { expect, test, type Page } from '@playwright/test'
 
 /** Which screen the router settled on, independent of copy and of the URL. */
 async function expectRoute(page: Page, route: string) {
-  // The screens built so far; the rest are still placeholders.
+  // The built screens this file visits; any other route is taken for a placeholder.
   const screens: Record<string, string> = {
     dashboard: 'dashboard-screen',
     month: 'monthly-view',

@@ -28,9 +28,15 @@ export function DashboardRoute() {
     <DashboardScreen
       window={window}
       // Replaced, not pushed: Back leaves the dashboard instead of walking
-      // through every window that was looked at.
+      // through every window that was looked at. The page stays where it was
+      // scrolled to: it is the same screen, over other months.
       onWindowChange={(next) =>
-        void navigate({ to: '/dashboard', search: { window: next }, replace: true })
+        void navigate({
+          to: '/dashboard',
+          search: { window: next },
+          replace: true,
+          resetScroll: false,
+        })
       }
     />
   )
