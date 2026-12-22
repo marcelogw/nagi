@@ -13,7 +13,7 @@ import { useNavigate, useParams } from '@tanstack/react-router'
 import { useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useTranslations } from 'use-intl'
-import { useDefaultCategoryLabels, categoryLabel } from '@/components/categories/categoryLabels'
+import { useCategoryDisplay } from '@/components/categories/categoryDisplay'
 import { ListRow } from '@/components/data-display/ListRow'
 import type { MoneyTone } from '@/components/data-display/MoneyText'
 import { DeleteEntryDialog } from '@/components/entries/DeleteEntryDialog'
@@ -21,7 +21,7 @@ import { EntryFormDialog } from '@/components/entries/EntryFormDialog'
 import { useHeaderSlot } from '@/components/shell/header-slot'
 import { EmptyState } from '@/components/states/EmptyState'
 import { Button } from '@/components/ui/button'
-import type { CategoryId, Expense } from '@/domain/entities'
+import type { Expense } from '@/domain/entities'
 import type { EditTarget } from '@/domain/entry-form'
 import { rowFields, type MonthRow, type StoredEntry } from '@/domain/ledger'
 import type { Cents } from '@/domain/money'
@@ -39,7 +39,6 @@ import {
 import { useMonthRows, useMonthSavingsRows } from '@/hooks/use-month-rows'
 import { monthSummary } from '@/domain/totals'
 import { useFormatters } from '@/i18n/formatters'
-import { resolveIcon } from '@/lib/resolve-icon'
 import { cn } from '@/lib/utils'
 import { useCatalogStore } from '@/stores/catalog-store'
 import { useLedgerStore } from '@/stores/ledger-store'
@@ -61,33 +60,6 @@ type ColumnKind = EditTarget['kind']
 
 /** What a row's info panel opens on: the row it draws, and the entry its actions act on. */
 type InfoTarget = { row: MonthRow<StoredEntry>; target: EditTarget }
-
-/**
- * How a category reads on screen: its label and, when it has them, its icon
- * and its colour — a system category has none of its own, it is neutral.
- */
-type CategoryDisplay = (id: CategoryId) => {
-  label: string
-  Icon: LucideIcon | undefined
-  color: string | undefined
-}
-
-function useCategoryDisplay(): CategoryDisplay {
-  const categories = useCatalogStore((state) => state.categories)
-  const defaults = useDefaultCategoryLabels()
-  const byId = useMemo(
-    () => new Map(categories.map((category) => [category.id, category])),
-    [categories],
-  )
-  return (id) => {
-    const category = byId.get(id)
-    return {
-      label: category ? categoryLabel(category, defaults) : id,
-      Icon: category?.icon ? resolveIcon(category.icon) : undefined,
-      color: category && !category.isSystem ? category.color : undefined,
-    }
-  }
-}
 
 /** The route's component. `beforeLoad` already refused anything that is not a `Month`. */
 export function MonthlyViewRoute() {
