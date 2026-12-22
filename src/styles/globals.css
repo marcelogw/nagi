@@ -229,6 +229,7 @@
   --color-income: var(--income);
   --color-expense: var(--expense);
   --color-expense-strong: var(--expense-strong);
+  --color-unspent: var(--unspent);
 
   /* Names shadcn's stock components reach for that our semantic set does not
      otherwise name. Mapped to the nearest role rather than invented from
@@ -399,6 +400,7 @@
      that grows. A bar scales out from its leading edge; reduced motion skips
      it (`motion-reduce:animate-none`), the bar simply being there. */
   --animate-grow-x: grow-x var(--duration-slower) var(--ease-settle) both;
+  --animate-grow-y: grow-y var(--duration-slower) var(--ease-settle) both;
 }
 
 /* The one keyframe of the shell. `@keyframes` has no utility form — this is the
@@ -417,6 +419,14 @@
 @keyframes grow-x {
   from {
     transform: scaleX(0);
+  }
+}
+
+/* A chart's bars, growing out of the zero line — the element sets its own
+   `transform-origin`, because only the chart knows where zero is. */
+@keyframes grow-y {
+  from {
+    transform: scaleY(0);
   }
 }
 

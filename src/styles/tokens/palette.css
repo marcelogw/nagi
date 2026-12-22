@@ -19,6 +19,12 @@
   --blue-700: oklch(
     0.47 0.082 214
   ); /* hover @ light + primary-text @ light — WCAG AA: 5,92:1 sobre --primary-tint, 6,53:1 sobre --surface, 6,26:1 sobre --background. --primary (blue-600) sobre o tint dava 4,17 e reprovava. Croma 0,115 ficava FORA do gamut sRGB (R linear −0,036): o clamp do navegador exibia hue 220,9 em vez de 214, a ~9° do hue da marca. 0,082 é o croma máximo que cabe neste L e neste hue. */
+  --blue-200: oklch(
+    0.85 0.06 212
+  ); /* unspent @ dark — ΔE (OKLab ×100) 19,8 from --primary (blue-500), 12:1 on --surface */
+  --blue-800: oklch(
+    0.38 0.064 214
+  ); /* unspent @ light — ΔE 17,6 from --primary (blue-600), its neighbour in the monthly bars; blue-700 gave 8,5, under the floor of 15 */
   --blue-050: oklch(0.96 0.02 212); /* tint / icon chip bg @ light */
 
   /* --- Brand: Teal (success, growth) --- */

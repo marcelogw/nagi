@@ -91,6 +91,8 @@
   --income: var(--teal-500);
   --expense: var(--slate-300);
   --expense-strong: var(--slate-400);
+  /* Savings plus what is left over: a step of the savings blue, because it holds them. */
+  --unspent: var(--blue-800);
 
   /* Scrim behind modals and sheets. Was written inline as
      oklch(0.20 0.02 240 / 0.45) in three different files — same value, three
@@ -172,6 +174,7 @@
   --income: var(--teal-600);
   --expense: var(--slate-700);
   --expense-strong: var(--slate-600);
+  --unspent: var(--blue-200);
 
   /* Deeper than the light scrim: it has to darken an already dark surface. */
   --scrim: oklch(0.08 0.02 216 / 0.6);

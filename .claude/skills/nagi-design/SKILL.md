@@ -103,7 +103,7 @@ hardcoded colour is rejected by the linter for the same reason.
 | Destructive | `--danger` `--danger-foreground` `--danger-text` `--danger-tint` |
 | Accent | `--accent-coral` `--accent-coral-foreground` `--accent-coral-text` `--accent-coral-tint` |
 | Brand motif | `--waterline` `--waterline-mask` `--wl-h` `--wl-gap` |
-| Money | `--income` `--expense` `--expense-strong` |
+| Money | `--income` `--expense` `--expense-strong` `--unspent` |
 
 Scales, same rule — a step or nothing: `--space-*` (4px grid), `--radius-*`,
 `--text-*`, `--weight-*`, `--leading-*`, `--tracking-*`, `--shadow-*`,
