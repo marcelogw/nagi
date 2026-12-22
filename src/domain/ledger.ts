@@ -14,7 +14,7 @@ import {
 import type { Uuid } from './ids'
 import { installmentsIn } from './installments'
 import type { Cents } from './money'
-import { diffMonths, previousMonth, type Month } from './month'
+import { diffMonths, nextMonth, previousMonth, type Month } from './month'
 import {
   closeAt,
   covers,
@@ -429,4 +429,36 @@ export function monthRows<T extends LedgerEntry>(
         }))
       : []
   return [...stored, ...derived, ...planned].toSorted((a, b) => a.date.localeCompare(b.date))
+}
+
+/** The first month the rule produces a row in, or `null` when it skips every month it covers. */
+function firstRuleMonth(rule: Recurrence): Month | null {
+  let month = rule.startMonth
+  // Ends: only the months in `exceptions` can be skipped, and there are finitely many.
+  while (covers(rule, month)) {
+    if (producesRowIn(rule, month)) return month
+    month = nextMonth(month)
+  }
+  return null
+}
+
+/**
+ * The first month anything has a row in — a stored entry of any kind, a rule's
+ * occurrence or an installment plan's month — or `null` when nothing has one.
+ * It can be in the future: a plan may start next month.
+ */
+export function firstMonthWithRows(
+  buckets: readonly EntriesByMonth<StoredEntry>[],
+  rules: readonly Recurrence[],
+  installments: readonly Installment[],
+): Month | null {
+  const months = [
+    ...buckets.flatMap((byMonth) =>
+      Object.values(byMonth).flatMap((entries) => entries.slice(0, 1).map((entry) => entry.month)),
+    ),
+    ...rules.flatMap((rule) => firstRuleMonth(rule) ?? []),
+    ...installments.map((installment) => installment.startMonth),
+  ]
+  // `YYYY-MM`, zero-padded: string order is calendar order.
+  return months.toSorted()[0] ?? null
 }

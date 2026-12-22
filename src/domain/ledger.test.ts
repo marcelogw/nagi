@@ -8,6 +8,7 @@ import {
   deleteRuleFrom,
   editRuleFrom,
   EntryNotFoundError,
+  firstMonthWithRows,
   IncomeCardError,
   InvalidDayError,
   makeEntry,
@@ -29,7 +30,13 @@ import {
 import type { Cents } from './money'
 import type { Month } from './month'
 import { MonthOutsideRecurrenceError } from './recurrence'
-import { makeExpense, makeIncome, makeInstallment, makeRecurrence } from './testing/fixtures'
+import {
+  makeExpense,
+  makeIncome,
+  makeInstallment,
+  makeRecurrence,
+  makeSavingsEntry,
+} from './testing/fixtures'
 
 const month = (value: string) => value as Month
 const date = (value: string) => value as IsoDate
@@ -310,6 +317,46 @@ describe('monthRows', () => {
     expect(monthRows<Income>([income], [], 'income', m, horizon)).toEqual([
       { source: 'entry', date: income.date, entry: income },
     ])
+  })
+})
+
+describe('firstMonthWithRows', () => {
+  const income = { [month('2026-05')]: [makeIncome({ month: month('2026-05') })] }
+  const expense = { [month('2026-04')]: [makeExpense({ month: month('2026-04') })] }
+  const savings = { [month('2026-03')]: [makeSavingsEntry({ month: month('2026-03') })] }
+
+  it('is null with nothing recorded, an emptied bucket included', () => {
+    expect(firstMonthWithRows([], [], [])).toBeNull()
+    expect(firstMonthWithRows([{ [month('2026-01')]: [] }], [], [])).toBeNull()
+  })
+
+  it('takes the earliest across every kind of entry, rules and plans', () => {
+    expect(firstMonthWithRows([income], [], [])).toBe('2026-05')
+    expect(firstMonthWithRows([income, expense, savings], [], [])).toBe('2026-03')
+
+    const rule = makeRecurrence({ startMonth: month('2026-02') })
+    expect(firstMonthWithRows([income, expense, savings], [rule], [])).toBe('2026-02')
+
+    const plan = makeInstallment({ startMonth: month('2025-12') })
+    expect(firstMonthWithRows([income, expense, savings], [rule], [plan])).toBe('2025-12')
+  })
+
+  it('passes over the months a rule skips at its start', () => {
+    const rule = makeRecurrence({
+      startMonth: month('2026-01'),
+      exceptions: { [month('2026-01')]: { skip: true }, [month('2026-02')]: { skip: true } },
+    })
+    expect(firstMonthWithRows([], [rule], [])).toBe('2026-03')
+  })
+
+  it('ignores a rule that skips every month it covers', () => {
+    const rule = makeRecurrence({
+      startMonth: month('2026-01'),
+      endMonth: month('2026-01'),
+      exceptions: { [month('2026-01')]: { skip: true } },
+    })
+    expect(firstMonthWithRows([], [rule], [])).toBeNull()
+    expect(firstMonthWithRows([income], [rule], [])).toBe('2026-05')
   })
 })
 

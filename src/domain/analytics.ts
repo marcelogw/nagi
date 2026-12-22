@@ -22,6 +22,14 @@ export const ANALYTICS_WINDOWS = ['two-months', 'quarter', 'half-year', 'year'] 
 
 export type AnalyticsWindow = (typeof ANALYTICS_WINDOWS)[number]
 
+/** The window the dashboard opens on, as `painel.card.html` draws it. */
+export const DEFAULT_ANALYTICS_WINDOW: AnalyticsWindow = 'half-year'
+
+/** Whether a value from the URL names a window. */
+export function isAnalyticsWindow(value: unknown): value is AnalyticsWindow {
+  return ANALYTICS_WINDOWS.some((window) => window === value)
+}
+
 const WINDOW_LENGTH: Record<AnalyticsWindow, number> = {
   'two-months': 2,
   quarter: 3,
