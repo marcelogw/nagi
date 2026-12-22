@@ -296,10 +296,10 @@ describe('categoryDistribution', () => {
       ...expenseRows('2026-07', [spent(30000)], { plans: [plan] }),
       ...expenseRows('2026-08', [spent(50000), spent(100000, HOUSING)], { plans: [plan] }),
     ]
-    expect(categoryDistribution(rows, CATALOGUE)).toEqual([
-      { kind: 'category', categoryId: HOUSING, total: 100000, share: 0.5 },
-      { kind: 'category', categoryId: FOOD, total: 80000, share: 0.4 },
-      { kind: 'installment', total: 20000, share: 0.1 },
+    expect(categoryDistribution(rows, CATALOGUE, 2)).toEqual([
+      { kind: 'category', categoryId: HOUSING, total: 100000, average: 50000, share: 0.5 },
+      { kind: 'category', categoryId: FOOD, total: 80000, average: 40000, share: 0.4 },
+      { kind: 'installment', total: 20000, average: 10000, share: 0.1 },
     ])
   })
 
@@ -309,10 +309,10 @@ describe('categoryDistribution', () => {
       '2026-08',
       ids.map((id, i) => spent((i + 1) * 100, id as CategoryId)),
     )
-    const lines = categoryDistribution(rows, ids.map(category))
-    expect(lines).toHaveLength(DISTRIBUTION_LINES + 1)
-    // The two smallest: 1.00 + 2.00.
-    expect(lines.at(-1)).toMatchObject({ kind: 'rest', total: 300 })
+    const lines = categoryDistribution(rows, ids.map(category), 7)
+    expect(lines).toHaveLength(7)
+    // The two smallest, 1.00 + 2.00, averaged together: 300 / 7.
+    expect(lines.at(-1)).toMatchObject({ kind: 'rest', total: 300, average: 43 })
     expect(sum(lines.map((line) => line.total))).toBe(monthExpenseTotal(rows))
     expect(lines.reduce((acc, line) => acc + line.share, 0)).toBeCloseTo(1)
   })
@@ -323,12 +323,24 @@ describe('categoryDistribution', () => {
       '2026-08',
       ids.map((id) => spent(100, id as CategoryId)),
     )
-    const lines = categoryDistribution(rows, ids.map(category))
+    const lines = categoryDistribution(rows, ids.map(category), 1)
     expect(lines.map((line) => line.kind)).toEqual(ids.map(() => 'category'))
   })
 
+  it('folds installments into the rest when every named line is larger', () => {
+    const ids = Array.from({ length: DISTRIBUTION_LINES }, (_, i) => `category-${i}`)
+    const rows = expenseRows(
+      '2026-08',
+      ids.map((id) => spent(5000, id as CategoryId)),
+      { plans: [makeInstallment({ amountPerInstallment: cents(1000) })] },
+    )
+    const lines = categoryDistribution(rows, ids.map(category), 1)
+    expect(lines.some((line) => line.kind === 'installment')).toBe(false)
+    expect(lines.at(-1)).toMatchObject({ kind: 'rest', total: 1000 })
+  })
+
   it('is empty with no expenses', () => {
-    expect(categoryDistribution([], CATALOGUE)).toEqual([])
+    expect(categoryDistribution([], CATALOGUE, 2)).toEqual([])
   })
 })
 

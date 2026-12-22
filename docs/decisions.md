@@ -1658,16 +1658,20 @@ forecast savings count here too.
   variable, installments included ("An expense is fixed when a rule produced
   it").
 - **The distribution names six lines and adds the rest into one**, "Outras" in
-  the mockup. Installments are a line of their own, as in "Where the month's
-  money went". It uses the window's real expenses, where the mockup projects
-  the current month's shares over the window.
-- **Every category average divides by the window's months**, not by the months
-  the category appears in: a yearly bill of 1,200 averages 100. The lines can
-  then be compared with each other and with the average month.
+  the mockup. Installments are one line, ranked with the categories, so when
+  they are smaller than six categories they are part of the rest. Each line
+  carries its total and its monthly average, for the mockup's "Acumulado" and
+  "Média". It uses the window's real expenses, where the mockup projects the
+  current month's shares over the window.
+- **Every average divides by the window's months**, not by the months a
+  category appears in: a yearly bill of 1,200 averages 100. The lines can then
+  be compared with each other and with the average month.
 
-`painel.card.html` draws no average expenses, savings rate, fixed against
-variable, or grid of category averages. They are computed because EPIC-010
-lists them, and nothing shows them until they are designed (card #192).
+`painel.card.html` shows the average expenses and the categories' averages in
+the donut's "Média" mode only. It draws no tile for the average, no savings
+rate, no fixed against variable, and no grid of category averages. EPIC-010
+lists them, so they are computed, but nothing shows them until they are
+designed (card #192).
 
 ## Open
 

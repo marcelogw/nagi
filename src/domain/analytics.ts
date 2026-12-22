@@ -59,7 +59,7 @@ export function monthlySummaries(months: readonly MonthColumns[]): MonthlySummar
   return months.map((columns) => ({ month: columns.month, ...monthSummary(columns) }))
 }
 
-/** The months' summaries added up. `savings` is the total saved. */
+/** The months' summaries added up. `savings` is the total saved, forecasts included. */
 export function windowSummary(months: readonly MonthSummary[]): MonthSummary {
   return {
     income: sum(months.map((month) => month.income)),
@@ -80,9 +80,9 @@ export function averageExpenses(months: readonly MonthSummary[]): Cents {
 }
 
 /**
- * The share of the income that was saved: 0.2 is 20%, and above 1 more was
- * saved than came in. `null` with no income, where there is nothing to take a
- * share of.
+ * Savings over income: 0.2 is 20%, and above 1 more was saved than came in.
+ * Forecasts count as saved, as in `monthSavingsTotal`. `null` with no income,
+ * where there is nothing to take a share of.
  */
 export function savingsRate({
   income,
@@ -156,6 +156,8 @@ export type DistributionLine = (
   { kind: 'category'; categoryId: CategoryId } | { kind: 'installment' } | { kind: 'rest' }
 ) & {
   total: Cents
+  /** What the line comes to in an average month. */
+  average: Cents
   /** The line against all the expenses, 0–1. The shares add up to 1. */
   share: number
 }
@@ -166,20 +168,29 @@ export const DISTRIBUTION_LINES = 6
 /**
  * Where the expenses of one or more months went, largest first: the monthly
  * view's `spendingBreakdown` cut to its `DISTRIBUTION_LINES` largest lines,
- * with everything after them in one `rest` line at the end. The lines add up
- * to the expenses' total.
+ * with everything after them in one `rest` line at the end. Installments are
+ * ranked like any category, so small ones can end up in `rest`. The lines add
+ * up to the expenses' total.
+ *
+ * `monthCount` is how many months `rows` were taken from. Each average is
+ * rounded once, from its line's total, `rest` included.
  */
 export function categoryDistribution(
   rows: readonly MonthRow<Expense>[],
   categories: readonly Category[],
+  monthCount: number,
 ): DistributionLine[] {
   const lines = spendingBreakdown(rows, categories)
   const total = sum(lines.map((line) => line.total))
   const rest = sum(lines.slice(DISTRIBUTION_LINES).map((line) => line.total))
   return [
-    ...lines.slice(0, DISTRIBUTION_LINES).map((line) => ({ ...line, share: line.total / total })),
-    ...(rest > 0 ? [{ kind: 'rest' as const, total: rest, share: rest / total }] : []),
-  ]
+    ...lines.slice(0, DISTRIBUTION_LINES),
+    ...(rest > 0 ? [{ kind: 'rest' as const, total: rest }] : []),
+  ].map((line) => ({
+    ...line,
+    average: perMonth(line.total, monthCount),
+    share: line.total / total,
+  }))
 }
 
 /** A line of `spendingBreakdown` with what it comes to in an average month. */
