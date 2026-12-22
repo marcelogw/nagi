@@ -25,8 +25,10 @@ import {
   savingsYieldRate,
   savingsRows,
   selectableMonths,
+  spendingBreakdown,
 } from './monthly-view'
 import { expandMonth } from './recurrence'
+import { monthExpenseTotal } from './totals'
 import { makeExpense, makeInstallment, makeRecurrence, makeSavingsEntry } from './testing/fixtures'
 
 const m = (value: string) => value as Month
@@ -318,5 +320,86 @@ describe('savingsYieldRate', () => {
     expect(savingsYieldRate(makeSavingsEntry({ yieldRate: ' 100% CDI ' }))).toBe('100% CDI')
     expect(savingsYieldRate(makeSavingsEntry({ yieldRate: '  ' }))).toBeUndefined()
     expect(savingsYieldRate(makeSavingsEntry())).toBeUndefined()
+  })
+})
+
+describe('spendingBreakdown', () => {
+  const CATALOGUE = [category(HOUSING, 0), category(FOOD, 1), category(LEISURE, 2)]
+  const spent = (id: string, amount: number, categoryId: CategoryId, extra = {}) =>
+    entryRow(makeExpense({ id: id as Uuid, amount: cents(amount), categoryId, ...extra }))
+
+  it('sums each category, largest first, with bars measured against the largest', () => {
+    const lines = spendingBreakdown(
+      [spent('a', 1000, FOOD), spent('b', 8000, HOUSING), spent('c', 3000, FOOD)],
+      CATALOGUE,
+    )
+    expect(lines).toEqual([
+      { kind: 'category', categoryId: HOUSING, total: 8000, share: 1 },
+      { kind: 'category', categoryId: FOOD, total: 4000, share: 0.5 },
+    ])
+  })
+
+  it('puts every installment in one line of its own, not under the plans’ categories', () => {
+    const plan = (id: string, categoryId: CategoryId) =>
+      makeInstallment({
+        id: id as Uuid,
+        categoryId,
+        startMonth: m('2026-08'),
+        amountPerInstallment: cents(2500),
+      })
+    const lines = spendingBreakdown(
+      [
+        spent('a', 1000, FOOD),
+        installmentRow(plan('p1', FOOD), m('2026-08')),
+        installmentRow(plan('p2', 'other-expense' as CategoryId), m('2026-08')),
+      ],
+      CATALOGUE,
+    )
+    expect(lines).toEqual([
+      { kind: 'installment', total: 5000, share: 1 },
+      { kind: 'category', categoryId: FOOD, total: 1000, share: 0.2 },
+    ])
+  })
+
+  it('keeps a card purchase and a rule’s month under their category', () => {
+    const lines = spendingBreakdown(
+      [spent('a', 1000, FOOD, { cardId: 'nubank' as CardId }), ruleRow(RENT, m('2026-08'))],
+      CATALOGUE,
+    )
+    expect(lines.map((line) => line.kind)).toEqual(['category', 'category'])
+  })
+
+  it('adds up to the month’s one expense total', () => {
+    const rows = [
+      spent('a', 1234, FOOD),
+      spent('b', 999, 'gone' as CategoryId),
+      ruleRow(RENT, m('2026-08')),
+      installmentRow(LAPTOP, m('2026-08')),
+    ]
+    const added = spendingBreakdown(rows, CATALOGUE).reduce((all, line) => all + line.total, 0)
+    expect(added).toBe(monthExpenseTotal(rows))
+  })
+
+  it('breaks a tie by the catalogue’s order, installments last', () => {
+    const plan = makeInstallment({
+      startMonth: m('2026-08'),
+      amountPerInstallment: cents(1000),
+    })
+    const lines = spendingBreakdown(
+      [installmentRow(plan, m('2026-08')), spent('a', 1000, LEISURE), spent('b', 1000, HOUSING)],
+      CATALOGUE,
+    )
+    expect(lines.map((line) => (line.kind === 'category' ? line.categoryId : line.kind))).toEqual([
+      HOUSING,
+      LEISURE,
+      'installment',
+    ])
+  })
+
+  it('has no line for a month without expenses, and no broken bar for one at zero', () => {
+    expect(spendingBreakdown([], CATALOGUE)).toEqual([])
+    expect(spendingBreakdown([spent('a', 0, FOOD)], CATALOGUE)).toEqual([
+      { kind: 'category', categoryId: FOOD, total: 0, share: 0 },
+    ])
   })
 })

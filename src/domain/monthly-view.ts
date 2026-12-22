@@ -130,6 +130,50 @@ export function groupExpenses(rows: readonly MonthRow<Expense>[]): ExpenseGroup[
 }
 
 /**
+ * One line of "Para onde foi o dinheiro": what the month spent on a category,
+ * or on all its installments together. The installments are a kind of their
+ * own rather than a reserved category id, which a category the user names
+ * could collide with.
+ */
+export type SpendingLine = (
+  { kind: 'category'; categoryId: CategoryId } | { kind: 'installment' }
+) & {
+  total: Cents
+  /** The line against the largest one, 0–1: its bar's length. */
+  share: number
+}
+
+/**
+ * Where a month's money went: its expense rows summed by category, largest
+ * first. Every installment plan's month falls in one `installment` line, never
+ * under the plan's category or `other-expense` (P-10); a purchase on a card
+ * that is not in installments stays with its category. Ties keep the
+ * catalogue's order, installments last.
+ *
+ * Each row is in exactly one line, so the lines add up to `monthExpenseTotal`.
+ */
+export function spendingBreakdown(
+  rows: readonly MonthRow<Expense>[],
+  categories: readonly Category[],
+): SpendingLine[] {
+  const installments = rows.filter((row) => row.source === 'installment')
+  const others = rows.filter((row) => row.source !== 'installment')
+  const lines = [
+    ...groupByCategory(others, categories).map(({ categoryId, total }) => ({
+      kind: 'category' as const,
+      categoryId,
+      total,
+    })),
+    ...(installments.length > 0
+      ? [{ kind: 'installment' as const, total: rowsTotal(installments) }]
+      : []),
+  ].toSorted((a, b) => b.total - a.total)
+
+  const largest = lines[0]?.total ?? 0
+  return lines.map((line) => ({ ...line, share: largest > 0 ? line.total / largest : 0 }))
+}
+
+/**
  * A month that differs from its rule — what "Meses diferentes" lists, each
  * with "Restaurar" (`docs/decisions.md`, "A recurring entry is made and
  * changed from the entry form", Exceptions).

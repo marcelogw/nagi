@@ -37,6 +37,7 @@ a new catalogue plus a registry entry and changes nothing in this file.
 | exception | `RecurrenceException` — one month diverging from the rule, or skipped. Pointwise: it says nothing about the next month |
 | close | `closeAt(rule, month)` in `domain/recurrence.ts` — sets `endMonth`. An operation, not a field: the stored fact is `endMonth`, and the `At` here reads "at a month", unlike `createdAt`/`completedAt`, which are timestamps |
 | expense group | `ExpenseGroupKind` — `fixed` (a rule's occurrence), `variable` (a single entry), `card` (on a card, or an installment). Derived, never stored: how the Despesas column groups |
+| spending breakdown | `spendingBreakdown`, `SpendingLine` — a month's expenses summed by category, largest first, with every installment in one `installment` line. Derived, never stored |
 | split | `splitAt(rule, month)` — closes the rule at M−1 and opens a new one at M. How "this and future" is stored; history is never rewritten |
 | horizon | `horizon` — the last month the app derives and navigates to |
 | payment | `Payment` — `upfront` or `installments`: whether an expense on a card is paid at once or becomes an installment plan. A form value, never stored: the plan is |
