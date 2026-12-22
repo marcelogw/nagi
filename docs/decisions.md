@@ -1733,8 +1733,8 @@ Entrou, Saiu, Guardou and Sobrou over the window (#187), from
   while the figure above it is the whole window.
 - **Where the badge is not drawn:** from zero to something it gives the
   difference in money, "+R$ 500", because there is no percentage. A change that
-  rounds to zero reads "0%" with no sign and no arrow, where the mockup prints
-  "+0%" with one pointing up. With one month alone there is no badge. On the
+  rounds to zero reads "0%", or "R$ 0" when the previous month was zero, with no
+  sign and no arrow, where the mockup prints "+0%" with one pointing up. With one month alone there is no badge. On the
   amber Sobrou it is plain text in the tile's own colour, since amber has no
   tint.
 

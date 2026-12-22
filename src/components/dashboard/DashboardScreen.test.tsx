@@ -211,6 +211,24 @@ describe('/dashboard', () => {
       }
     })
 
+    it.each([
+      // An exact half, which the float reads as 14.499999999999998.
+      [100_000, 114_500, '+15%', true],
+      [100_000, 100_300, '0%', false],
+      [0, 30, 'R$0', false],
+    ])('from %i to %i cents reads %s', async (before, after, text, arrow) => {
+      const [june, july] = [m('2026-06'), m('2026-07')]
+      useLedgerStore.setState({
+        incomes: {
+          [june]: [makeIncome({ month: june, amount: cents(before) })],
+          [july]: [makeIncome({ month: july, amount: cents(after) })],
+        },
+      })
+      await renderRoute('/dashboard')
+      expect(change('income')?.textContent).toBe(`${text} vs. previous month`)
+      expect(change('income')!.querySelector('svg') !== null).toBe(arrow)
+    })
+
     it('says nothing of a change with one month alone', async () => {
       useLedgerStore.setState({ recurrences: [makeRecurrence({ startMonth: m('2026-07') })] })
       useLedgerStore.setState({ incomes: {}, expenses: {}, savingsEntries: {} })

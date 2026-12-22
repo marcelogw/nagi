@@ -13,7 +13,11 @@ const TODAY = new Date(2026, 6, 16, 10, 0)
 async function seedRule(
   page: Page,
   startMonth: string,
-  { amount = 180000, income }: { amount?: number; income?: number } = {},
+  {
+    amount = 180000,
+    income,
+    incomeStart = startMonth,
+  }: { amount?: number; income?: number; incomeStart?: string } = {},
 ) {
   await page.goto('/dashboard')
   await expect(page.getByTestId('dashboard-screen')).toBeVisible()
@@ -37,7 +41,7 @@ async function seedRule(
               {
                 id: 'salary',
                 kind: 'income',
-                startMonth,
+                startMonth: incomeStart,
                 endMonth: null,
                 template: { name: 'Salary', day: 5, amount: income, categoryId: 'other-income' },
                 exceptions: {},
@@ -152,6 +156,21 @@ for (const { width, amount, income, rows } of [
       () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
     )
     expect(sideways).toBe(0)
+  })
+}
+
+for (const width of [360, 960, 1200]) {
+  test(`a change of many digits stays inside its tile at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 800 })
+    // Nothing before this month, but for the income that opens the window.
+    await seedRule(page, '2026-07', { amount: 123_456_700, incomeStart: '2025-01', income: 100 })
+    const badges = page.getByTestId('dashboard-totals').locator('dd:nth-of-type(2)')
+    await expect(badges).toHaveCount(4)
+    await expect(badges.nth(1)).toContainText('1,234,567')
+    const clipped = await badges.evaluateAll(
+      (all) => all.filter((badge) => badge.scrollWidth > badge.clientWidth).length,
+    )
+    expect(clipped).toBe(0)
   })
 }
 
