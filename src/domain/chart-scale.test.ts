@@ -1,6 +1,6 @@
 import fc from 'fast-check'
 import { describe, expect, it } from 'vitest'
-import { chartScale } from './chart-scale'
+import { chartScale, depthOf } from './chart-scale'
 import type { Cents } from './money'
 
 const scale = (...values: number[]) => chartScale(values as Cents[])
@@ -49,5 +49,14 @@ describe('chartScale', () => {
         },
       ),
     )
+  })
+})
+
+describe('depthOf', () => {
+  it('measures down from the top of the axis, through zero', () => {
+    const axis = scale(500_000, -120_000)
+    expect(depthOf(axis.max, axis)).toBe(0)
+    expect(depthOf(0, axis)).toBe(0.75)
+    expect(depthOf(axis.min, axis)).toBe(1)
   })
 })

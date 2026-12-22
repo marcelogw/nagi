@@ -42,3 +42,8 @@ export function chartScale(values: readonly Cents[]): ChartScale {
   )
   return { min: ticks[0]!, max: ticks.at(-1)!, ticks }
 }
+
+/** How far down the axis an amount is: 0 at `max`, 1 at `min`. */
+export function depthOf(value: number, { min, max }: ChartScale): number {
+  return (max - value) / (max - min)
+}

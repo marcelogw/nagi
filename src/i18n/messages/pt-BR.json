@@ -283,10 +283,10 @@
       "justBelowZero": "pouco abaixo de zero",
       "change": "{change} vs. mês anterior"
     },
+    "month": "Mês",
     "monthlyBars": {
       "title": "Renda, despesa e guardou",
       "subtitle": "Comparação mês a mês · {count, plural, =0 {# meses} one {# mês} other {# meses}}",
-      "month": "Mês",
       "unspent": "Guardou + sobrou"
     },
     "empty": {

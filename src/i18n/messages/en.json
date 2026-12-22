@@ -283,10 +283,10 @@
       "justBelowZero": "just below zero",
       "change": "{change} vs. previous month"
     },
+    "month": "Month",
     "monthlyBars": {
       "title": "Income, expenses and savings",
       "subtitle": "Month by month · {count, plural, one {# month} other {# months}}",
-      "month": "Month",
       "unspent": "Saved + left over"
     },
     "empty": {
