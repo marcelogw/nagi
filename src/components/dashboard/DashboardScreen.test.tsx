@@ -541,6 +541,15 @@ describe('/dashboard', () => {
       expect(slices()[0]!.style.stroke).not.toBe(slices()[1]!.style.stroke)
     })
 
+    it('still draws a slice for a share smaller than the gap', async () => {
+      useLedgerStore.setState({
+        expenses: { [july]: [spent(july, 'housing', 10_000_000), spent(july, 'food', 100)] },
+      })
+      await renderRoute('/dashboard')
+      expect(lines()[1]).toBe('Food R$1 0%')
+      expect(slices()[1]!.getAttribute('stroke-dasharray')).toMatch(/^0\.5 /)
+    })
+
     it('closes the ring for one line alone', async () => {
       useLedgerStore.setState({ expenses: { [july]: [spent(july, 'housing', 100_000)] } })
       await renderRoute('/dashboard')

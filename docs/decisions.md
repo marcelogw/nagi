@@ -1786,6 +1786,13 @@ _2026-12-22 · to confirm with the maintainer_
   named, as under the bars.
 - **The amounts** are a tooltip per month, with both figures, and a table for a
   screen reader. Touch has none, as with the bars.
+- **The colours are the mockup's, and in dark they are close**: ΔE 10.1 between
+  `--primary` and `--success` (OKLab ×100, where the bars' floor is 15), and
+  the same lightness. In light it is 20.7, but Sobrou's line is 2.25:1 on the
+  surface. The lines cross, so the legend's hue is what names them; the tooltip
+  and the table carry the figures, and touch has neither. A cue besides hue (a
+  dashed line, a name at each line's end) is not designed: this is the open
+  question here.
 - **The lines are uncovered from left to right** instead of drawn by their dash:
   a stroke that keeps its width while the plot stretches cannot be measured in
   dashes.
@@ -1808,10 +1815,11 @@ lines from 1200px up and under them below that. The design leaves these open:
   and is not kept.
 - **Under the figure it says "total" or "por mês" alone.** The mockup's
   "Despesas · total" is wider than the hole and runs over the ring; the card's
-  title already says expenses. A figure past nine characters is set smaller.
+  title already says expenses. A figure past nine characters is set smaller, which
+  holds seven digits; eight run a few pixels onto the ring.
 - **Shares are rounded one by one**, as drawn, so they can add up to 99 or 101.
 - **On a phone** the ring stands over its list, and Média / Acumulado is the
-  full-height control; the mockup's small one is for 960px up.
+  same size as every other control; the mockup's small one is for 960px up.
 - **Nothing spent, no card**, as in the monthly view, and the lines take the
   whole row.
 

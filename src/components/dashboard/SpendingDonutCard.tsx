@@ -178,7 +178,7 @@ export function SpendingDonutCard({ lines, total, average, range }: SpendingDonu
               <span className="text-foreground-muted">
                 <MoneyText value={amount} whole />
               </span>{' '}
-              <span className="numeric w-8 text-right text-foreground-subtle">
+              <span className="numeric w-9 text-right text-foreground-subtle">
                 {format.percent(roundHalfAway(share * 100))}
               </span>
             </li>

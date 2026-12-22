@@ -26,7 +26,7 @@ type SegmentedControlProps<T extends string> = {
   label: string
   /**
    * The smaller control a card's own head carries (`painel.card.html`, the
-   * donut). Only from 960px up: below it every control keeps its touch height.
+   * donut). Only from 960px up: below it the control is the same as any other.
    */
   compact?: boolean
   'data-testid'?: string

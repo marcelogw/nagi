@@ -248,3 +248,18 @@ for (const width of [360, 960, 1200]) {
     expect(sideways).toBe(0)
   })
 }
+
+for (const { width, together } of [
+  { width: 1199, together: false },
+  { width: 1200, together: true },
+]) {
+  test(`the lines and the donut ${together ? 'share a row' : 'stack'} at ${width}px`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 900 })
+    await seedRule(page, '2025-01')
+    const lines = (await page.getByTestId('savings-lines').boundingBox())!
+    const donut = (await page.getByTestId('spending-donut').boundingBox())!
+    expect(donut.y === lines.y).toBe(together)
+  })
+}
