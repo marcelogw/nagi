@@ -1393,6 +1393,13 @@ choice open:
   `color-mix(in oklab, var(--primary) 30%, var(--surface))`, which follows
   the dark theme on its own. The bars grow in with `animate-grow-x`, and not
   at all under reduced motion.
+- **A long amount makes room for itself** (#204, 2026-12-22). On a card too
+  narrow for both, at any width, the target drops under the saved amount. The
+  summary's total, past twelve characters ("US$ 4.176,00"), takes the title
+  size below 960px instead of the display one. The limit is what fits at
+  360px, so a wider phone or a tablet gets the smaller size with room to
+  spare. From nine digits before the cents ("US$ 156.000.000,00") a card's
+  amount can still touch its percentage at 360px.
 
 ### The goal form
 

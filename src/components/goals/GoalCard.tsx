@@ -69,7 +69,8 @@ export function GoalCard({ goal, view, handlers }: GoalCardProps) {
       </div>
 
       <div className="flex items-baseline justify-between gap-3">
-        <div className="flex min-w-0 items-baseline gap-2">
+        {/* The target drops under the saved amount when a long figure leaves no room beside it. */}
+        <div className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-1">
           <span
             className={cn(
               'font-heading text-title leading-none font-extrabold',

@@ -7,6 +7,12 @@ import { useFormatters } from '@/i18n/formatters'
 import { cn } from '@/lib/utils'
 import { GoalProgressBar } from './GoalProgressBar'
 
+/**
+ * The longest amount, in characters, that the hero size fits inside the card on
+ * a 360px phone: "US$ 4.176,00". A longer one takes the next size down there.
+ */
+const HERO_AMOUNT_MAX_CHARS = 12
+
 type GoalsSummaryCardProps = {
   summary: GoalsSummary
 }
@@ -24,6 +30,8 @@ export function GoalsSummaryCard({ summary }: GoalsSummaryCardProps) {
   const share = summary.target > 0 ? Math.min(1, summary.saved / summary.target) : 0
   const percent = wholePercent(summary.saved, summary.target)
 
+  const isLongAmount = format.currency(summary.saved).length > HERO_AMOUNT_MAX_CHARS
+
   return (
     <section
       data-testid="goals-summary"
@@ -32,7 +40,12 @@ export function GoalsSummaryCard({ summary }: GoalsSummaryCardProps) {
       <div className="flex min-w-0 flex-1 flex-col gap-3">
         <p className="flex flex-wrap items-baseline gap-2">
           <span className="text-body text-foreground-muted">{t('saved')}</span>
-          <span className="font-heading text-display leading-none font-extrabold text-primary">
+          <span
+            className={cn(
+              'font-heading leading-none font-extrabold text-primary',
+              isLongAmount ? 'text-title wide:text-display' : 'text-display',
+            )}
+          >
             <MoneyText value={summary.saved} />
           </span>
           <span className="numeric text-body text-foreground-muted">

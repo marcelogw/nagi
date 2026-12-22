@@ -57,12 +57,14 @@ const SAVINGS: [string, string, number, boolean?][] = [
   ['course', '2026-04', 120000],
 ]
 
-async function seed(page: Page) {
+/** `scale` multiplies every amount, for the long figures. */
+async function seed(page: Page, scale = 1) {
   const goals = GOALS.map((goal) => ({
     color: '#2F6FED',
     status: 'active',
     createdAt: NOW,
     ...goal,
+    targetAmount: goal.targetAmount * scale,
     ...(goal.status === 'completed' ? { completedAt: NOW } : {}),
   }))
   const savingsEntries: Record<string, unknown[]> = {}
@@ -72,7 +74,7 @@ async function seed(page: Page) {
       month,
       date: `${month}-05`,
       name: 'Saved',
-      amount,
+      amount: amount * scale,
       categoryId: 'objectives',
       goalId,
       confirmed,
@@ -401,3 +403,40 @@ test('a link to a goal that does not exist lands on the goals', async ({ page })
   await expect(page).toHaveURL(/\/goals$/)
   await expect(page.getByRole('dialog')).toHaveCount(0)
 })
+
+for (const [name, scale] of [
+  ['thousands', 1],
+  ['millions', 100],
+  ['tens of millions', 1000],
+] as const) {
+  test(`${name} in dollars stay inside a 360px screen`, async ({ page }) => {
+    await page.setViewportSize({ width: 360, height: 780 })
+    await page.addInitScript(() =>
+      localStorage.setItem(
+        'nagi-settings',
+        JSON.stringify({ state: { locale: 'pt-BR', currency: 'USD' }, version: 0 }),
+      ),
+    )
+    await seed(page, scale)
+    await expect(page.getByTestId('goals-summary')).toContainText('US$')
+
+    for (const view of ['cards', 'list']) {
+      await page.getByTestId(`goals-view-${view}`).click()
+      await expect(page.getByTestId('goals-list')).toHaveAttribute('data-view', view)
+      const escaped = await page.evaluate(() =>
+        [
+          ...document.querySelectorAll(
+            '[data-testid="goals-summary"], [data-testid^="goal-card-"], [data-testid^="goal-row-"]',
+          ),
+        ].flatMap((box) => {
+          const style = getComputedStyle(box)
+          const edge = box.getBoundingClientRect().right - parseFloat(style.paddingRight)
+          return [...box.querySelectorAll('span')]
+            .filter((text) => text.getBoundingClientRect().right > edge + 1)
+            .map((text) => text.textContent)
+        }),
+      )
+      expect(escaped).toEqual([])
+    }
+  })
+}
