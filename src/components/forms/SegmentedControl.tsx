@@ -24,6 +24,11 @@ type SegmentedControlProps<T extends string> = {
   onChange: (value: T) => void
   /** Accessible name of the group — the visible label beside it, repeated. */
   label: string
+  /**
+   * The smaller control a card's own head carries (`painel.card.html`, the
+   * donut). Only from 960px up: below it every control keeps its touch height.
+   */
+  compact?: boolean
   'data-testid'?: string
 }
 
@@ -60,6 +65,7 @@ export function SegmentedControl<T extends string>({
   value,
   onChange,
   label,
+  compact = false,
   'data-testid': testId,
 }: SegmentedControlProps<T>) {
   const name = useId()
@@ -80,6 +86,7 @@ export function SegmentedControl<T extends string>({
             key={option.value}
             className={cn(
               'flex flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-sm p-2 text-body font-semibold text-foreground-muted transition-colors duration-fast ease-settle not-has-checked:hover:text-foreground has-checked:shadow-xs has-focus-visible:outline-2 has-focus-visible:outline-offset-1 has-focus-visible:outline-ring motion-reduce:transition-none',
+              compact && 'wide:px-2.5 wide:py-1 wide:text-caption wide:font-semibold',
               CHECKED[tone],
             )}
           >

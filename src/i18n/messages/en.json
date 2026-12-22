@@ -293,6 +293,17 @@
       "title": "Saved and left over in the period",
       "subtitle": "How much you set aside vs. what was left free"
     },
+    "distribution": {
+      "title": "Spending distribution",
+      "subtitle": "{range} · by category",
+      "mode": "Amounts shown",
+      "average": "Average",
+      "accumulated": "Total",
+      "perMonth": "per month",
+      "total": "total",
+      "installments": "Installments",
+      "rest": "Others"
+    },
     "empty": {
       "title": "No months to compare yet",
       "message": "Add your income, spending and savings, and this is where you see how your months change.",

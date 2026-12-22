@@ -1,4 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { CategoryId } from '@/domain/entities'
+import type { Uuid } from '@/domain/ids'
 import type { Month } from '@/domain/month'
 import {
   makeExpense,
@@ -481,6 +483,106 @@ describe('/dashboard', () => {
     })
   })
 
+  describe('the donut', () => {
+    const cents = (value: number) => value as Cents
+    const [june, july] = [m('2026-06'), m('2026-07')]
+    const spent = (month: Month, categoryId: string, amount: number) =>
+      makeExpense({
+        id: `${month}-${categoryId}` as Uuid,
+        month,
+        amount: cents(amount),
+        categoryId: categoryId as CategoryId,
+      })
+    const card = () => screen.getByTestId('spending-donut')
+    const lines = () => screen.getAllByTestId('spending-donut-line').map((line) => line.textContent)
+    const slices = () => screen.getAllByTestId('spending-donut-slice')
+    const total = () => screen.getByTestId('spending-donut-total')
+
+    beforeEach(() => {
+      useLedgerStore.setState({
+        recurrences: [],
+        expenses: {
+          [june]: [spent(june, 'housing', 500_000)],
+          [july]: [spent(july, 'housing', 100_000), spent(july, 'groceries', 200_000)],
+        },
+      })
+    })
+
+    it('lists what the window spent, largest first, with each share', async () => {
+      await renderRoute('/dashboard')
+      expect(
+        screen.getByRole('heading', { level: 3, name: 'Spending distribution' }),
+      ).toBeInTheDocument()
+      expect(card()).toHaveTextContent('Jun–Jul 2026 · by category')
+      expect(lines()).toEqual(['Housing R$6,000 75%', 'Groceries R$2,000 25%'])
+      expect(total()).toHaveTextContent('R$8,000 total')
+    })
+
+    it('switches to the average month, where the shares stay', async () => {
+      const { user } = await renderRoute('/dashboard')
+      expect(option('Total')).toBeChecked()
+      await user.click(option('Average'))
+      expect(lines()).toEqual(['Housing R$3,000 75%', 'Groceries R$1,000 25%'])
+      expect(total()).toHaveTextContent('R$4,000 per month')
+    })
+
+    it('draws the slices in the list order, each where the last one ended, with a gap', async () => {
+      await renderRoute('/dashboard')
+      const around = 2 * Math.PI * 52
+      const [first, second] = slices().map((slice) => ({
+        drawn: Number(slice.getAttribute('stroke-dasharray')!.split(' ')[0]),
+        start: -Number(slice.getAttribute('stroke-dashoffset')),
+      }))
+      expect(first!.start).toBeCloseTo(0)
+      expect(first!.drawn).toBeCloseTo(around * 0.75 - 2)
+      expect(second!.start).toBeCloseTo(around * 0.75)
+      expect(second!.drawn).toBeCloseTo(around * 0.25 - 2)
+      expect(slices()[0]!.style.stroke).not.toBe('')
+      expect(slices()[0]!.style.stroke).not.toBe(slices()[1]!.style.stroke)
+    })
+
+    it('closes the ring for one line alone', async () => {
+      useLedgerStore.setState({ expenses: { [july]: [spent(july, 'housing', 100_000)] } })
+      await renderRoute('/dashboard')
+      expect(slices()).toHaveLength(1)
+      expect(slices()[0]!.getAttribute('stroke-dasharray')).toMatch(/ 0$/)
+    })
+
+    it('gives installments and the rest a line, in neutral colours', async () => {
+      const ids = ['housing', 'groceries', 'food', 'transport', 'health', 'leisure', 'education']
+      useLedgerStore.setState({
+        expenses: { [july]: ids.map((id, index) => spent(july, id, 100_000 - index * 10_000)) },
+      })
+      usePlanningStore.setState({
+        installments: [
+          makeInstallment({
+            startMonth: july,
+            totalInstallments: 2,
+            amountPerInstallment: cents(200_000),
+          }),
+        ],
+      })
+      await renderRoute('/dashboard')
+      expect(lines()).toHaveLength(7)
+      expect(lines()[0]).toMatch(/^Installments R\$2,000/)
+      expect(lines().at(-1)).toMatch(/^Others R\$900/)
+      expect(slices()[0]).toHaveClass('stroke-expense-strong')
+      expect(slices().at(-1)).toHaveClass('stroke-foreground-subtle')
+      expect(slices()[0]!.style.stroke).toBe('')
+    })
+
+    it('is not there with nothing spent, and the lines take the row', async () => {
+      useLedgerStore.setState({
+        expenses: {},
+        incomes: { [july]: [makeIncome({ month: july, amount: cents(100_000) })] },
+      })
+      await renderRoute('/dashboard')
+      expect(screen.queryByTestId('spending-donut')).not.toBeInTheDocument()
+      expect(screen.getByTestId('savings-lines').parentElement).not.toHaveClass('rail:grid-cols-2')
+      useLedgerStore.setState({ incomes: {} })
+    })
+  })
+
   it('reads in Portuguese', async () => {
     await renderRoute('/dashboard', { locale: 'pt-BR' })
     expect(screen.getByRole('heading', { level: 2, name: 'Painel' })).toBeInTheDocument()
@@ -498,5 +600,9 @@ describe('/dashboard', () => {
     expect(screen.getByText('Comparação mês a mês · 6 meses')).toBeInTheDocument()
     const lines = screen.getByRole('table', { name: 'Guardou e sobrou no período' })
     expect(within(lines).getByRole('columnheader', { name: 'Sobrou' })).toBeInTheDocument()
+    const donut = screen.getByTestId('spending-donut')
+    expect(donut).toHaveTextContent('Distribuição das despesas')
+    expect(donut).toHaveTextContent('fev–jul 2026 · por categoria')
+    expect(within(donut).getByRole('radio', { name: 'Acumulado' })).toBeChecked()
   })
 })

@@ -293,6 +293,17 @@
       "title": "Guardou e sobrou no período",
       "subtitle": "Quanto você separou vs. o que ficou livre"
     },
+    "distribution": {
+      "title": "Distribuição das despesas",
+      "subtitle": "{range} · por categoria",
+      "mode": "Valores mostrados",
+      "average": "Média",
+      "accumulated": "Acumulado",
+      "perMonth": "por mês",
+      "total": "total",
+      "installments": "Parcelas",
+      "rest": "Outras"
+    },
     "empty": {
       "title": "Ainda não há meses para comparar",
       "message": "Lance suas entradas, suas despesas e o que você guardou. Aqui você vê como os meses evoluem.",

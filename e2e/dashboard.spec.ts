@@ -225,3 +225,26 @@ for (const width of [360, 960, 1320]) {
       expect(box.left).toBeGreaterThan(names[index]!.right)
   })
 }
+
+for (const width of [360, 960, 1200]) {
+  test(`the donut's figure stays inside the ring at ${width}px, in both modes`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 900 })
+    await seedRule(page, '2025-01', { amount: 123_456_700 })
+    const donut = page.getByTestId('spending-donut')
+    const figure = donut.getByTestId('spending-donut-total').locator('span').first()
+    // The ring's hole, 85 of the drawing's 128 pixels across.
+    const fits = async () => expect((await figure.boundingBox())!.width).toBeLessThan(85)
+
+    await expect(figure).toContainText('7,407,402')
+    await fits()
+    await donut.locator('label').first().click()
+    await expect(figure).toContainText('1,234,567')
+    await fits()
+    const sideways = await page.evaluate(
+      () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    )
+    expect(sideways).toBe(0)
+  })
+}

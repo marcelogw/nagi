@@ -6,6 +6,8 @@ import { EmptyState } from '@/components/states/EmptyState'
 import { Button } from '@/components/ui/button'
 import {
   ANALYTICS_WINDOWS,
+  averageExpenses,
+  categoryDistribution,
   DEFAULT_ANALYTICS_WINDOW,
   latestChange,
   monthlySummaries,
@@ -16,8 +18,11 @@ import {
 import { currentMonth } from '@/domain/month'
 import { useWindowColumns } from '@/hooks/use-window-columns'
 import { useFormatters } from '@/i18n/formatters'
+import { cn } from '@/lib/utils'
+import { useCatalogStore } from '@/stores/catalog-store'
 import { MonthlyBarsCard } from './MonthlyBarsCard'
 import { SavingsLinesCard } from './SavingsLinesCard'
+import { SpendingDonutCard } from './SpendingDonutCard'
 import { WindowSummaryTiles } from './WindowSummaryTiles'
 
 type DashboardScreenProps = {
@@ -55,8 +60,8 @@ function hasRows({ income, expense, savings }: MonthColumns): boolean {
 /**
  * /dashboard — `ui-kit/painel.card.html`: the title, the months being compared,
  * the window control, which is the only control there is, the window's four
- * totals, the monthly bars and the two lines. The donut the mockup draws beside
- * the lines is not built yet.
+ * totals, the monthly bars and, side by side from 1200px up, the two lines and
+ * the donut. With nothing spent there is no donut, and the lines take the row.
  *
  * With nothing recorded yet the control goes too, as /goals hides its filter
  * (`docs/decisions.md`, "The Painel's window and empty states").
@@ -64,10 +69,16 @@ function hasRows({ income, expense, savings }: MonthColumns): boolean {
 export function DashboardScreen({ window, onWindowChange }: DashboardScreenProps) {
   const t = useTranslations('dashboard')
   const format = useFormatters()
+  const categories = useCatalogStore((state) => state.categories)
   const month = currentMonth()
   const columns = useWindowColumns(window, month)
 
   const months = monthlySummaries(columns)
+  const distribution = categoryDistribution(
+    columns.flatMap(({ expense }) => expense),
+    categories,
+    columns.length,
+  )
 
   const first = columns.at(0)
   const last = columns.at(-1)
@@ -108,7 +119,19 @@ export function DashboardScreen({ window, onWindowChange }: DashboardScreenProps
         <>
           <WindowSummaryTiles summary={windowSummary(months)} change={latestChange(months)} />
           <MonthlyBarsCard months={months} />
-          <SavingsLinesCard months={months} />
+          <div
+            className={cn('grid grid-cols-1 gap-5', distribution.length > 0 && 'rail:grid-cols-2')}
+          >
+            <SavingsLinesCard months={months} />
+            {range !== null && distribution.length > 0 ? (
+              <SpendingDonutCard
+                lines={distribution}
+                total={windowSummary(months).expenses}
+                average={averageExpenses(months)}
+                range={range}
+              />
+            ) : null}
+          </div>
         </>
       ) : (
         <EmptyState

@@ -1790,6 +1790,31 @@ _2026-12-22 · to confirm with the maintainer_
   a stroke that keeps its width while the plot stretches cannot be measured in
   dashes.
 
+### The Painel's donut
+
+_2026-12-22 · to confirm with the maintainer_
+
+"Distribuição das despesas" (#191), from `categoryDistribution`, beside the two
+lines from 1200px up and under them below that. The design leaves these open:
+
+- **Slices are in the category's own colour**, as `ui-kit/painel.card.html`
+  draws them and as the bars of "Para onde foi o dinheiro" already are.
+  `CategoryDonut.prompt.md` asks for one slate at stepped opacity instead; the
+  approved screen wins, and a category keeps one colour across the app.
+  Installments and the system category are `--expense-strong`, the rest is
+  `--foreground-subtle`. Two slices can share a colour, so the gaps and the
+  list, in the ring's order, are what tell them apart.
+- **"Acumulado" is what it opens on**, as drawn. The choice is not in the URL
+  and is not kept.
+- **Under the figure it says "total" or "por mês" alone.** The mockup's
+  "Despesas · total" is wider than the hole and runs over the ring; the card's
+  title already says expenses. A figure past nine characters is set smaller.
+- **Shares are rounded one by one**, as drawn, so they can add up to 99 or 101.
+- **On a phone** the ring stands over its list, and Média / Acumulado is the
+  full-height control; the mockup's small one is for 960px up.
+- **Nothing spent, no card**, as in the monthly view, and the lines take the
+  whole row.
+
 ## Open
 
 Each of these has to be settled before the feature it belongs to is built —
