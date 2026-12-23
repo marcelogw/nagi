@@ -1,5 +1,6 @@
 import { useMemo } from 'react'
 import { useTranslations } from 'use-intl'
+import { useScrollTabStop } from '@/hooks/use-scroll-tab-stop'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/overlays/Dialog'
 import { cardMonthlyCommitment } from '@/domain/creditCards'
 import type { CreditCard, Installment } from '@/domain/entities'
@@ -44,6 +45,7 @@ export function CardDetailDialog({
   )
   const commitment = card ? cardMonthlyCommitment(installments, card.id, month) : null
   const activeCountText = useCardActiveCountText(active.length)
+  const scrollTabStop = useScrollTabStop()
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -67,7 +69,8 @@ export function CardDetailDialog({
         </div>
 
         <div
-          className="flex min-h-0 flex-col gap-4 overflow-y-auto"
+          ref={scrollTabStop}
+          className="flex min-h-0 flex-col gap-4 overflow-y-auto rounded-sm focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
           data-testid="card-detail-lists"
         >
           <div className="flex flex-col gap-2">

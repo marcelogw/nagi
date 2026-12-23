@@ -2,6 +2,7 @@ import type { ReactNode, RefObject } from 'react'
 import { XIcon } from 'lucide-react'
 import { Dialog as DialogPrimitive } from 'radix-ui'
 import { useTranslations } from 'use-intl'
+import { useScrollTabStop } from '@/hooks/use-scroll-tab-stop'
 import { useFocusReturn } from '@/hooks/use-focus-return'
 import { cn } from '@/lib/utils'
 
@@ -70,6 +71,7 @@ export function ModalSheet({
 }: ModalSheetProps) {
   const t = useTranslations('dialog')
   const focus = useFocusReturn(fallbackFocus)
+  const scrollTabStop = useScrollTabStop()
 
   return (
     <DialogPrimitive.Root open={open} onOpenChange={onOpenChange}>
@@ -122,8 +124,9 @@ export function ModalSheet({
           </header>
 
           <div
+            ref={scrollTabStop}
             className={cn(
-              '-mx-1 min-h-0 flex-1 overflow-y-auto px-1 wide:mx-0 wide:px-5',
+              '-mx-1 min-h-0 flex-1 overflow-y-auto rounded-sm px-1 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring wide:mx-0 wide:px-5',
               footer !== undefined ? 'wide:pb-2' : 'wide:pb-5',
             )}
           >
