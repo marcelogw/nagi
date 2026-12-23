@@ -635,7 +635,7 @@
       "failedHint": "Este aparelho não conseguiu guardar a mudança.",
       "confirm": {
         "yearTitle": "Apagar os lançamentos de {year}?",
-        "yearMessage": "Tudo o que foi lançado em {year} será apagado: entradas, despesas e o que você guardou, inclusive para metas. O que se repete todo mês continua nos outros anos. Categorias, cartões e metas ficam. Não dá para desfazer.",
+        "yearMessage": "Tudo o que foi lançado em {year} será apagado: entradas, despesas e o que você guardou, inclusive para metas, e os parcelamentos que cabem inteiros nele. O que se repete todo mês continua nos outros anos. Categorias, cartões e metas ficam. Não dá para desfazer.",
         "plansStay": "{count, plural, =0 {} one {# parcelamento também tem meses em outro ano e por isso fica inteiro, inclusive em {year}.} other {# parcelamentos também têm meses em outro ano e por isso ficam inteiros, inclusive em {year}.}}",
         "allTitle": "Apagar todos os lançamentos?",
         "allMessage": "Todos os lançamentos serão apagados: entradas, despesas e o que você guardou, inclusive para metas, com o que se repete todo mês e os parcelamentos. Categorias, cartões e metas ficam. Não dá para desfazer.",
@@ -643,9 +643,10 @@
         "yearPhrase": "apagar {year}",
         "allPhrase": "apagar tudo",
         "cancel": "Cancelar",
-        "deleteOnly": "Só apagar",
-        "exportFirst": "Exportar e apagar"
-      }
+        "export": "Exportar antes",
+        "delete": "Apagar"
+      },
+      "noYear": "Nenhum ano tem algo para apagar sozinho."
     }
   }
 }

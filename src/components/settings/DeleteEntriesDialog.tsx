@@ -3,6 +3,7 @@ import { TriangleAlert } from 'lucide-react'
 import { useTranslations } from 'use-intl'
 import { Input } from '@/components/forms/Input'
 import { ConfirmAction, ConfirmDialog } from '@/components/overlays/ConfirmDialog'
+import { Button } from '@/components/ui/button'
 import type { DeletionScope } from '@/stores/delete-entries'
 
 type DeleteEntriesDialogProps = {
@@ -11,14 +12,15 @@ type DeleteEntriesDialogProps = {
   scope: DeletionScope
   /** Installment plans that keep their months in the year being deleted. */
   plansStaying: number
-  onDelete: (options: { exportFirst: boolean }) => void
+  onExport: () => void
+  onDelete: () => void
 }
 
 /** Case and stray spaces are the keyboard's doing, not a different answer. */
 const normalized = (text: string) => text.trim().toLocaleLowerCase()
 
 /**
- * Asks before the danger zone deletes. Neither answer works until the phrase
+ * Asks before the danger zone deletes. It only deletes once the phrase
  * is typed, and the phrase asked for and the one compared are the same message:
  * two copies are how a translation locks people out.
  */
@@ -27,6 +29,7 @@ export function DeleteEntriesDialog({
   onOpenChange,
   scope,
   plansStaying,
+  onExport,
   onDelete,
 }: DeleteEntriesDialogProps) {
   const t = useTranslations('settings.danger.confirm')
@@ -67,21 +70,24 @@ export function DeleteEntriesDialog({
       }
       data-testid="danger-confirm"
     >
-      <ConfirmAction
+      {/* Not an answer: the browser never says whether a file was really saved, so
+          exporting leaves the dialog open and deleting stays a step of its own. */}
+      <Button
+        type="button"
         variant="outline"
-        disabled={!confirmed}
-        onClick={() => onDelete({ exportFirst: false })}
-        data-testid="danger-delete-only"
+        size="lg"
+        onClick={onExport}
+        data-testid="danger-export"
       >
-        {t('deleteOnly')}
-      </ConfirmAction>
+        {t('export')}
+      </Button>
       <ConfirmAction
         variant="destructive"
         disabled={!confirmed}
-        onClick={() => onDelete({ exportFirst: true })}
-        data-testid="danger-export-first"
+        onClick={onDelete}
+        data-testid="danger-delete"
       >
-        {t('exportFirst')}
+        {t('delete')}
       </ConfirmAction>
     </ConfirmDialog>
   )

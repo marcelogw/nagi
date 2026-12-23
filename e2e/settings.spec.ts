@@ -77,7 +77,7 @@ const ledgerIn = async (page: Page) =>
 /** Reads the phrase off the field's label, as a person would, and types it. */
 async function typePhraseShown(page: Page) {
   const dialog = page.getByTestId('danger-confirm')
-  await expect(page.getByTestId('danger-delete-only')).toBeDisabled()
+  await expect(page.getByTestId('danger-delete')).toBeDisabled()
   const label = await dialog.locator('label').textContent()
   const phrase = /“(.+)”/.exec(label ?? '')?.[1]
   await page.getByTestId('danger-phrase').fill(phrase ?? '')
@@ -131,9 +131,11 @@ for (const locale of ['en-US', 'pt-BR']) {
       await page.getByRole('option', { name: '2026' }).press('Enter')
       await typePhraseShown(page)
       const downloading = page.waitForEvent('download')
-      await page.getByTestId('danger-export-first').click()
+      await page.getByTestId('danger-export').click()
       const saved = JSON.parse(await readFile(await (await downloading).path(), 'utf8'))
       expect(saved).toMatchObject(LEDGER.state)
+      expect(await ledgerIn(page)).toEqual(LEDGER.state)
+      await page.getByTestId('danger-delete').click()
       await expect
         .poll(async () => (await ledgerIn(page))?.recurrences.map((rule) => rule.startMonth))
         .toEqual(['2027-01'])
@@ -144,7 +146,7 @@ for (const locale of ['en-US', 'pt-BR']) {
 
       await page.getByTestId('danger-all').press('Enter')
       await typePhraseShown(page)
-      await page.getByTestId('danger-delete-only').press('Enter')
+      await page.getByTestId('danger-delete').press('Enter')
       await expect.poll(async () => (await ledgerIn(page))?.recurrences).toEqual([])
       await expect(page.getByTestId('danger-all')).toBeDisabled()
       await expect(page.getByTestId('danger-confirm')).toHaveCount(0)

@@ -52,9 +52,7 @@ export function DangerGroup() {
     if (!next) setTimeout(returnFocus, 0)
   }
 
-  async function handleDelete({ exportFirst }: { exportFirst: boolean }) {
-    // A copy that cannot come back is no copy: the data stays until they choose again.
-    if (exportFirst && !exportBackup()) return
+  async function handleDelete() {
     if (!(await deleteEntries(scope))) {
       showToast({ message: t('failed'), description: t('failedHint'), icon: TriangleAlert })
       return
@@ -71,7 +69,7 @@ export function DangerGroup() {
       <SettingsSelectRow
         icon={CalendarX}
         title={t('yearTitle')}
-        description={years.length > 0 ? t('yearDescription') : t('empty')}
+        description={years.length > 0 ? t('yearDescription') : anything ? t('noYear') : t('empty')}
         value=""
         options={years.map((year) => ({ value: String(year), label: String(year) }))}
         onChange={(year) => ask(Number(year))}
@@ -95,7 +93,8 @@ export function DangerGroup() {
         onOpenChange={handleOpenChange}
         scope={scope}
         plansStaying={scope === 'all' ? 0 : plansCrossing(installments, scope).length}
-        onDelete={(options) => void handleDelete(options)}
+        onExport={exportBackup}
+        onDelete={() => void handleDelete()}
       />
     </SettingsGroup>
   )

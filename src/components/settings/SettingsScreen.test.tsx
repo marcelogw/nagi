@@ -5,7 +5,14 @@ import type { IsoDate, Timestamp } from '@/domain/date'
 import type { CardId, CategoryId, CreditCard } from '@/domain/entities'
 import type { Uuid } from '@/domain/ids'
 import type { Month } from '@/domain/month'
-import { makeExpense, makeGoal, makeInstallment, makeRecurrence } from '@/domain/testing/fixtures'
+import {
+  makeExpense,
+  makeGoal,
+  makeIncome,
+  makeInstallment,
+  makeRecurrence,
+  makeSavingsEntry,
+} from '@/domain/testing/fixtures'
 import { CURRENCIES } from '@/i18n/currencies'
 import * as i18n from '@/i18n/locales'
 import { LOCALES } from '@/i18n/locales'
@@ -327,13 +334,12 @@ describe('the danger zone', () => {
       expect(dialog).toHaveTextContent(copy.confirm.allPhrase)
 
       await user.type(phrase(), copy.confirm.allPhrase.slice(0, -1))
-      expect(screen.getByTestId('danger-delete-only')).toBeDisabled()
-      expect(screen.getByTestId('danger-export-first')).toBeDisabled()
+      expect(screen.getByTestId('danger-delete')).toBeDisabled()
 
       // As a phone's keyboard may write it.
       await user.clear(phrase())
       await user.type(phrase(), ` ${copy.confirm.allPhrase.toUpperCase()} `)
-      await user.click(screen.getByTestId('danger-delete-only'))
+      await user.click(screen.getByTestId('danger-delete'))
       await waitFor(() => expect(names()).toEqual([]))
       expect(downloads).toEqual([])
       expect(await screen.findByText(copy.deleted)).toBeInTheDocument()
@@ -351,16 +357,23 @@ describe('the danger zone', () => {
     const goal = makeGoal()
     useCatalogStore.setState({ creditCards: [card] })
     usePlanningStore.setState({ goals: [goal], installments: [makeInstallment()] })
-    useLedgerStore.setState({ recurrences: [makeRecurrence()] })
+    useLedgerStore.setState({
+      incomes: { [AUGUST]: [makeIncome()] },
+      savingsEntries: { [AUGUST]: [makeSavingsEntry()] },
+      recurrences: [makeRecurrence()],
+    })
+    await indexedDbAdapter.writeBackup(LEDGER_STORAGE_KEY, { old: true }, 1)
 
     expect(await deleteEntries('all')).toBe(true)
-    expect(useLedgerStore.getState()).toMatchObject({
+    const { incomes, expenses, savingsEntries, recurrences, horizon } = useLedgerStore.getState()
+    expect({ incomes, expenses, savingsEntries, recurrences, horizon }).toEqual({
       incomes: {},
       expenses: {},
       savingsEntries: {},
       recurrences: [],
       horizon: '2026-12',
     })
+    expect(await indexedDbAdapter.listBackups(LEDGER_STORAGE_KEY)).toEqual([])
     expect(usePlanningStore.getState()).toMatchObject({ goals: [goal], installments: [] })
     expect(useCatalogStore.getState()).toMatchObject({
       creditCards: [card],
@@ -368,7 +381,7 @@ describe('the danger zone', () => {
     })
   })
 
-  it('exports first when asked, then deletes the chosen year alone', async () => {
+  it('exports without deleting, then deletes the chosen year alone', async () => {
     useLedgerStore.setState({ expenses: { ...inYear(2025), ...inYear(2026) } })
     const { user } = await renderRoute('/settings')
     await user.click(screen.getByRole('combobox', { name: 'Delete a year' }))
@@ -380,16 +393,18 @@ describe('the danger zone', () => {
     await screen.findByRole('alertdialog', { name: 'Delete the entries of 2025?' })
 
     await user.type(phrase(), 'delete 2026')
-    expect(screen.getByTestId('danger-export-first')).toBeDisabled()
+    expect(screen.getByTestId('danger-delete')).toBeDisabled()
     await user.clear(phrase())
     await user.type(phrase(), 'delete 2025')
-    await user.click(screen.getByTestId('danger-export-first'))
+    await user.click(screen.getByTestId('danger-export'))
+    expect(downloads).toHaveLength(1)
+    expect(await downloads[0]!.blob.text()).toContain('e-2025')
+    expect(Object.keys(useLedgerStore.getState().expenses)).toHaveLength(2)
+    await user.click(screen.getByTestId('danger-delete'))
 
     await waitFor(() =>
       expect(Object.keys(useLedgerStore.getState().expenses)).toEqual(['2026-03']),
     )
-    expect(downloads).toHaveLength(1)
-    expect(await downloads[0]!.blob.text()).toContain('e-2025')
   })
 
   it('says which installment plans stay in the year', async () => {
@@ -416,27 +431,26 @@ describe('the danger zone', () => {
     expect(phrase()).toHaveValue('')
   })
 
-  it('deletes nothing when the export would not import again', async () => {
-    useLedgerStore.setState({
-      expenses: { [AUGUST]: [makeExpense({ name: 'Orphan', categoryId: 'gone' as CategoryId })] },
-    })
-    const { user } = await renderRoute('/settings')
-    await user.click(screen.getByTestId('danger-all'))
-    await user.type(phrase(), 'delete everything')
-    await user.click(screen.getByTestId('danger-export-first'))
-    expect(await screen.findByText('Exported, but with a problem')).toBeInTheDocument()
-    expect(names()).toEqual(['Orphan'])
-  })
-
   it('says so, and deletes nothing, when the device cannot store it', async () => {
     vi.spyOn(indexedDbAdapter, 'setItems').mockRejectedValue(new Error('quota'))
     vi.spyOn(console, 'error').mockImplementation(() => {})
     const { user } = await renderRoute('/settings')
     await user.click(screen.getByTestId('danger-all'))
     await user.type(phrase(), 'delete everything')
-    await user.click(screen.getByTestId('danger-delete-only'))
+    await user.click(screen.getByTestId('danger-delete'))
     expect(await screen.findByText('Nothing was deleted')).toBeInTheDocument()
     expect(names()).toEqual(['On this device'])
+  })
+
+  it('offers no year when only a plan that would stay is left', async () => {
+    useLedgerStore.setState({ expenses: {} })
+    usePlanningStore.setState({
+      installments: [makeInstallment({ startMonth: '2026-11' as Month, totalInstallments: 4 })],
+    })
+    await renderRoute('/settings')
+    expect(screen.getByTestId('danger-year')).toBeDisabled()
+    expect(screen.getByText('No year has anything to delete on its own.')).toBeInTheDocument()
+    expect(screen.getByTestId('danger-all')).toBeEnabled()
   })
 
   it('has nothing to press with nothing recorded', async () => {

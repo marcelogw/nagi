@@ -635,7 +635,7 @@
       "failedHint": "This device could not store the change.",
       "confirm": {
         "yearTitle": "Delete the entries of {year}?",
-        "yearMessage": "Everything recorded in {year} is deleted: income, expenses and savings, contributions to goals included. What repeats every month stays in the other years. Categories, cards and goals stay. This can't be undone.",
+        "yearMessage": "Everything recorded in {year} is deleted: income, expenses and savings, contributions to goals included, and installment plans that fall entirely in it. What repeats every month stays in the other years. Categories, cards and goals stay. This can't be undone.",
         "plansStay": "{count, plural, =0 {} one {# installment plan also has months in another year, so it stays whole, {year} included.} other {# installment plans also have months in another year, so they stay whole, {year} included.}}",
         "allTitle": "Delete all entries?",
         "allMessage": "Every entry is deleted: income, expenses and savings, what repeats every month, installment plans and contributions to goals. Categories, cards and goals stay. This can't be undone.",
@@ -643,9 +643,10 @@
         "yearPhrase": "delete {year}",
         "allPhrase": "delete everything",
         "cancel": "Cancel",
-        "deleteOnly": "Just delete",
-        "exportFirst": "Export and delete"
-      }
+        "export": "Export first",
+        "delete": "Delete"
+      },
+      "noYear": "No year has anything to delete on its own."
     }
   }
 }

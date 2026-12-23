@@ -1980,15 +1980,18 @@ and a typed phrase, and this follows the epic.
 - **An installment plan goes only if all of it is in the year.** Plans are
   deleted as a whole, so one that reaches another year stays, with its months in
   the deleted one, and the dialog counts those.
-- **The years offered** are those with something to delete, up to the horizon.
+- **The years offered** are those with something to delete; a rule counts up to the horizon.
   The year is chosen first, from the row's menu, so the question can name it.
 - **A phrase has to be typed**: "delete 2026", "delete everything". It is one
   message, shown and compared, so it cannot differ between languages. Case and
   spaces around it do not count.
-- **Exporting first is offered** next to deleting, as an import does. If the
-  file would not import again, nothing is deleted.
+- **Exporting first is a step of its own.** Its button leaves the dialog open and
+  deletes nothing. The browser does not say whether a file was really saved, and
+  unlike an import there is no undo, so one button for both could lose the data.
+- **Copies left by a data migration go too**, since they hold the same entries.
 - **There is no undo**, and the dialog says so, as drawn.
-- **With nothing recorded both rows are disabled** and say so. Not drawn.
+- **With nothing recorded both rows are disabled** and say so. So is the
+  year's when what is left belongs to no single year. Not drawn.
 
 ## Open
 
