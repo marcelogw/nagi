@@ -2022,6 +2022,33 @@ for 44px targets on a phone and draws many controls smaller.
   that away it goes to the nearest thing left: the screen's title, or the "New"
   button on /categories and /cards.
 
+### Installable and offline, with vite-plugin-pwa
+
+_2026-12-23 · to confirm with the maintainer_
+
+`vite-plugin-pwa` writes the manifest and, through Workbox, the service worker
+(#198).
+
+- **Why not a worker written by hand:** the hard part is replacing an old version
+  without mixing its files with the new one's, and a mistake there stays on the
+  reader's device. Workbox has that solved. The price is about 260 packages, all of
+  them build-time; the app itself downloads 0.8 KB more up front and 2 KB later.
+- **The whole app is stored on the first visit**, every screen and both languages,
+  about 950 KB before compression. After that no screen needs the network.
+- **A new version waits.** A toast says "New version ready" with "Reload". Left
+  alone it is offered again on the next load, and the version takes over by itself
+  once every Nagi tab is closed. Reloading on its own would throw away a half-typed
+  entry. Accepting in one tab reloads the other open tabs too, because the files
+  they were running from are gone.
+- **An app left open asks for a new version** when the reader comes back to it, at
+  most once an hour.
+- **Nothing announces that offline is ready**, and nothing invites to install: the
+  browser has its own way in, and neither is drawn.
+- **The icon is "Selo · app icon" of `marca.card.html`**: the symbol on the primary,
+  with today's symbol in place of the one the card still shows.
+  `scripts/make-app-icons.mjs` draws the files from `public/favicon.svg`.
+- **A server must not cache `sw.js`** for long, or a new version arrives late.
+
 ## Open
 
 Each of these has to be settled before the feature it belongs to is built —
