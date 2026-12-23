@@ -103,6 +103,25 @@ describe('theme, language and currency', () => {
     )
   })
 
+  it('says so when a language cannot be downloaded, and keeps the one it had', async () => {
+    const load = vi.spyOn(LOCALES[1], 'load').mockRejectedValueOnce(new TypeError('offline'))
+    const { user } = await renderRoute('/settings')
+    const language = screen.getByRole('combobox', { name: 'Language' })
+    const choose = async () => {
+      await user.click(language)
+      await user.click(screen.getByRole('option', { name: 'Português (Brasil)' }))
+    }
+
+    await choose()
+    expect(await screen.findByText("Couldn't change the language")).toBeInTheDocument()
+    expect(language).toHaveTextContent('English')
+    expect(useSettingsStore.getState().locale).toBe('en')
+
+    await choose()
+    await waitFor(() => expect(useSettingsStore.getState().locale).toBe('pt-BR'))
+    expect(load).toHaveBeenCalledTimes(2)
+  })
+
   it('changes the currency and leaves the language alone', async () => {
     const { user } = await renderRoute('/settings')
     const currency = screen.getByRole('combobox', { name: 'Currency' })

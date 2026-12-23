@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { SYSTEM_CATEGORY_IDS } from '@/domain/entities'
 import { render, screen, waitFor } from '@/test/render'
-import { messagesFor } from '@/i18n/locales'
+import { messagesFor } from '@/test/messages'
 import type { CardId, CreditCard, Installment } from '@/domain/entities'
 import type { Uuid } from '@/domain/ids'
 import type { Cents } from '@/domain/money'

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { createTranslator } from 'use-intl'
-import { APP_TIME_ZONE, messagesFor, type Locale } from './locales'
+import { messagesFor } from '@/test/messages'
+import { APP_TIME_ZONE, type Locale } from './locales'
 
 // CLDR files 0 under `one` in Portuguese, so a plural without an exact `=0`
 // branch rendered "0 cartão". `check-messages` refuses such a plural; this

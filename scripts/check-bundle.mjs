@@ -13,8 +13,10 @@
  * JavaScript is measured in two parts, read from Vite's manifest:
  *
  * - **The first download** — the entry chunk and every chunk it imports
- *   statically. This is what stands between opening Nagi and seeing the month,
- *   and it holds the budget the whole app used to share.
+ *   statically, plus one message catalogue, the largest: the app fetches only
+ *   the language in use, but draws nothing without it. This is what stands
+ *   between opening Nagi and seeing the month, and it holds the budget the
+ *   whole app used to share.
  * - **Each chunk loaded later** — a route's screen, fetched on the way to it.
  *   Every one has its own, smaller cap, so a heavy dependency that lands behind
  *   a lazy route still trips the wire instead of hiding there.
@@ -31,6 +33,9 @@ import { basename, join } from 'node:path'
 
 const DIST = 'dist'
 const MANIFEST = join(DIST, '.vite', 'manifest.json')
+
+/** Where the manifest keeps the languages, one chunk each. */
+const CATALOGUES = 'src/i18n/messages/'
 
 const BUDGETS_KB = {
   initialJs: 200,
@@ -56,24 +61,30 @@ export function splitChunks(manifest) {
   }
   for (const [key, chunk] of Object.entries(manifest)) if (chunk.isEntry) visit(key)
 
+  const catalogues = Object.entries(manifest)
+    .filter(([key]) => key.startsWith(CATALOGUES))
+    .map(([, chunk]) => chunk.file)
+
   const lazy = new Set()
   for (const chunk of Object.values(manifest)) {
-    if (chunk.file.endsWith('.js') && !initial.has(chunk.file)) lazy.add(chunk.file)
+    if (chunk.file.endsWith('.js') && !initial.has(chunk.file) && !catalogues.includes(chunk.file))
+      lazy.add(chunk.file)
   }
-  return { initial: [...initial], lazy: [...lazy] }
+  return { initial: [...initial], catalogues, lazy: [...lazy] }
 }
 
 export function measure(dist = DIST) {
   const manifest = JSON.parse(readFileSync(join(dist, '.vite', 'manifest.json'), 'utf8'))
-  const { initial, lazy } = splitChunks(manifest)
+  const { initial, catalogues, lazy } = splitChunks(manifest)
   const size = (files) => files.reduce((sum, f) => sum + gzipKb(join(dist, f)), 0)
+  const largestCatalogue = Math.max(0, ...catalogues.map((file) => size([file])))
   const css = globSync(join(dist, 'assets', '*.css'))
 
   return [
     {
       label: 'JavaScript, first download',
       limitKb: BUDGETS_KB.initialJs,
-      totalKb: size(initial),
+      totalKb: size(initial) + largestCatalogue,
     },
     ...lazy.map((file) => ({
       label: `JavaScript, loaded later (${basename(file)})`,

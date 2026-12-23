@@ -229,6 +229,44 @@ test('language and currency change in place, apart, and stay after a reload', as
   await expect(page.locator('html')).toHaveAttribute('lang', 'pt-BR')
 })
 
+test('only the language in use is downloaded, and one that fails works after a reload', async ({
+  page,
+}) => {
+  const catalogues: string[] = []
+  page.on('request', (request) => {
+    const name = /messages\/(.+)\.json/.exec(request.url())?.[1]
+    if (name) catalogues.push(name)
+  })
+  await page.route(/messages\/pt-BR\.json/, (route) => route.abort())
+  await page.goto('/settings')
+  const language = page.getByRole('combobox', { name: 'Language' })
+  await expect(language).toContainText('English')
+  expect(new Set(catalogues)).toEqual(new Set(['en']))
+
+  await language.click()
+  await page.getByRole('option', { name: 'Português (Brasil)' }).click()
+  await expect(page.getByText("Couldn't change the language")).toBeVisible()
+  await expect(language).toContainText('English')
+
+  await page.unroute(/messages\/pt-BR\.json/)
+  await page.reload()
+  await language.click()
+  await page.getByRole('option', { name: 'Português (Brasil)' }).click()
+  await expect(page.getByRole('heading', { name: 'Perfil', level: 2 })).toBeVisible()
+})
+
+test('a language chosen in one tab reaches the other', async ({ page, context }) => {
+  await page.goto('/settings')
+  const other = await context.newPage()
+  await other.goto('/goals')
+  await expect(other.locator('html')).toHaveAttribute('lang', 'en')
+
+  await page.getByRole('combobox', { name: 'Language' }).click()
+  await page.getByRole('option', { name: 'Português (Brasil)' }).click()
+  await expect(other.getByRole('heading', { name: 'Metas', level: 2 })).toBeVisible()
+  await expect(other.locator('html')).toHaveAttribute('lang', 'pt-BR')
+})
+
 test('a theme chosen in one tab reaches the other', async ({ page, context }) => {
   await page.goto('/settings')
   const other = await context.newPage()

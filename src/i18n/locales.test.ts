@@ -1,5 +1,6 @@
-import { describe, expect, it } from 'vitest'
-import { LOCALES, detectLocale, messagesFor } from './locales'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { messagesFor } from '@/test/messages'
+import { LOCALES, detectLocale, loadedMessages, loadMessages } from './locales'
 
 describe('detectLocale', () => {
   it('takes an exact tag', () => {
@@ -32,8 +33,20 @@ describe('detectLocale', () => {
   })
 })
 
-describe('messagesFor', () => {
-  it('returns the catalogue registered for the code', () => {
-    expect(messagesFor('pt-BR')).toBe(LOCALES[1].messages)
+describe('loadMessages', () => {
+  afterEach(() => vi.restoreAllMocks())
+
+  it('tries again after a failed download, then keeps what arrived', async () => {
+    const load = vi.spyOn(LOCALES[1], 'load').mockRejectedValueOnce(new TypeError('offline'))
+    await expect(loadMessages('pt-BR')).rejects.toThrow('offline')
+    expect(loadedMessages('pt-BR')).toBeUndefined()
+
+    expect(await loadMessages('pt-BR')).toEqual(messagesFor('pt-BR'))
+    expect(await loadMessages('pt-BR')).toBe(loadedMessages('pt-BR'))
+    expect(load).toHaveBeenCalledTimes(2)
+  })
+
+  it('gives the source language for a code that is no longer registered', async () => {
+    expect(await loadMessages('xx' as never)).toEqual(messagesFor('en'))
   })
 })

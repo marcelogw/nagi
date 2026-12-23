@@ -1,8 +1,16 @@
-import en from './messages/en.json'
-import ptBR from './messages/pt-BR.json'
+import type en from './messages/en.json'
 
 // These live outside provider.tsx so that file exports only a component — a
 // module mixing the two breaks React Fast Refresh.
+
+/** One catalogue. Every locale has the keys of `en`, which `lint:messages` holds it to. */
+export type Messages = typeof en
+
+type LocaleEntry = {
+  code: string
+  name: string
+  load: () => Promise<{ default: Messages }>
+}
 
 /**
  * The registered locales.
@@ -13,11 +21,18 @@ import ptBR from './messages/pt-BR.json'
  *
  * `name` is the language in itself, and so is not a message: someone who landed
  * in a language they cannot read has to find their own in the list.
+ *
+ * `load` fetches the catalogue, which is a chunk of its own: only the language
+ * in use is downloaded, however many are registered.
  */
 export const LOCALES = [
-  { code: 'en', name: 'English', messages: en },
-  { code: 'pt-BR', name: 'Português (Brasil)', messages: ptBR },
-] as const
+  { code: 'en', name: 'English', load: () => import('./messages/en.json') },
+  {
+    code: 'pt-BR',
+    name: 'Português (Brasil)',
+    load: () => import('./messages/pt-BR.json'),
+  },
+] as const satisfies readonly LocaleEntry[]
 
 export type Locale = (typeof LOCALES)[number]['code']
 
@@ -58,7 +73,26 @@ export function detectLocale(preferred: readonly string[]): Locale {
   return SOURCE_LOCALE.code
 }
 
-/** `en` is the fallback here too: a persisted code outlives the entry it named. */
-export function messagesFor(code: Locale) {
-  return (LOCALES.find((locale) => locale.code === code) ?? SOURCE_LOCALE).messages
+const loaded = new Map<Locale, Messages>()
+
+/** The catalogue if it is already here, so a render can use it without waiting. */
+export function loadedMessages(code: Locale): Messages | undefined {
+  return loaded.get(code)
+}
+
+/**
+ * Fetches a catalogue once and keeps it. Rejects when it cannot be downloaded.
+ * A failure is not kept here, but Chromium keeps it: there, the same `import()`
+ * fails until the page is reloaded.
+ *
+ * `en` is the fallback here too: a persisted code outlives the entry it named.
+ */
+export async function loadMessages(code: Locale): Promise<Messages> {
+  const held = loaded.get(code)
+  if (held) return held
+
+  const locale = LOCALES.find((entry) => entry.code === code) ?? SOURCE_LOCALE
+  const { default: messages } = await locale.load()
+  loaded.set(code, messages)
+  return messages
 }

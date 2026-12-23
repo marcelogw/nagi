@@ -22,12 +22,30 @@ describe('splitChunks', () => {
     expect(lazy).toEqual(['assets/Goals.js'])
   })
 
+  it('keeps the languages apart: one of them is part of every first download', () => {
+    const manifest = {
+      'index.html': {
+        file: 'index.js',
+        isEntry: true,
+        dynamicImports: ['src/i18n/messages/en.json', 'src/i18n/messages/pt-BR.json'],
+      },
+      'src/i18n/messages/en.json': { file: 'en.js', isDynamicEntry: true },
+      'src/i18n/messages/pt-BR.json': { file: 'pt-BR.js', isDynamicEntry: true },
+    }
+
+    expect(splitChunks(manifest)).toEqual({
+      initial: ['index.js'],
+      catalogues: ['en.js', 'pt-BR.js'],
+      lazy: [],
+    })
+  })
+
   it('does not loop on a cycle of static imports', () => {
     const manifest = {
       a: { file: 'a.js', isEntry: true, imports: ['b'] },
       b: { file: 'b.js', imports: ['a'] },
     }
 
-    expect(splitChunks(manifest)).toEqual({ initial: ['a.js', 'b.js'], lazy: [] })
+    expect(splitChunks(manifest)).toEqual({ initial: ['a.js', 'b.js'], catalogues: [], lazy: [] })
   })
 })

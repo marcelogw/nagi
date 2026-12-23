@@ -1460,6 +1460,27 @@ Summing every file, as before, would charge a lazy screen exactly what it cost
 in the first download, and splitting would buy nothing. Dashboard and Settings
 join the lazy list when they are built.
 
+### Only the language in use is downloaded
+
+_2026-12-23 · to confirm with the maintainer_
+
+Every catalogue used to be in the first download, so each new string cost it
+once per language, and it stood at 197.5 KB of 200 (#200). Each catalogue is
+now a chunk of its own, and the app fetches the one it is set to.
+
+- **None is built in**, `en` included. With `en` always there, everyone reading
+  another language would download two.
+- **The first start waits for the language.** Nothing is drawn until it
+  arrives, and the screen's own chunk downloads alongside it. If it never
+  arrives the page is blank, as when the app's own script does not.
+- **`check:bundle` counts the largest catalogue in the first download**, since
+  no one opens Nagi without one. A second language now costs nothing.
+- **Changing the language waits for the download**, with the screen still in the
+  old one, and does not reload. If the download fails, the setting stays as it
+  was and a toast says "Couldn't change the language" / "Check your connection,
+  reload the page and try again": Chromium does not download a failed module
+  again before a reload. The design draws no message for this.
+
 ### A goal contribution is a confirmed savings entry
 
 _2026-12-21 · confirmed by the maintainer_

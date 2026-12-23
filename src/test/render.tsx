@@ -4,8 +4,9 @@ import { render as rtlRender, waitFor, type RenderOptions } from '@testing-libra
 import userEvent from '@testing-library/user-event'
 import { createMemoryHistory, createRouter, RouterProvider } from '@tanstack/react-router'
 import { IntlProvider } from 'use-intl'
-import { APP_TIME_ZONE, messagesFor, type Locale } from '@/i18n/locales'
+import { APP_TIME_ZONE, type Locale } from '@/i18n/locales'
 import { routerOptions } from '@/router'
+import { messagesFor } from './messages'
 
 type Options = Omit<RenderOptions, 'wrapper'> & {
   /** Defaults to the source locale. Pass another to check a translated path. */

@@ -8,6 +8,10 @@ import './styles/globals.css'
 
 syncWithOtherTabs()
 
+// Nothing is drawn until the language in use arrives, so without this the
+// screen's own chunk would only start downloading after it.
+void router.load()
+
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <AppIntlProvider>

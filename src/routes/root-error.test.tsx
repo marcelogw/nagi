@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { renderRoute, screen, waitFor } from '@/test/render'
-import { messagesFor } from '@/i18n/locales'
+import { messagesFor } from '@/test/messages'
 import { indexedDbAdapter } from '@/persistence/db'
 import { CATALOG_STORAGE_KEY, useCatalogStore } from '@/stores/catalog-store'
 

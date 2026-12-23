@@ -582,6 +582,8 @@
     "preferences": {
       "group": "Preferences",
       "language": "Language",
+      "languageFailed": "Couldn't change the language",
+      "languageFailedHint": "Check your connection, reload the page and try again.",
       "currency": "Currency"
     },
     "backup": {
