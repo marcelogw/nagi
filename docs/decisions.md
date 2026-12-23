@@ -1884,17 +1884,19 @@ read those stores again. Settings do the same through the browser's own
   labelled as the older one.
 - **A few milliseconds are left open**, between a write in one tab and the read
   in the other. An edit landing exactly there is stored over what the
-  other tab wrote, and can then leave this tab's screen until the next reload;
-  one person cannot edit both in that time.
+  other tab wrote, but can leave this tab's memory, and the next save here then
+  drops it for good; one person cannot edit both in that time.
 - **A form saves what it changed, over the data as it is by then** (#206). An
   edit of a rule, card, category or goal carries only the fields that were
   changed, so what another tab did to the rest stays. An edit of a rule's month
-  is refused once the month is skipped or belongs to another rule.
+  is refused once the month is skipped or belongs to another rule, and a new end
+  once the rule's end has moved.
 - **No write may name a category, card or goal that is gone.** The stores check
   it, not only the forms, because a stored id that resolves to nothing makes
   the backup one the import refuses. A category of another type counts as gone.
   Undoing a skip whose month named a deleted card or category does nothing: the
-  month stays skipped.
+  month stays skipped. That includes data that already named something missing
+  before the skip.
 - **An open form is not told.** Saving over an entry, plan or goal that another
   tab deleted, or with a card it deleted, stores nothing and leaves the form
   open without a message, since none is drawn.

@@ -394,6 +394,7 @@ describe('planSave', () => {
         month: '2026-12',
         edits: null,
         endMonth: '2027-06',
+        openedEnd: null,
         scope: 'none',
       })
     })
@@ -412,6 +413,7 @@ describe('planSave', () => {
         month: '2026-12',
         edits: { amount: 255000 },
         endMonth: undefined,
+        openedEnd: null,
         scope: 'ask',
       })
     })

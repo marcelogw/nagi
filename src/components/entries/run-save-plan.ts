@@ -125,6 +125,10 @@ function editRule(plan: Extract<SavePlan, { action: 'editRule' }>, scope: EditSc
   // The month was skipped, or a split or a deletion left it to another rule or
   // to none. Moving this rule's end would run it over its own successor.
   if (!producesRowIn(rule, month)) throw new MonthOutsideRecurrenceError(month)
+  // The same for a split after the month: the end chosen was for the whole rule.
+  if (endMonth !== undefined && rule.endMonth !== plan.openedEnd) {
+    throw new MonthOutsideRecurrenceError(endMonth ?? month)
+  }
 
   if (edits === null || plan.scope === 'none') {
     if (endMonth !== undefined) ledger.setRuleEnd(ruleId, endMonth)
@@ -137,8 +141,9 @@ function editRule(plan: Extract<SavePlan, { action: 'editRule' }>, scope: EditSc
 
   if (scope === 'month') {
     const template = withEdits(effectiveTemplate(rule, month), edits)
-    ledger.setRuleException(ruleId, month, overrideFor(rule.template, template))
+    // The end first: it is the one an imported entry's link can refuse.
     if (endMonth !== undefined) ledger.setRuleEnd(ruleId, endMonth)
+    ledger.setRuleException(ruleId, month, overrideFor(rule.template, template))
     return
   }
 

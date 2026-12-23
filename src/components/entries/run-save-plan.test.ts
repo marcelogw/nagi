@@ -5,7 +5,7 @@ import type { CardId, CategoryId, CreditCard, Recurrence } from '@/domain/entiti
 import type { SavePlan, TemplateEdits } from '@/domain/entry-form'
 import type { Uuid } from '@/domain/ids'
 import { InstallmentNotFoundError } from '@/domain/installments'
-import { RecurrenceNotFoundError } from '@/domain/ledger'
+import { RecurrenceLinkError, RecurrenceNotFoundError } from '@/domain/ledger'
 import type { Cents } from '@/domain/money'
 import type { Month } from '@/domain/month'
 import { effectiveTemplate, MonthOutsideRecurrenceError } from '@/domain/recurrence'
@@ -47,6 +47,7 @@ function editPlan(
     month: DECEMBER,
     edits,
     endMonth: undefined,
+    openedEnd: null,
     scope: edits === null ? 'none' : 'ask',
     ...rest,
   }
@@ -206,6 +207,31 @@ describe('saving over what changed since the form opened', () => {
     const { recurrences } = ledger()
     expect(() => runSavePlan(plan, scope)).toThrow(MonthOutsideRecurrenceError)
     expect(ledger().recurrences).toBe(recurrences)
+  })
+
+  it.each([
+    [null, undefined],
+    [{ name: 'Home' }, 'month'],
+    [{ name: 'Home' }, 'onwards'],
+  ] as const)(
+    'refuses a new end once a split after the month moved it (%o, %s)',
+    (edits, scope) => {
+      ledger().editRuleFrom(RENT.id, m('2027-02'), { ...RENT.template, name: 'Flat' })
+      const { recurrences } = ledger()
+      expect(() => runSavePlan(editPlan(edits, { endMonth: m('2027-06') }), scope)).toThrow(
+        MonthOutsideRecurrenceError,
+      )
+      expect(ledger().recurrences).toBe(recurrences)
+    },
+  )
+
+  it('stores nothing when an imported entry refuses the new end', () => {
+    const closed = { ...RENT, endMonth: m('2027-01') }
+    const linked = makeExpense({ month: m('2027-03'), recurrenceId: RENT.id })
+    useLedgerStore.setState({ recurrences: [closed], expenses: { [linked.month]: [linked] } })
+    const plan = editPlan({ name: 'Home' }, { endMonth: m('2027-06'), openedEnd: closed.endMonth })
+    expect(() => runSavePlan(plan, 'month')).toThrow(RecurrenceLinkError)
+    expect(ledger().recurrences).toEqual([closed])
   })
 
   it('does not bring back a month skipped since, nor a rule deleted since', () => {

@@ -405,6 +405,8 @@ export type SavePlan =
       edits: TemplateEdits | null
       /** The new end; `undefined` when it did not move. */
       endMonth: Month | null | undefined
+      /** The end the form opened with: a new end is refused once the rule has another. */
+      openedEnd: Month | null
       /**
        * `none` when only the end moved — a property of the rule, never asked
        * about. `whole` at the rule's first month, where "from here on" is the
@@ -482,6 +484,7 @@ function planRuleMonth(
     month: occurrence.month,
     edits: edited ? edits : null,
     endMonth,
+    openedEnd: rule.endMonth,
     scope,
   }
 }
