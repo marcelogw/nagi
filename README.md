@@ -26,12 +26,13 @@ and isn't leftover cash — it's its own bucket, tracked against goals.
 ## What it does
 
 - **Monthly view** — income, expenses and savings for one month, what is left
-  over, and where the money went. An entry can repeat every month; one month of
-  it can differ or be skipped without touching the rest.
+  over, and where the money went. Income and expenses can repeat every month;
+  one month can differ or be skipped without touching the rest.
 - **Cards and installments** — a card bill as one line, and a purchase in
-  installments spread over the months it falls in.
-- **Goals** — a target, a deadline, what has been saved, the forecast, and how
-  much a month it takes to get there.
+  installments spread over the months it falls in. Nagi adds the two, so leave
+  the installments you track out of the bill you type.
+- **Goals** — a target, a deadline, what has been saved, and how much a month
+  it takes to get there.
 - **Dashboard** — two months to a year side by side, and spending by category.
 - **Your data stays with you** — it is stored in your browser and sent nowhere.
   Export it to a file and import it back whenever you like.
@@ -46,7 +47,7 @@ and isn't leftover cash — it's its own bucket, tracked against goals.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/goals-dark.png">
-  <img src="docs/screenshots/goals-light.png" alt="The goals screen: total saved, and a card per goal with its progress, forecast and monthly amount">
+  <img src="docs/screenshots/goals-light.png" alt="The goals screen: total saved, and a card per goal with its progress and the monthly amount it needs">
 </picture>
 
 <p>
@@ -85,12 +86,12 @@ device.
 
 ## Open-core
 
-- **Self-hosted (free):** the full app, no feature gated behind a paywall.
+- **Self-hosted (free):** everything described above.
 - **Nagi Cloud (paid, not available yet):** the same app, hosted for you, with
   sync, backup and household sharing. The only closed-source part of this
   project will be billing.
 
-Neither syncs between devices today.
+Nagi does not sync between devices today.
 
 ## Stack
 
@@ -101,7 +102,7 @@ Zustand. See [`AGENTS.md`](./AGENTS.md) for the conventions,
 
 ## Development
 
-Needs Node 22.4 or later.
+Needs Node 22.13 or later in the 22 line, or 24 and up.
 
 ```bash
 npm install
