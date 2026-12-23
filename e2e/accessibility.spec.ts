@@ -160,6 +160,55 @@ test('a list longer than its dialog scrolls from the keyboard', async ({ page })
   await expect.poll(() => lists.evaluate((element) => element.scrollTop)).toBeGreaterThan(0)
 })
 
+test('a confirmation taller than the screen can be read from the keyboard', async ({ page }) => {
+  // A 1280×1024 screen at 400% zoom.
+  await page.setViewportSize({ width: 320, height: 256 })
+  await page.goto('/settings')
+  await expect(page.getByTestId('settings-screen')).toBeVisible()
+  const own = await page.evaluate(async () => {
+    const [categories, backup] = await Promise.all([
+      import('/src/domain/categories.ts' as string),
+      import('/src/persistence/export.ts' as string),
+    ])
+    return { categories: categories.DEFAULT_CATEGORIES, version: backup.SNAPSHOT_VERSION }
+  })
+  const file = {
+    name: 'backup.json',
+    mimeType: 'application/json',
+    buffer: Buffer.from(
+      JSON.stringify({
+        ...own,
+        exportedAt: '2026-01-01T00:00:00.000Z',
+        creditCards: [{ id: 'one', name: 'One', color: '#2F6FED', limit: null, order: 0 }],
+        incomes: {},
+        expenses: {},
+        savingsEntries: {},
+        recurrences: [],
+        installments: [],
+        goals: [],
+        horizon: '2030-12',
+      }),
+    ),
+  }
+  await page.getByTestId('backup-file').setInputFiles(file)
+  await page.getByTestId('import-only').click()
+  await expect(page.getByTestId('toast')).toBeVisible()
+  await expect(page.getByTestId('import-confirm')).toBeHidden()
+  // Now there is something to replace, so the question has two answers and a ✕.
+  await page.getByTestId('backup-file').setInputFiles(file)
+
+  const text = page.getByTestId('confirm-scroll')
+  await expect(text).toHaveRole('group')
+  await expect(text).toHaveAccessibleName(
+    await page.getByRole('heading', { level: 2 }).last().innerText(),
+  )
+  const focused = () => text.evaluate((element) => element === document.activeElement)
+  for (let stops = 0; stops < 4 && !(await focused()); stops++) await page.keyboard.press('Tab')
+  await expect(text).toBeFocused()
+  await page.keyboard.press('End')
+  await expect.poll(() => text.evaluate((element) => element.scrollTop)).toBeGreaterThan(0)
+})
+
 test.describe('on a small phone', () => {
   test.use({
     viewport: { width: 320, height: 568 },
