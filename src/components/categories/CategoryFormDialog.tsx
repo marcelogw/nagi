@@ -113,7 +113,11 @@ export function CategoryFormDialog({
 
         <DialogDescription className="sr-only">{t('description')}</DialogDescription>
 
-        <form id={FORM_ID} className="flex flex-col gap-4" onSubmit={handleSubmit}>
+        <form
+          id={FORM_ID}
+          className="-m-1 flex min-h-0 flex-col gap-4 overflow-y-auto p-1"
+          onSubmit={handleSubmit}
+        >
           <div className="flex flex-col gap-2">
             <label
               className="text-caption font-semibold text-foreground-muted"

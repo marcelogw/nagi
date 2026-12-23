@@ -71,40 +71,51 @@ export function ConfirmDialog({
         data-testid={testId}
         fallbackFocus={fallbackFocus}
         className={cn(
-          'flex flex-col gap-4 rounded-xl p-5',
+          'rounded-xl p-5',
           corner ? 'max-w-(--confirm-width-wide)' : 'max-w-(--confirm-width)',
         )}
       >
-        <div className="flex gap-4">
-          <span
-            aria-hidden
-            className={cn(
-              'flex size-10 shrink-0 items-center justify-center rounded-md',
-              TILE[tone],
-            )}
-          >
-            <Icon className="size-icon-lg" />
-          </span>
-          <div className="flex min-w-0 flex-1 flex-col gap-1">
-            <AlertDialogTitle className="font-heading text-body font-bold text-foreground">
-              {title}
-            </AlertDialogTitle>
-            <AlertDialogDescription className="text-body text-pretty text-foreground-muted">
-              {message}
-            </AlertDialogDescription>
+        {/* What scrolls on a small phone. The ✕ hangs from the panel and the answers
+            come after, so both stay put. The inset keeps a focus ring whole. */}
+        <div
+          className="-m-1 flex min-h-0 flex-col gap-4 overflow-y-auto p-1"
+          data-testid="confirm-scroll"
+        >
+          <div className="flex gap-4">
+            <span
+              aria-hidden
+              className={cn(
+                'flex size-10 shrink-0 items-center justify-center rounded-md',
+                TILE[tone],
+              )}
+            >
+              <Icon className="size-icon-lg" />
+            </span>
+            <div className="flex min-w-0 flex-1 flex-col gap-1">
+              <AlertDialogTitle className="font-heading text-body font-bold text-foreground">
+                {title}
+              </AlertDialogTitle>
+              <AlertDialogDescription className="text-body text-pretty text-foreground-muted">
+                {message}
+              </AlertDialogDescription>
+            </div>
+            {corner ? (
+              <>
+                {/* 44px below the breakpoint, 40px above: the touch-target floor. */}
+                <AlertDialogPrimitive.Cancel className="absolute top-3 right-3 flex size-touch shrink-0 items-center justify-center rounded-md text-foreground-muted transition-colors duration-fast ease-settle hover:bg-surface-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring motion-reduce:transition-none wide:size-10">
+                  <XIcon aria-hidden className="size-icon-sm" />
+                  <span className="sr-only">{cancel.label}</span>
+                </AlertDialogPrimitive.Cancel>
+                {/* The room the ✕ takes, so no text runs under it. */}
+                <span aria-hidden className="w-9 shrink-0 wide:w-8" />
+              </>
+            ) : null}
           </div>
-          {corner ? (
-            // 44px below the breakpoint, 40px above: the touch-target floor.
-            <AlertDialogPrimitive.Cancel className="-mt-2 -mr-2 flex size-touch shrink-0 items-center justify-center rounded-md text-foreground-muted transition-colors duration-fast ease-settle hover:bg-surface-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring motion-reduce:transition-none wide:size-10">
-              <XIcon aria-hidden className="size-icon-sm" />
-              <span className="sr-only">{cancel.label}</span>
-            </AlertDialogPrimitive.Cancel>
-          ) : null}
+
+          {body}
         </div>
 
-        {body}
-
-        <div className="flex flex-wrap justify-end gap-3">
+        <div className="flex shrink-0 flex-wrap justify-end gap-3">
           {corner ? null : (
             <AlertDialogPrimitive.Cancel asChild>
               <Button variant="outline" size="lg">

@@ -66,70 +66,78 @@ export function CardDetailDialog({
           </span>
         </div>
 
-        <div className="flex flex-col gap-2">
-          <p className="m-0 text-caption tracking-caps text-foreground-subtle uppercase">
-            {t('activeInstallments')}
-          </p>
-          {active.length === 0 ? (
-            <p className="m-0 text-body text-foreground-subtle">{t('noActiveInstallments')}</p>
-          ) : (
-            <ul
-              // `list-none` drops the list role in WebKit's accessibility
-              // tree (a documented Safari/VoiceOver quirk) — role="list"
-              // restores it for a container that is a real list of records,
-              // not decoration.
-              role="list"
-              className="m-0 flex list-none flex-col gap-3 p-0"
-              data-testid="card-detail-active-list"
-            >
-              {active.map((installment) => {
-                const number = diffMonths(installment.startMonth, month) + 1
-                return (
+        <div
+          className="flex min-h-0 flex-col gap-4 overflow-y-auto"
+          data-testid="card-detail-lists"
+        >
+          <div className="flex flex-col gap-2">
+            <p className="m-0 text-caption tracking-caps text-foreground-muted uppercase">
+              {t('activeInstallments')}
+            </p>
+            {active.length === 0 ? (
+              <p className="m-0 text-body text-foreground-muted">{t('noActiveInstallments')}</p>
+            ) : (
+              <ul
+                // `list-none` drops the list role in WebKit's accessibility
+                // tree (a documented Safari/VoiceOver quirk) — role="list"
+                // restores it for a container that is a real list of records,
+                // not decoration.
+                role="list"
+                className="m-0 flex list-none flex-col gap-3 p-0"
+                data-testid="card-detail-active-list"
+              >
+                {active.map((installment) => {
+                  const number = diffMonths(installment.startMonth, month) + 1
+                  return (
+                    <li
+                      key={installment.id}
+                      className="flex flex-wrap items-center justify-end gap-x-3 gap-y-1"
+                    >
+                      <span className="min-w-24 flex-1 truncate text-body text-foreground">
+                        {installment.name}
+                      </span>
+                      <span className="numeric shrink-0 rounded-full bg-surface-muted px-2 py-0.5 text-caption text-foreground-muted">
+                        {number}/{installment.totalInstallments}
+                      </span>
+                      <span className="shrink-0 text-caption text-foreground-muted">
+                        {t('endsOn', { month: format.month(installmentEndsIn(installment)) })}
+                      </span>
+                      <span className="numeric shrink-0 text-body text-foreground">
+                        {format.currency(installment.amountPerInstallment)}
+                      </span>
+                    </li>
+                  )
+                })}
+              </ul>
+            )}
+          </div>
+
+          {completed.length > 0 ? (
+            <div className="flex flex-col gap-2">
+              <p className="m-0 text-caption tracking-caps text-foreground-muted uppercase">
+                {t('completedInstallments')}
+              </p>
+              <ul
+                role="list"
+                className="m-0 flex list-none flex-col gap-3 p-0"
+                data-testid="card-detail-completed-list"
+              >
+                {completed.map((installment) => (
                   <li key={installment.id} className="flex items-center justify-between gap-3">
                     <span className="min-w-0 flex-1 truncate text-body text-foreground">
                       {installment.name}
                     </span>
-                    <span className="numeric shrink-0 rounded-full bg-surface-muted px-2 py-0.5 text-caption text-foreground-muted">
-                      {number}/{installment.totalInstallments}
-                    </span>
-                    <span className="shrink-0 text-caption text-foreground-subtle">
-                      {t('endsOn', { month: format.month(installmentEndsIn(installment)) })}
-                    </span>
                     <span className="numeric shrink-0 text-body text-foreground">
-                      {format.currency(installment.amountPerInstallment)}
+                      {format.currency(
+                        (installment.amountPerInstallment * installment.totalInstallments) as Cents,
+                      )}
                     </span>
                   </li>
-                )
-              })}
-            </ul>
-          )}
+                ))}
+              </ul>
+            </div>
+          ) : null}
         </div>
-
-        {completed.length > 0 ? (
-          <div className="flex flex-col gap-2">
-            <p className="m-0 text-caption tracking-caps text-foreground-subtle uppercase">
-              {t('completedInstallments')}
-            </p>
-            <ul
-              role="list"
-              className="m-0 flex list-none flex-col gap-3 p-0"
-              data-testid="card-detail-completed-list"
-            >
-              {completed.map((installment) => (
-                <li key={installment.id} className="flex items-center justify-between gap-3">
-                  <span className="min-w-0 flex-1 truncate text-body text-foreground">
-                    {installment.name}
-                  </span>
-                  <span className="numeric shrink-0 text-body text-foreground">
-                    {format.currency(
-                      (installment.amountPerInstallment * installment.totalInstallments) as Cents,
-                    )}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          </div>
-        ) : null}
       </DialogContent>
     </Dialog>
   )

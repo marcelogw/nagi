@@ -14,6 +14,9 @@ import { cn } from '@/lib/utils'
  * panel. Header, footer, title and description carry no surface, so they are
  * the vendored ones, re-exported so a screen imports one module.
  *
+ * Never taller than the screen: the child that can scroll (`min-h-0
+ * overflow-y-auto`) gives way, so the title, the ✕ and the footer stay put.
+ *
  * The scrim is the flat --scrim token, never blurred; the panel is the one
  * glass-panel surface. See "Glass is for floating layers only" in the design
  * skill before adding glass anywhere else.
@@ -49,7 +52,7 @@ export function DialogContent({
         onOpenAutoFocus={focus.remember}
         onCloseAutoFocus={focus.giveBack}
         className={cn(
-          'fixed inset-x-4 top-1/2 z-50 mx-auto grid max-w-lg -translate-y-1/2 gap-4 rounded-lg border p-6 glass-panel state-open:animate-modal-in state-closed:animate-modal-out motion-reduce:state-open:animate-fade-in-fast motion-reduce:state-closed:animate-fade-out-fast outline-none',
+          'fixed inset-x-4 top-1/2 z-50 mx-auto flex max-h-(--modal-max-height) max-w-lg -translate-y-1/2 flex-col gap-4 overflow-y-auto rounded-lg border p-6 glass-panel state-open:animate-modal-in state-closed:animate-modal-out motion-reduce:state-open:animate-fade-in-fast motion-reduce:state-closed:animate-fade-out-fast outline-none',
           className,
         )}
         {...props}

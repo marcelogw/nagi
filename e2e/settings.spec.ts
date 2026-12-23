@@ -158,6 +158,31 @@ for (const locale of ['en-US', 'pt-BR']) {
   })
 }
 
+test('on a small phone the question scrolls and its answers stay on screen', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 })
+  await page.goto('/settings')
+  await storage(page, 'write', JSON.stringify(LEDGER))
+  await page.reload()
+  await page.getByTestId('danger-year').press('Enter')
+  await page.getByRole('option', { name: '2026' }).press('Enter')
+  await page.getByTestId('danger-export').click()
+
+  const dialog = page.getByTestId('danger-confirm')
+  const cut = page.getByTestId('confirm-scroll')
+  expect(await cut.evaluate((box) => box.scrollHeight > box.clientHeight)).toBe(true)
+  for (const scrolled of [0, 9999]) {
+    await cut.evaluate((box, top) => box.scrollTo(0, top), scrolled)
+    for (const control of [
+      dialog.getByRole('button', { name: 'Cancel' }),
+      page.getByTestId('danger-export'),
+      page.getByTestId('danger-delete'),
+    ]) {
+      await expect(control).toBeInViewport({ ratio: 1 })
+    }
+  }
+  await expect(page.getByTestId('danger-phrase')).toBeInViewport({ ratio: 1 })
+})
+
 test('replacing data offers to save it first, and the keyboard is never lost', async ({ page }) => {
   await page.goto('/settings')
   await storage(page, 'write', JSON.stringify(LEDGER))

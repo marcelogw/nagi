@@ -8,6 +8,10 @@ import { cn } from '@/lib/utils'
  * composed directly so src/components/ui/ stays CLI output, with only the scrim
  * and the panel defined here and everything without a surface re-exported.
  *
+ * Never taller than the screen: a child that can scroll (`min-h-0
+ * overflow-y-auto`) gives way first, which keeps the answers in sight; without
+ * one the whole panel scrolls.
+ *
  * No close button, on purpose — an alert dialog is answered, not dismissed.
  */
 export {
@@ -55,7 +59,7 @@ export function AlertDialogContent({
           focus.giveBack(event)
         }}
         className={cn(
-          'group/alert-dialog-content fixed inset-x-4 top-1/2 z-50 mx-auto grid -translate-y-1/2 gap-4 rounded-lg border p-6 glass-panel state-open:animate-modal-in state-closed:animate-modal-out motion-reduce:state-open:animate-fade-in-fast motion-reduce:state-closed:animate-fade-out-fast',
+          'group/alert-dialog-content fixed inset-x-4 top-1/2 z-50 mx-auto flex max-h-(--modal-max-height) -translate-y-1/2 flex-col gap-4 overflow-y-auto rounded-lg border p-6 glass-panel state-open:animate-modal-in state-closed:animate-modal-out motion-reduce:state-open:animate-fade-in-fast motion-reduce:state-closed:animate-fade-out-fast',
           size === 'sm' ? 'max-w-xs' : 'max-w-lg',
           className,
         )}

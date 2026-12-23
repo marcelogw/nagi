@@ -90,7 +90,11 @@ export function CardFormDialog({
 
         <DialogDescription className="sr-only">{t('description')}</DialogDescription>
 
-        <form id={FORM_ID} className="flex flex-col gap-4" onSubmit={handleSubmit}>
+        <form
+          id={FORM_ID}
+          className="-m-1 flex min-h-0 flex-col gap-4 overflow-y-auto p-1"
+          onSubmit={handleSubmit}
+        >
           <div className="flex flex-col gap-2">
             <label className="text-caption font-semibold text-foreground-muted" htmlFor="card-name">
               {t('nameLabel')}
@@ -123,7 +127,7 @@ export function CardFormDialog({
               htmlFor="card-limit"
             >
               {t('limitLabel')}{' '}
-              <span className="font-regular text-foreground-subtle">
+              <span className="font-regular text-foreground-muted">
                 {`(${t('limitOptionalHint')})`}
               </span>
             </label>
@@ -141,7 +145,7 @@ export function CardFormDialog({
                 id="card-limit"
                 data-testid="card-limit"
                 inputMode="decimal"
-                className="min-w-0 flex-1 border-none bg-transparent py-2 text-right text-body numeric text-foreground outline-none"
+                className="min-w-0 flex-1 border-none bg-transparent py-2 text-right text-body numeric text-foreground outline-none pointer-coarse:-my-1 pointer-coarse:py-3"
                 value={limitDisplay}
                 placeholder={format.amountInput(0)}
                 onChange={(event) => {
