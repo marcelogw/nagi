@@ -121,3 +121,58 @@ test('a new version waits for its toast, and reloading brings it in', async ({ p
     app.close()
   }
 })
+
+test('the tab of the first visit takes a new version too', async ({ page, baseURL }) => {
+  const app = await serveReleases(baseURL!)
+  try {
+    await firstVisit(page, app.url)
+    app.release()
+    // What coming back to an app left open does, without waiting the hour.
+    await page.evaluate(async () => {
+      await (await navigator.serviceWorker.getRegistration())?.update()
+    })
+
+    const toast = page.getByTestId('toast')
+    await expect(toast).toBeVisible()
+    const reloaded = page.waitForEvent('load')
+    await toast.getByRole('button').first().click()
+    await reloaded
+    await expect(page.getByTestId('dashboard-screen')).toBeVisible()
+  } finally {
+    app.close()
+  }
+})
+
+test('a release reaches the data-error screen by itself', async ({ page, baseURL }) => {
+  const app = await serveReleases(baseURL!)
+  try {
+    await firstVisit(page, app.url)
+    // Data from a version this one cannot read.
+    await page.evaluate(
+      () =>
+        new Promise<void>((resolve, reject) => {
+          const request = indexedDB.open('keyval-store')
+          request.onerror = () => reject(request.error)
+          request.onsuccess = () => {
+            const tx = request.result.transaction('keyval', 'readwrite')
+            tx.objectStore('keyval').put('{"state":{},"version":99}', 'nagi-ledger')
+            tx.oncomplete = () => resolve()
+            tx.onerror = () => reject(tx.error)
+          }
+        }),
+    )
+    app.release()
+    await page.reload()
+
+    // The page moves to the new version, which leaves nothing waiting.
+    await page.waitForEvent('load')
+    await expect(page.getByTestId('app-shell')).toBeHidden()
+    const waiting = await page.evaluate(async () => {
+      const registration = await navigator.serviceWorker.getRegistration()
+      return registration?.waiting != null
+    })
+    expect(waiting).toBe(false)
+  } finally {
+    app.close()
+  }
+})

@@ -26,6 +26,9 @@
           theme === 'dark' ||
           (theme === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches)
         document.documentElement.classList.toggle('dark', dark)
+        // `--surface`, dark theme: the system bar must not flash light either.
+        if (dark)
+          document.querySelector('meta[name="theme-color"]')?.setAttribute('content', '#071417')
       } catch (error) {
         // Private mode, a disabled storage quota, or a hand-mangled value. The
         // light theme is the default and already applied — nothing to recover.

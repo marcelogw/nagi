@@ -1,5 +1,7 @@
+import { useEffect } from 'react'
 import { ErrorComponent, useRouter, type ErrorComponentProps } from '@tanstack/react-router'
 import { HydrationErrorScreen } from '@/components/errors/HydrationErrorScreen'
+import { useAppUpdateStore } from '@/stores/app-update-store'
 import { HydrationError, retryFailedHydrations } from '@/stores/hydration'
 import { HYDRATED_STORES } from '@/stores/hydrated-stores'
 
@@ -10,6 +12,13 @@ import { HYDRATED_STORES } from '@/stores/hydrated-stores'
  */
 export function RootErrorRoute({ error }: ErrorComponentProps) {
   const router = useRouter()
+
+  // There is no shell here to offer a new version, and nothing half-typed to
+  // lose. The version may be the one that repairs this, so it goes straight in.
+  const offers = useAppUpdateStore((state) => state.offers)
+  useEffect(() => {
+    if (offers > 0) useAppUpdateStore.getState().apply()
+  }, [offers])
 
   if (!(error instanceof HydrationError)) return <ErrorComponent error={error} />
 

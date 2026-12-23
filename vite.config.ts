@@ -19,12 +19,12 @@ export default defineConfig({
     react(),
     tailwindcss(),
     // Installable, and offline after the first load. `docs/decisions.md` has the
-    // why; `src/hooks/use-app-update.ts` is where a new version is announced.
+    // why; `src/stores/app-update-store.ts` watches for a new version.
     VitePWA({
       // The new version waits for the reader to say so: reloading on its own
       // would throw away whatever they were typing.
       registerType: 'prompt',
-      // The hook registers it. A second, injected registration would not
+      // `watchForAppUpdate` registers it. A second, injected registration would not
       // know about the toast.
       injectRegister: false,
       manifest: {

@@ -2036,10 +2036,13 @@ _2026-12-23 · to confirm with the maintainer_
 - **The whole app is stored on the first visit**, every screen and both languages,
   about 950 KB before compression. After that no screen needs the network.
 - **A new version waits.** A toast says "New version ready" with "Reload". Left
-  alone it is offered again on the next load, and the version takes over by itself
-  once every Nagi tab is closed. Reloading on its own would throw away a half-typed
-  entry. Accepting in one tab reloads the other open tabs too, because the files
-  they were running from are gone.
+  alone, it is offered again on the next load or an hour later, and the version
+  takes over by itself once every Nagi tab is closed. Reloading on its own would
+  throw away a half-typed entry.
+- **Accepting in one tab reloads the others too**, because the files they were
+  running from are gone. Something half-typed in one of those is lost.
+- **The data-error screen takes the new version without asking**: it may be the one
+  that repairs the error, and that screen has no toast.
 - **An app left open asks for a new version** when the reader comes back to it, at
   most once an hour.
 - **Nothing announces that offline is ready**, and nothing invites to install: the
@@ -2047,7 +2050,8 @@ _2026-12-23 · to confirm with the maintainer_
 - **The icon is "Selo · app icon" of `marca.card.html`**: the symbol on the primary,
   with today's symbol in place of the one the card still shows.
   `scripts/make-app-icons.mjs` draws the files from `public/favicon.svg`.
-- **A server must not cache `sw.js`** for long, or a new version arrives late.
+- **A proxy or CDN in front must not cache `sw.js`**, or a new version arrives late.
+  The browser's own cache is not a concern: it skips it for that file.
 
 ## Open
 
