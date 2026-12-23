@@ -22,7 +22,7 @@ import { currentSnapshot, importBackup } from '@/stores/backup'
 import { useCatalogStore } from '@/stores/catalog-store'
 import { deleteEntries } from '@/stores/delete-entries'
 import { LEDGER_STORAGE_KEY, LEDGER_STORE_VERSION, useLedgerStore } from '@/stores/ledger-store'
-import { usePlanningStore } from '@/stores/planning-store'
+import { PLANNING_STORAGE_KEY, usePlanningStore } from '@/stores/planning-store'
 import { useSettingsStore } from '@/stores/settings-store'
 import { useToastStore } from '@/stores/toast-store'
 import { messagesFor } from '@/test/messages'
@@ -397,6 +397,7 @@ describe('the danger zone', () => {
     await user.clear(phrase())
     await user.type(phrase(), 'delete 2025')
     await user.click(screen.getByTestId('danger-export'))
+    expect(phrase()).toHaveAccessibleDescription('Check that the file was saved before you delete.')
     expect(downloads).toHaveLength(1)
     expect(await downloads[0]!.blob.text()).toContain('e-2025')
     expect(Object.keys(useLedgerStore.getState().expenses)).toHaveLength(2)
@@ -414,9 +415,62 @@ describe('the danger zone', () => {
     const { user } = await renderRoute('/settings')
     await user.click(screen.getByTestId('danger-year'))
     await user.click(screen.getByRole('option', { name: '2026' }))
-    expect(await screen.findByRole('alertdialog')).toHaveTextContent(
+    const dialog = await screen.findByRole('alertdialog')
+    expect(dialog).toHaveTextContent('installment plans that fall entirely in it')
+    expect(dialog).toHaveTextContent(
       '1 installment plan also has months in another year, so it stays whole, 2026 included.',
     )
+  })
+
+  it('asks for the phrase again when the export would not import again', async () => {
+    useLedgerStore.setState({
+      expenses: { [AUGUST]: [makeExpense({ name: 'Orphan', categoryId: 'gone' as CategoryId })] },
+    })
+    const { user } = await renderRoute('/settings')
+    await user.click(screen.getByTestId('danger-all'))
+    await user.type(phrase(), 'delete everything')
+    await user.click(screen.getByTestId('danger-export'))
+
+    expect(within(screen.getByRole('alertdialog')).getByRole('alert')).toHaveTextContent(
+      'Nagi may not be able to import the exported file.',
+    )
+    expect(phrase()).toHaveValue('')
+    expect(screen.getByTestId('danger-delete')).toBeDisabled()
+    expect(names()).toEqual(['Orphan'])
+    expect(useToastStore.getState().toasts).toEqual([])
+
+    // The next opening starts clean.
+    await user.click(screen.getByRole('button', { name: 'Cancel' }))
+    await user.click(screen.getByTestId('danger-all'))
+    expect(phrase()).toBeValid()
+    expect(phrase()).not.toHaveAccessibleDescription()
+
+    await user.type(phrase(), 'delete everything')
+    await user.click(screen.getByTestId('danger-delete'))
+    await waitFor(() => expect(names()).toEqual([]))
+  })
+
+  it.each(['all', 2026] as const)('deletes the migration copies with %s', async (scope) => {
+    const keys = [LEDGER_STORAGE_KEY, PLANNING_STORAGE_KEY]
+    for (const key of keys) await indexedDbAdapter.writeBackup(key, { old: true }, 1)
+    expect(await deleteEntries(scope)).toBe(true)
+    for (const key of keys) expect(await indexedDbAdapter.listBackups(key)).toEqual([])
+  })
+
+  it('keeps the migration copies when the deletion could not be stored', async () => {
+    await indexedDbAdapter.writeBackup(LEDGER_STORAGE_KEY, { old: true }, 1)
+    vi.spyOn(indexedDbAdapter, 'setItems').mockRejectedValue(new Error('quota'))
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    expect(await deleteEntries('all')).toBe(false)
+    expect(await indexedDbAdapter.listBackups(LEDGER_STORAGE_KEY)).toHaveLength(1)
+    await indexedDbAdapter.pruneBackups(LEDGER_STORAGE_KEY, 0)
+  })
+
+  it('still counts as deleted when only the migration copies could not go', async () => {
+    vi.spyOn(indexedDbAdapter, 'pruneBackups').mockRejectedValue(new Error('blocked'))
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    expect(await deleteEntries('all')).toBe(true)
+    expect(names()).toEqual([])
   })
 
   it('asks for the phrase again after Cancel', async () => {

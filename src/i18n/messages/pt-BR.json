@@ -644,9 +644,11 @@
         "allPhrase": "apagar tudo",
         "cancel": "Cancelar",
         "export": "Exportar antes",
+        "exportGood": "Confira se o arquivo foi salvo antes de apagar.",
+        "exportFlawed": "O Nagi pode não conseguir importar o arquivo exportado. Para apagar mesmo assim, digite a frase.",
         "delete": "Apagar"
       },
-      "noYear": "Nenhum ano tem algo para apagar sozinho."
+      "noYear": "Nada do que está registrado cabe em um único ano."
     }
   }
 }

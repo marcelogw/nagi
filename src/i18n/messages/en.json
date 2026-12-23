@@ -644,6 +644,8 @@
         "allPhrase": "delete everything",
         "cancel": "Cancel",
         "export": "Export first",
+        "exportGood": "Check that the file was saved before you delete.",
+        "exportFlawed": "Nagi may not be able to import the exported file. To delete anyway, type the phrase.",
         "delete": "Delete"
       },
       "noYear": "No year has anything to delete on its own."

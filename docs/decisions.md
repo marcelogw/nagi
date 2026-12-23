@@ -1988,7 +1988,11 @@ and a typed phrase, and this follows the epic.
 - **Exporting first is a step of its own.** Its button leaves the dialog open and
   deletes nothing. The browser does not say whether a file was really saved, and
   unlike an import there is no undo, so one button for both could lose the data.
+  The dialog then asks to check that the file was saved. If the file would not
+  import again it says so, and the phrase has to be typed once more: deleting
+  stays possible, but not on the strength of a copy that is not one.
 - **Copies left by a data migration go too**, since they hold the same entries.
+  Each is a whole store, so deleting one year removes the copies of every year.
 - **There is no undo**, and the dialog says so, as drawn.
 - **With nothing recorded both rows are disabled** and say so. So is the
   year's when what is left belongs to no single year. Not drawn.

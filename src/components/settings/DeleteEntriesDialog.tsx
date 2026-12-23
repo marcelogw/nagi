@@ -12,7 +12,8 @@ type DeleteEntriesDialogProps = {
   scope: DeletionScope
   /** Installment plans that keep their months in the year being deleted. */
   plansStaying: number
-  onExport: () => void
+  /** Saves the backup; false when the file would not import again. */
+  onExport: () => boolean
   onDelete: () => void
 }
 
@@ -34,6 +35,7 @@ export function DeleteEntriesDialog({
 }: DeleteEntriesDialogProps) {
   const t = useTranslations('settings.danger.confirm')
   const [typed, setTyped] = useState('')
+  const [exported, setExported] = useState<'good' | 'flawed' | null>(null)
 
   const all = scope === 'all'
   const year = String(scope)
@@ -42,9 +44,24 @@ export function DeleteEntriesDialog({
   const confirmed = normalized(typed) === normalized(phrase)
 
   function handleOpenChange(next: boolean) {
-    if (!next) setTyped('')
+    if (!next) {
+      setTyped('')
+      setExported(null)
+    }
     onOpenChange(next)
   }
+
+  // A file that would not import again is no copy at all: what was typed before
+  // knowing that no longer counts, and the reason stays where the answer is
+  // given: a toast would be behind the scrim and gone in seconds.
+  function handleExport() {
+    const good = onExport()
+    setExported(good ? 'good' : 'flawed')
+    if (!good) setTyped('')
+  }
+
+  const hint =
+    exported === 'flawed' ? t('exportFlawed') : exported === 'good' ? t('exportGood') : undefined
 
   return (
     <ConfirmDialog
@@ -65,6 +82,8 @@ export function DeleteEntriesDialog({
           autoComplete="off"
           autoCapitalize="none"
           spellCheck={false}
+          hint={hint}
+          invalid={exported === 'flawed'}
           data-testid="danger-phrase"
         />
       }
@@ -76,7 +95,7 @@ export function DeleteEntriesDialog({
         type="button"
         variant="outline"
         size="lg"
-        onClick={onExport}
+        onClick={handleExport}
         data-testid="danger-export"
       >
         {t('export')}

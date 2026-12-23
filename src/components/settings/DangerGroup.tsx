@@ -21,7 +21,7 @@ export function DangerGroup() {
   const { incomes, expenses, savingsEntries, recurrences, horizon } = useLedgerStore()
   const installments = usePlanningStore((state) => state.installments)
   const showToast = useToastStore((state) => state.show)
-  const exportBackup = useExportBackup()
+  const exportBackup = useExportBackup({ flawedToast: false })
 
   const records = { incomes, expenses, savingsEntries, recurrences, installments }
   const years = deletableYears(records, effectiveHorizon(horizon))
