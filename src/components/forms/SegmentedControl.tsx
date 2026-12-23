@@ -85,7 +85,7 @@ export function SegmentedControl<T extends string>({
           <label
             key={option.value}
             className={cn(
-              'flex flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-sm p-2 text-body font-semibold text-foreground-muted transition-colors duration-fast ease-settle not-has-checked:hover:text-foreground has-checked:shadow-xs has-focus-visible:outline-2 has-focus-visible:outline-offset-1 has-focus-visible:outline-ring motion-reduce:transition-none',
+              'relative flex flex-1 cursor-pointer touch-area items-center justify-center gap-1.5 rounded-sm p-2 text-body font-semibold text-foreground-muted transition-colors duration-fast ease-settle not-has-checked:hover:text-foreground has-checked:shadow-xs has-focus-visible:outline-2 has-focus-visible:outline-offset-1 has-focus-visible:outline-ring motion-reduce:transition-none',
               compact && 'wide:px-2.5 wide:py-1 wide:text-caption wide:font-semibold',
               CHECKED[tone],
             )}

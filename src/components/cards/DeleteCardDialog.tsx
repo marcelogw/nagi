@@ -85,7 +85,7 @@ export function DeleteCardDialog({
               <SelectTrigger
                 id="card-reassign"
                 data-testid="card-reassign-select"
-                className="w-full"
+                className="relative w-full touch-area"
               >
                 <SelectValue placeholder={t('reassignPlaceholder')} />
               </SelectTrigger>

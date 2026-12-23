@@ -56,9 +56,10 @@ export function CategoryRow({
       <button
         type="button"
         draggable
+        aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown"
         aria-label={t('reorder', { name: label })}
         data-testid={`category-reorder-${category.id}`}
-        className="flex size-icon-sm shrink-0 cursor-grab items-center justify-center rounded-sm text-foreground-subtle opacity-0 transition-opacity duration-fast ease-settle hover:bg-surface hover:text-foreground focus-visible:opacity-100 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring group-hover:opacity-100 group-focus-within:opacity-100 active:cursor-grabbing pointer-coarse:opacity-100"
+        className="relative flex size-icon-sm shrink-0 cursor-grab touch-area items-center justify-center rounded-sm text-foreground-subtle opacity-0 transition-opacity duration-fast ease-settle hover:bg-surface hover:text-foreground focus-visible:opacity-100 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring group-hover:opacity-100 group-focus-within:opacity-100 active:cursor-grabbing pointer-coarse:opacity-100"
         onDragStart={onDragStart}
         onDragEnd={onDragEnd}
         onKeyDown={onKeyDown}
@@ -86,6 +87,7 @@ export function CategoryRow({
             type="button"
             variant="ghost"
             size="icon-sm"
+            className="pointer-coarse:size-touch"
             aria-label={t('edit', { name: label })}
             data-testid={`category-edit-${category.id}`}
             onClick={onEdit}
@@ -98,7 +100,7 @@ export function CategoryRow({
             size="icon-sm"
             aria-label={t('delete', { name: label })}
             data-testid={`category-delete-${category.id}`}
-            className="hover:bg-danger-tint hover:text-danger-text"
+            className="hover:bg-danger-tint pointer-coarse:size-touch hover:text-danger-text"
             onClick={onDelete}
           >
             <Trash2 aria-hidden className="size-icon-sm" />

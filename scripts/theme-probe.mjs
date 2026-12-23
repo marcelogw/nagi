@@ -74,6 +74,7 @@ const NAMESPACES = [
   ['--font-', 'font-'],
   ['--text-', 'text-'],
   ['--size-', 'size-'],
+  ['--spacing-', 'p-'],
   ['--scale-', 'scale-'],
   ['--ease-', 'ease-'],
   ['--animate-', 'animate-'],
@@ -391,7 +392,8 @@ export async function compileTheme(entry = GLOBALS) {
  */
 export function ruleFor(css, candidate) {
   const selector = candidate.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&')
-  const at = css.search(new RegExp(`\\.${selector}\\s*\\{`))
+  // A utility that only draws a pseudo-element (`touch-area`) has no rule of its own.
+  const at = css.search(new RegExp(`\\.${selector}(?:::[a-z-]+)?\\s*\\{`))
   if (at === -1) return undefined
 
   // Same brace counting as every other extraction here. No rule Tailwind emits

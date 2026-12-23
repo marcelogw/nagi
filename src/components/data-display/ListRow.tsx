@@ -257,7 +257,7 @@ export function ListRow({
           <MenuPrimitive.Root>
             <MenuPrimitive.Trigger
               aria-label={t('more', { name: title })}
-              className="hidden size-11 shrink-0 items-center justify-center rounded-md text-foreground-muted transition-colors duration-fast ease-settle hover:bg-surface-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring motion-reduce:transition-none pointer-none:flex"
+              className="hidden size-touch shrink-0 items-center justify-center rounded-md text-foreground-muted transition-colors duration-fast ease-settle hover:bg-surface-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring motion-reduce:transition-none pointer-none:flex"
             >
               <Ellipsis aria-hidden className="size-icon-sm" />
             </MenuPrimitive.Trigger>
@@ -329,7 +329,7 @@ export function ListRow({
                   'flex size-8 items-center justify-center rounded-sm text-foreground-muted transition-colors duration-fast ease-settle focus-visible:outline-2 focus-visible:-outline-offset-1 focus-visible:outline-ring motion-reduce:transition-none',
                   ACTION[action].hover,
                   !dense && ['rounded-md border border-border bg-surface', OUTLINED[action]],
-                  'pointer-coarse:h-auto pointer-coarse:w-11 pointer-coarse:rounded-none pointer-coarse:border-0',
+                  'pointer-coarse:h-auto pointer-coarse:w-touch pointer-coarse:rounded-none pointer-coarse:border-0',
                   ACTION[action].swipe,
                 )}
                 onClick={() => run(action)}

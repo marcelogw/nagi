@@ -71,10 +71,11 @@ export function Input({
 
         {prefix ? <span className="numeric text-body text-foreground-muted">{prefix}</span> : null}
 
+        {/* A finger gets 45px of it: the padding grows and the margin takes it back. */}
         <input
           id={inputId}
           className={cn(
-            'min-w-0 flex-1 border-none bg-transparent py-2 text-body text-foreground outline-none',
+            'min-w-0 flex-1 border-none bg-transparent py-2 text-body text-foreground outline-none pointer-coarse:-my-1 pointer-coarse:py-3',
             className,
           )}
           aria-invalid={invalid || undefined}

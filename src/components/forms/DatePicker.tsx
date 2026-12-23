@@ -132,7 +132,7 @@ export function DatePicker({ label, value, onChange, placeholder, id, error }: D
           aria-invalid={error !== undefined || undefined}
           aria-describedby={error !== undefined ? errorId : undefined}
           className={cn(
-            'flex items-center gap-2 rounded-md border bg-surface px-3 py-2 text-left transition-colors duration-fast ease-settle focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring motion-reduce:transition-none',
+            'relative flex touch-area items-center gap-2 rounded-md border bg-surface px-3 py-2 text-left transition-colors duration-fast ease-settle focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring motion-reduce:transition-none',
             error !== undefined ? 'border-danger' : 'border-input hover:border-border-strong',
           )}
         >
@@ -167,13 +167,13 @@ export function DatePicker({ label, value, onChange, placeholder, id, error }: D
               >
                 {format.month(month)}
               </span>
-              {/* 28px drawn, as entrada.card.html draws them; the `after:` box
-                  grows the tap area to the 44px touch floor without moving a pixel. */}
-              <span className="flex gap-1">
+              {/* 28px drawn, as entrada.card.html draws them; `touch-area`
+                  grows the tap area to the touch floor without moving a pixel. */}
+              <span className="flex gap-1 pointer-coarse:gap-4">
                 <button
                   type="button"
                   aria-label={t('previousMonth')}
-                  className="relative flex size-7 items-center justify-center rounded-md text-foreground-muted after:absolute after:-inset-2 transition-colors duration-fast ease-settle hover:bg-surface-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring motion-reduce:transition-none"
+                  className="relative flex size-7 items-center justify-center rounded-md text-foreground-muted touch-area transition-colors duration-fast ease-settle hover:bg-surface-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring motion-reduce:transition-none"
                   onClick={() => setFocused(sameDayIn(offset(month, -1), focused))}
                 >
                   <ChevronLeft aria-hidden className="size-icon-sm" />
@@ -181,7 +181,7 @@ export function DatePicker({ label, value, onChange, placeholder, id, error }: D
                 <button
                   type="button"
                   aria-label={t('nextMonth')}
-                  className="relative flex size-7 items-center justify-center rounded-md text-foreground-muted after:absolute after:-inset-2 transition-colors duration-fast ease-settle hover:bg-surface-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring motion-reduce:transition-none"
+                  className="relative flex size-7 items-center justify-center rounded-md text-foreground-muted touch-area transition-colors duration-fast ease-settle hover:bg-surface-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring motion-reduce:transition-none"
                   onClick={() => setFocused(sameDayIn(offset(month, 1), focused))}
                 >
                   <ChevronRight aria-hidden className="size-icon-sm" />

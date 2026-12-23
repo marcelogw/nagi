@@ -106,7 +106,7 @@ export function Badge({
           {/* The touch floor, drawn over the chip instead of inside it. */}
           <span
             data-testid="badge-remove-target"
-            className="absolute top-1/2 right-0 h-11 w-11 max-w-full -translate-y-1/2"
+            className="absolute top-1/2 right-0 size-touch max-w-full -translate-y-1/2"
           />
         </button>
       ) : null}

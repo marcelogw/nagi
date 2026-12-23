@@ -58,7 +58,7 @@ export function MonthSelect({
         <SelectPrimitive.Trigger
           aria-label={t('label')}
           data-testid={`${testId}-trigger`}
-          className="flex min-h-11 items-center gap-2 rounded-md px-1 transition-colors duration-fast ease-settle focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring motion-reduce:transition-none wide:min-h-0 wide:border wide:border-border-strong wide:bg-surface wide:px-3 wide:py-2 wide:shadow-xs wide:hover:bg-surface-muted"
+          className="flex min-h-touch items-center gap-2 rounded-md px-1 transition-colors duration-fast ease-settle focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring motion-reduce:transition-none wide:min-h-0 wide:border wide:border-border-strong wide:bg-surface wide:px-3 wide:py-2 wide:shadow-xs wide:hover:bg-surface-muted"
         >
           <Calendar aria-hidden className="hidden size-icon-sm text-foreground-subtle wide:block" />
           <span className="font-heading text-body font-bold text-foreground">
@@ -97,7 +97,7 @@ function StepButton({ label, target, onChange, children }: StepButtonProps) {
       type="button"
       aria-label={label}
       disabled={target === undefined}
-      className="flex size-11 items-center justify-center rounded-md text-foreground-subtle transition-colors duration-fast ease-settle hover:text-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring disabled:pointer-events-none disabled:opacity-50 motion-reduce:transition-none wide:hidden"
+      className="flex size-touch items-center justify-center rounded-md text-foreground-subtle transition-colors duration-fast ease-settle hover:text-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring disabled:pointer-events-none disabled:opacity-50 motion-reduce:transition-none wide:hidden"
       onClick={() => {
         if (target !== undefined) onChange(target)
       }}

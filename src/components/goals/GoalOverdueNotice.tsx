@@ -33,7 +33,10 @@ export function GoalOverdueNotice({
   const t = useTranslations('goals.overdue')
   const format = useFormatters()
   return (
-    <div className="flex flex-wrap items-center gap-2" data-testid="goal-overdue">
+    <div
+      className="flex flex-wrap items-center gap-2 pointer-coarse:gap-3"
+      data-testid="goal-overdue"
+    >
       <Badge variant="warning" leftIcon={<CalendarClock className="size-icon-xs" />}>
         {t('badge', { month: format.monthShort(deadline) })}
       </Badge>

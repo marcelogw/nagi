@@ -33,7 +33,7 @@ type GoalActionsProps = {
  */
 export function GoalActions({ name, goalId, handlers, withContribute = false }: GoalActionsProps) {
   const t = useTranslations('goals.actions')
-  const button = 'pointer-coarse:size-11'
+  const button = 'pointer-coarse:size-touch'
 
   return (
     <div

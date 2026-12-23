@@ -111,9 +111,10 @@ export function CardTile({
         <button
           type="button"
           draggable
+          aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown"
           aria-label={t('reorder', { name: card.name })}
           data-testid={`card-reorder-${card.id}`}
-          className="flex size-icon-sm shrink-0 cursor-grab items-center justify-center rounded-sm text-foreground-subtle transition-colors duration-fast ease-settle hover:bg-surface-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring active:cursor-grabbing"
+          className="relative flex size-icon-sm shrink-0 cursor-grab touch-area items-center justify-center rounded-sm text-foreground-subtle transition-colors duration-fast ease-settle hover:bg-surface-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring active:cursor-grabbing"
           onDragStart={onDragStart}
           onDragEnd={onDragEnd}
           onKeyDown={onKeyDown}
@@ -130,6 +131,7 @@ export function CardTile({
             type="button"
             variant="ghost"
             size="icon-sm"
+            className="pointer-coarse:size-touch"
             aria-label={t('detail', { name: card.name })}
             data-testid={`card-detail-${card.id}`}
             onClick={onDetail}
@@ -140,6 +142,7 @@ export function CardTile({
             type="button"
             variant="ghost"
             size="icon-sm"
+            className="pointer-coarse:size-touch"
             aria-label={t('edit', { name: card.name })}
             data-testid={`card-edit-${card.id}`}
             onClick={onEdit}
@@ -152,7 +155,7 @@ export function CardTile({
             size="icon-sm"
             aria-label={t('delete', { name: card.name })}
             data-testid={`card-delete-${card.id}`}
-            className="hover:bg-danger-tint hover:text-danger-text"
+            className="hover:bg-danger-tint pointer-coarse:size-touch hover:text-danger-text"
             onClick={onDelete}
           >
             <Trash2 aria-hidden className="size-icon-sm" />

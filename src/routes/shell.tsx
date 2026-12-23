@@ -43,16 +43,6 @@ export function ShellRoute() {
         <NavRail activeId={activeId} resolvedTheme={resolvedTheme} />
 
         <div className="flex min-w-0 flex-1 flex-col">
-          {/* The page's h1, for screen readers only at every width: on a phone
-            the tab bar already says which screen you are on, and above the
-            breakpoint the screen's visible title does. Outside the header,
-            which is display:none above the breakpoint and would take the h1
-            out of the accessibility tree with it. A page with no h1 is a page
-            a screen reader cannot summarise. */}
-          <h1 className="sr-only" data-testid="app-header-title">
-            {activeId ? labels[activeId] : null}
-          </h1>
-
           {/* Below the breakpoint only. Above it the screen's own head — title,
             subtitle, primary action, as every approved screen draws it — is the
             app bar, and a shell bar over it said the screen's name twice. */}
@@ -72,12 +62,12 @@ export function ShellRoute() {
             <div ref={setHeaderSlot} className="flex min-w-0 flex-1 justify-center" />
 
             {/* Round, an icon and no text, as responsivo.card.html draws it:
-              the month selector needs the width a text label held. size-11 is
+              the month selector needs the width a text label held. size-touch is
               the phone's touch floor — the design's 38px is a pointer size. */}
             <Link
               to={PROFILE_DESTINATION.to}
               aria-label={labels.profile}
-              className="flex size-11 flex-none items-center justify-center rounded-full border border-border bg-surface text-foreground-muted transition-colors duration-fast ease-settle hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring motion-reduce:transition-none"
+              className="flex size-touch flex-none items-center justify-center rounded-full border border-border bg-surface text-foreground-muted transition-colors duration-fast ease-settle hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring motion-reduce:transition-none"
               data-testid="header-profile"
             >
               <UserRound aria-hidden className="size-icon-md" />
@@ -85,7 +75,7 @@ export function ShellRoute() {
 
             <ThemeToggle
               resolved={resolvedTheme}
-              className="inline-flex size-11"
+              className="inline-flex size-touch"
               testId="theme-toggle-compact"
             />
           </header>
@@ -96,6 +86,15 @@ export function ShellRoute() {
             key={screenPath}
             className="flex min-w-0 flex-1 animate-content-enter flex-col gap-5 p-4 pb-16 motion-reduce:animate-none wide:p-6 wide:pb-6"
           >
+            {/* The page's h1, for screen readers only at every width: on a phone
+              the tab bar already says which screen you are on, and above the
+              breakpoint the screen's visible title does. Outside the header,
+              which is display:none above the breakpoint and would take the h1
+              out of the accessibility tree with it. A page with no h1 is a page
+              a screen reader cannot summarise. */}
+            <h1 className="sr-only" data-testid="app-header-title">
+              {activeId ? labels[activeId] : null}
+            </h1>
             <Outlet />
           </main>
         </div>

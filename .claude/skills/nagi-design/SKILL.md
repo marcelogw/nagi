@@ -247,7 +247,8 @@ illustrative SVG anywhere in the interface.
   and ordered: **Info → Edit → Delete**, the Cartões card head exactly, which is
   where the system answered "how does a user open an entity's detail view".
   There is no Duplicate. Touch targets are ≥40px, ≥44px on mobile, and the three
-  ride the swipe at 44px each.
+  ride the swipe at 44px each. The floor is `--touch-min`: `size-touch`, `min-h-touch`,
+  or `touch-area` around a control that is drawn smaller.
 - **Delete always confirms** — a dialog or an undo. Never destructive on first
   tap.
 - Text sized by content, never fixed widths: translations run 15–30% longer than

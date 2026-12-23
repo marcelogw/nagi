@@ -92,7 +92,7 @@ function ToastItem({ toast }: ToastItemProps) {
           {toast.action.label}
         </ToastPrimitive.Action>
       ) : null}
-      <ToastPrimitive.Close className="flex size-11 shrink-0 items-center justify-center rounded-md text-foreground-muted transition-colors duration-fast ease-settle hover:bg-surface-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring motion-reduce:transition-none wide:size-10">
+      <ToastPrimitive.Close className="flex size-touch shrink-0 items-center justify-center rounded-md text-foreground-muted transition-colors duration-fast ease-settle hover:bg-surface-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring motion-reduce:transition-none wide:size-10">
         <XIcon aria-hidden className="size-icon-sm" />
         <span className="sr-only">{t('dismiss')}</span>
       </ToastPrimitive.Close>

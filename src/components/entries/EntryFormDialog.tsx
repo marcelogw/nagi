@@ -560,7 +560,7 @@ function EndSelect({ value, options, onChange, hint, error }: EndSelectProps) {
           aria-invalid={error !== undefined || undefined}
           aria-describedby={text !== undefined ? hintId : undefined}
           className={cn(
-            'flex items-center gap-2.5 rounded-md border bg-surface px-2.5 py-1.5 text-left transition-colors duration-fast ease-settle focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring motion-reduce:transition-none',
+            'relative flex touch-area items-center gap-2.5 rounded-md border bg-surface px-2.5 py-1.5 text-left transition-colors duration-fast ease-settle focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring motion-reduce:transition-none',
             error !== undefined ? 'border-danger' : 'border-input hover:border-border-strong',
           )}
         >

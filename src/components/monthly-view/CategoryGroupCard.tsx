@@ -107,7 +107,7 @@ export function CategoryGroupCard({
             <div className="border-t border-border px-4 py-2">
               <button
                 type="button"
-                className="-mx-2 rounded-sm px-2 py-1 text-caption font-semibold text-primary-text transition-colors duration-fast ease-settle hover:bg-primary-tint focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring motion-reduce:transition-none"
+                className="relative -mx-2 touch-area rounded-sm px-2 py-1 text-caption font-semibold text-primary-text transition-colors duration-fast ease-settle hover:bg-primary-tint focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring motion-reduce:transition-none"
                 onClick={() => {
                   // The link leaves with the cap: focus goes to the rows it revealed.
                   clipped.box.current?.focus()

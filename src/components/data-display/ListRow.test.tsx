@@ -100,7 +100,7 @@ describe('ListRow', () => {
     render(<ListRow {...rent} onInfo={vi.fn()} onEdit={vi.fn()} onDelete={vi.fn()} />)
 
     for (const button of strip().getAllByRole('button')) {
-      expect(button).toHaveClass('pointer-coarse:w-11')
+      expect(button).toHaveClass('pointer-coarse:w-touch')
     }
   })
 

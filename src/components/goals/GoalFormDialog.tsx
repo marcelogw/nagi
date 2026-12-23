@@ -282,7 +282,7 @@ function DeadlineField({ values, choices, error, triggerRef, onChange }: Deadlin
         <span aria-hidden className="text-body font-medium text-foreground">
           {t('deadlineLabel')}
         </span>
-        <label className="inline-flex cursor-pointer items-center gap-1.5 text-caption font-medium text-foreground-muted">
+        <label className="relative inline-flex cursor-pointer touch-area items-center gap-1.5 text-caption font-medium text-foreground-muted">
           <input
             type="checkbox"
             data-testid="goal-no-deadline"
@@ -307,7 +307,7 @@ function DeadlineField({ values, choices, error, triggerRef, onChange }: Deadlin
             aria-describedby={error !== undefined ? errorId : undefined}
             data-testid="goal-deadline-month"
             className={cn(
-              'flex min-w-0 flex-1 items-center gap-2 rounded-md border bg-surface px-3 py-2 text-left transition-colors duration-fast ease-settle focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring disabled:cursor-not-allowed motion-reduce:transition-none',
+              'relative flex touch-area min-w-0 flex-1 items-center gap-2 rounded-md border bg-surface px-3 py-2 text-left transition-colors duration-fast ease-settle focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring disabled:cursor-not-allowed motion-reduce:transition-none',
               error !== undefined ? 'border-danger' : 'border-input hover:border-border-strong',
             )}
           >
