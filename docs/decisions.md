@@ -839,7 +839,7 @@ _2026-12-23 · builds "A card's bill is entered as one total" (#208) · to confi
 - **In the breakdown and the donut** the remainders are one line, "Fatura —
   outros": nobody said what they were spent on.
 - **Deleting a card** merges its bills into the receiving card's, each at what
-  it counted for, so no month's total changes.
+  it counted for, so no month's total changes. The deletion dialog says so.
 - **Not built:** a month with no bill total reading as incomplete, which belongs
   to the health indicators; and the total on the card's detail, which still
   shows the month's instalments.

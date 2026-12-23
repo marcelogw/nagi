@@ -70,7 +70,7 @@ export function DeleteCardDialog({
         <AlertDialogDescription className="text-pretty">
           {otherCards.length === 0
             ? t('onlyCard', { name: cardName })
-            : t('body', { count: activeInstallmentCount })}
+            : `${t('body', { count: activeInstallmentCount })} ${t('billsMerge')}`}
         </AlertDialogDescription>
 
         {otherCards.length > 0 ? (

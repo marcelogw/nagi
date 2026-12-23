@@ -40,6 +40,7 @@
     "delete": {
       "title": "Delete {name}?",
       "body": "{count, plural, =0 {This card has no active installments.} one {# active installment moves to the card you choose.} other {# active installments move to the card you choose.}}",
+      "billsMerge": "This card's bills are added to those of the card you choose.",
       "reassignLabel": "Move installments to",
       "reassignPlaceholder": "Choose a card",
       "onlyCard": "Add another card first — there is nowhere to move {name}'s installments.",

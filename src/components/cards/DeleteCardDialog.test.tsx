@@ -37,7 +37,7 @@ describe('DeleteCardDialog', () => {
     )
 
     expect(screen.getByRole('alertdialog')).toHaveAccessibleDescription(
-      '2 active installments move to the card you choose.',
+      "2 active installments move to the card you choose. This card's bills are added to those of the card you choose.",
     )
     expect(screen.getByTestId('card-reassign-select')).toHaveTextContent('Itaú')
   })
