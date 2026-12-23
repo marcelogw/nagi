@@ -41,8 +41,9 @@ type MoneyTextProps = {
  * that inherited the heading family would align by accident (see the note in
  * `tokens/typography.css`).
  *
- * The cents are quieter than the integer part — a `<small>` at reduced opacity,
- * exactly as the specimen draws it. An expense is `--foreground`, never red and
+ * The cents are quieter than the integer part by size alone. The specimen also
+ * fades them, and that takes them under AA contrast at small sizes, so they
+ * keep the amount's full colour (`docs/decisions.md`). An expense is `--foreground`, never red and
  * never `--expense`: that token is a data-viz slate for fills, unreadable as
  * text. Red on a grocery bill would turn ordinary spending into an error.
  */
@@ -62,7 +63,7 @@ export function MoneyText({ value, signed = false, whole = false, tone }: MoneyT
       )}
     >
       {main}
-      {fraction ? <small className="opacity-55">{fraction}</small> : null}
+      {fraction ? <small>{fraction}</small> : null}
       {trailing}
     </span>
   )

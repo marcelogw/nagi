@@ -17,7 +17,10 @@ describe('MoneyText', () => {
 
     // The decimal separator travels with the cents, so the two halves can be
     // styled independently without the caller reassembling a string.
-    expect(screen.getByText('.30')).toBeInTheDocument()
+    const fraction = screen.getByText('.30')
+    expect(fraction.tagName).toBe('SMALL')
+    // Quieter by size only: fading them takes them under AA contrast.
+    expect(fraction).not.toHaveAttribute('class')
   })
 
   it('shows the sign only when asked', () => {

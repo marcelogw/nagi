@@ -1930,6 +1930,17 @@ account row and "Ano em foco", which is #196.
   has its Theme control"; one tap from any screen still earns its place, and
   only the settings control offers "System".
 
+### The cents are smaller, not fainter
+
+_2026-12-23 · to confirm with the maintainer_
+
+The specimen draws an amount's cents smaller and at 55% opacity. Faded, they
+fall under the 4.5:1 that WCAG AA asks of normal-size text: about 4.1:1 on a
+plain surface, 3.3:1 on the amber Sobrou and 2.2:1 on the teal one (#183).
+
+They now keep the amount's full colour, and only the size sets them apart.
+`MoneyText` is the one place that draws them, so going back is one class there.
+
 ## Open
 
 Each of these has to be settled before the feature it belongs to is built —
