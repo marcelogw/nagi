@@ -40,7 +40,7 @@
     "delete": {
       "title": "Excluir {name}?",
       "body": "{count, plural, =0 {Este cartão não tem parcelamentos ativos.} one {# parcelamento ativo será movido para o cartão escolhido.} other {# parcelamentos ativos serão movidos para o cartão escolhido.}}",
-      "billsMerge": "As faturas deste cartão são somadas às do cartão escolhido.",
+      "billsMerge": "As faturas deste cartão serão somadas às do cartão escolhido.",
       "reassignLabel": "Mover parcelamentos para",
       "reassignPlaceholder": "Escolha um cartão",
       "onlyCard": "Adicione outro cartão antes — não há para onde mover os parcelamentos de {name}.",
