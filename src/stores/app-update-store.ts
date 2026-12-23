@@ -51,6 +51,8 @@ export function watchForAppUpdate(reload: () => void = () => window.location.rel
     onNeedReload: () => {},
     onRegisteredSW: (_url, registered) => {
       registration = registered
+      // A hard reload opens the page without its worker, but there is one.
+      if (registered?.active) served = true
     },
   })
   useAppUpdateStore.setState({ apply: () => void update() })

@@ -45,6 +45,12 @@ describe('watchForAppUpdate', () => {
     expect(reload).toHaveBeenCalledOnce()
   })
 
+  it('reloads for a new version in a page opened by a hard reload', () => {
+    start({ active: {} })
+    takeOver()
+    expect(reload).toHaveBeenCalledOnce()
+  })
+
   it('looks for a new version on coming back, at most once an hour', () => {
     const update = vi.fn().mockResolvedValue(undefined)
     start({ update })

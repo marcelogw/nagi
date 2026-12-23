@@ -14,7 +14,7 @@ export function RootErrorRoute({ error }: ErrorComponentProps) {
   const router = useRouter()
 
   // There is no shell here to offer a new version, and nothing half-typed to
-  // lose. The version may be the one that repairs this, so it goes straight in.
+  // lose in this tab. The version may be the one that repairs this, so it goes straight in.
   const offers = useAppUpdateStore((state) => state.offers)
   useEffect(() => {
     if (offers > 0) useAppUpdateStore.getState().apply()
