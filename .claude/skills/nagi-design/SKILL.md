@@ -175,7 +175,8 @@ is Lucide line geometry.
 
 `NagiMark` in `src/components/shell/` is the only copy in product code, and
 `public/favicon.svg` restates the same path for the browser tab because a favicon
-cannot resolve `var()`. **Do not redraw it, do not inline it a third time, and do
+cannot resolve `var()`. The installed app's icons in `public/icons/` are drawn from that
+file by `scripts/make-app-icons.mjs`. **Do not redraw it, do not inline it a third time, and do
 not adjust the control points** — they were solved numerically and the comment in
 the component says what breaks. The symbol is **monochrome** (`currentColor`), so
 it needs no colour or dark-mode variant, and **no coral goes inside it** — coral
