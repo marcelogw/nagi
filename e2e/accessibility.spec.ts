@@ -202,8 +202,9 @@ test('a confirmation taller than the screen can be read from the keyboard', asyn
   await expect(text).toHaveAccessibleName(
     await page.getByRole('heading', { level: 2 }).last().innerText(),
   )
-  const focused = () => text.evaluate((element) => element === document.activeElement)
-  for (let stops = 0; stops < 4 && !(await focused()); stops++) await page.keyboard.press('Tab')
+  // The ✕ has the focus first; what there is to read comes before the answers.
+  await expect(page.getByTestId('import-confirm').getByRole('button').first()).toBeFocused()
+  await page.keyboard.press('Tab')
   await expect(text).toBeFocused()
   await page.keyboard.press('End')
   await expect.poll(() => text.evaluate((element) => element.scrollTop)).toBeGreaterThan(0)

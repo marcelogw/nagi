@@ -77,6 +77,15 @@ export function ConfirmDialog({
           corner ? 'max-w-(--confirm-width-wide)' : 'max-w-(--confirm-width)',
         )}
       >
+        {/* Outside what scrolls, which needs a tab stop of its own when nothing in it
+            takes the focus, and before it: the ✕ is focused first, and Tab goes on in
+            reading order. 44px below the breakpoint, 40px above: the touch-target floor. */}
+        {corner ? (
+          <AlertDialogPrimitive.Cancel className="absolute top-3 right-3 flex size-touch shrink-0 items-center justify-center rounded-md text-foreground-muted transition-colors duration-fast ease-settle hover:bg-surface-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring motion-reduce:transition-none wide:size-10">
+            <XIcon aria-hidden className="size-icon-sm" />
+            <span className="sr-only">{cancel.label}</span>
+          </AlertDialogPrimitive.Cancel>
+        ) : null}
         {/* What scrolls on a small phone. The ✕ hangs from the panel and the answers
             come after, so both stay put. The inset keeps a focus ring whole. */}
         <div
@@ -110,15 +119,6 @@ export function ConfirmDialog({
 
           {body}
         </div>
-
-        {/* Outside what scrolls, which needs a tab stop of its own when nothing in it
-            takes the focus. 44px below the breakpoint, 40px above: the touch-target floor. */}
-        {corner ? (
-          <AlertDialogPrimitive.Cancel className="absolute top-3 right-3 flex size-touch shrink-0 items-center justify-center rounded-md text-foreground-muted transition-colors duration-fast ease-settle hover:bg-surface-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring motion-reduce:transition-none wide:size-10">
-            <XIcon aria-hidden className="size-icon-sm" />
-            <span className="sr-only">{cancel.label}</span>
-          </AlertDialogPrimitive.Cancel>
-        ) : null}
 
         <div className="flex shrink-0 flex-wrap justify-end gap-3">
           {corner ? null : (
