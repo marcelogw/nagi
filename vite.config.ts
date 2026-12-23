@@ -108,8 +108,8 @@ export default defineConfig({
           // Node 25+ ships its own Web Storage global, and without
           // `--localstorage-file` that `localStorage` is undefined — and it
           // shadows jsdom's, so zustand `persist` throws. Turning Node's off
-          // lets jsdom's through. Node 22.4+ accepts the flag
-          // (`engines` in package.json is that floor).
+          // lets jsdom's through. Node 22.4+ accepts the flag,
+          // below the floor `engines` in package.json sets.
           execArgv: ['--no-experimental-webstorage'],
         },
       },
