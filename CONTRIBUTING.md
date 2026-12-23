@@ -99,7 +99,8 @@ the theme itself and from Tailwind's own defaults, so adding a token cannot
 leave the probe testing less than it appears to.
 
 `npm run check:bundle` runs after the build and holds gzipped output to a
-budget: the first download (the entry and its static imports) to one cap, and
+budget: the first download (the entry, its static imports and the largest
+message catalogue) to one cap, and
 each chunk a route loads later to its own. It is a tripwire for a dependency
 that arrived by accident, not a performance target — raising it belongs in a
 commit that argues for it.
