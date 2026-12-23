@@ -2041,6 +2041,9 @@ _2026-12-23 · to confirm with the maintainer_
   throw away a half-typed entry.
 - **Accepting in one tab reloads the others too**, because the files they were
   running from are gone. Something half-typed in one of those is lost.
+- **A tab opened by a hard reload cannot hold a version back**, since the browser
+  runs it without the worker. The version takes over behind it, and the tab still
+  asks before it reloads.
 - **The data-error screen takes the new version without asking**: it may be the one
   that repairs the error, and that screen has no toast. It reloads the other tabs too.
 - **An app left open asks for a new version** when the reader comes back to it, at

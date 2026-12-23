@@ -143,6 +143,38 @@ test('the tab of the first visit takes a new version too', async ({ page, baseUR
   }
 })
 
+test('a tab opened by a hard reload is asked before it reloads', async ({ page, baseURL }) => {
+  const app = await serveReleases(baseURL!)
+  try {
+    await firstVisit(page, app.url)
+    const devtools = await page.context().newCDPSession(page)
+    const hardReloaded = page.waitForEvent('load')
+    await devtools.send('Page.reload', { ignoreCache: true })
+    await hardReloaded
+    await expect(page.getByTestId('dashboard-screen')).toBeVisible()
+    expect(await page.evaluate(() => navigator.serviceWorker.controller)).toBeNull()
+
+    let loads = 0
+    page.on('load', () => loads++)
+    app.release()
+    await page.evaluate(async () => {
+      await (await navigator.serviceWorker.ready).update()
+    })
+
+    const toast = page.getByTestId('toast')
+    await expect(toast).toBeVisible()
+    expect(loads).toBe(0)
+
+    const reloaded = page.waitForEvent('load')
+    await toast.getByRole('button').first().click()
+    await reloaded
+    await expect(page.getByTestId('dashboard-screen')).toBeVisible()
+    await expect(toast).toBeHidden()
+  } finally {
+    app.close()
+  }
+})
+
 test('a release reaches the data-error screen by itself', async ({ page, baseURL }) => {
   const app = await serveReleases(baseURL!)
   try {

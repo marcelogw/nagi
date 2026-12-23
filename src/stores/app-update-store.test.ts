@@ -45,10 +45,37 @@ describe('watchForAppUpdate', () => {
     expect(reload).toHaveBeenCalledOnce()
   })
 
-  it('reloads for a new version in a page opened by a hard reload', () => {
-    start({ active: {} })
+  describe('in a page opened by a hard reload', () => {
+    const hardReloaded = { active: { state: 'activated' } }
+
+    it('offers a version that took over by itself, and reloads once accepted', () => {
+      start(hardReloaded)
+      takeOver()
+      expect(reload).not.toHaveBeenCalled()
+      expect(offers()).toBe(1)
+
+      vi.advanceTimersByTime(UPDATE_CHECK_INTERVAL_MS)
+      comeBack()
+      expect(offers()).toBe(2)
+
+      useAppUpdateStore.getState().apply()
+      expect(reload).toHaveBeenCalledOnce()
+    })
+
+    it('reloads when the version it accepted takes over', () => {
+      start(hardReloaded)
+      useAppUpdateStore.getState().apply()
+      expect(reload).not.toHaveBeenCalled()
+      takeOver()
+      expect(reload).toHaveBeenCalledOnce()
+    })
+  })
+
+  it('says nothing when the first worker claims a second tab of the first visit', () => {
+    start({ active: { state: 'activating' } })
     takeOver()
-    expect(reload).toHaveBeenCalledOnce()
+    expect(reload).not.toHaveBeenCalled()
+    expect(offers()).toBe(0)
   })
 
   it('looks for a new version on coming back, at most once an hour', () => {

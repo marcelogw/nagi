@@ -40,8 +40,18 @@ export function watchForAppUpdate(reload: () => void = () => window.location.rel
   // when it opened, which leaves out the tab of the very first visit. That tab's
   // first worker is not a new version; whatever replaces it is.
   let served = worker.controller !== null
+  // A hard reload opens the page without its worker. A tab like that does not
+  // hold a new version back: it takes over with nobody asked, and the page goes
+  // on with the old files until it reloads.
+  let unserved = false
+  let replaced = false
+  let accepted = false
   const onControllerChange = () => {
-    if (served) reload()
+    if (served || accepted) reload()
+    else if (unserved) {
+      replaced = true
+      offer()
+    }
     served = true
   }
   worker.addEventListener('controllerchange', onControllerChange)
@@ -51,11 +61,17 @@ export function watchForAppUpdate(reload: () => void = () => window.location.rel
     onNeedReload: () => {},
     onRegisteredSW: (_url, registered) => {
       registration = registered
-      // A hard reload opens the page without its worker, but there is one.
-      if (registered?.active) served = true
+      // Still activating is the first visit's worker, about to claim this page.
+      unserved = !served && registered?.active?.state === 'activated'
     },
   })
-  useAppUpdateStore.setState({ apply: () => void update() })
+  const apply = () => {
+    // Nothing waits any more, so there is no worker to tell.
+    if (replaced) return reload()
+    accepted = true
+    void update()
+  }
+  useAppUpdateStore.setState({ apply })
 
   const check = () => {
     if (document.visibilityState !== 'visible') return
@@ -63,7 +79,7 @@ export function watchForAppUpdate(reload: () => void = () => window.location.rel
     if (now - lastCheck < UPDATE_CHECK_INTERVAL_MS) return
     const previous = lastCheck
     lastCheck = now
-    if (registration?.waiting) offer()
+    if (registration?.waiting || replaced) offer()
     // Offline is the ordinary reason to fail: the next return asks again.
     else registration?.update().catch(() => (lastCheck = previous))
   }
