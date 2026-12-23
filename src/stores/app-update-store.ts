@@ -66,8 +66,8 @@ export function watchForAppUpdate(reload: () => void = () => window.location.rel
     },
   })
   const apply = () => {
-    // Nothing waits any more, so there is no worker to tell.
-    if (replaced) return reload()
+    // It took over already, so unless a newer one waits there is no worker to tell.
+    if (replaced && !registration?.waiting) return reload()
     accepted = true
     void update()
   }

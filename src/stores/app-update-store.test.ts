@@ -62,6 +62,18 @@ describe('watchForAppUpdate', () => {
       expect(reload).toHaveBeenCalledOnce()
     })
 
+    it('accepts a newer version waiting behind the one that took over', () => {
+      const update = vi.fn()
+      registerSW.mockReturnValue(update)
+      start({ ...hardReloaded, waiting: {} })
+      takeOver()
+      useAppUpdateStore.getState().apply()
+      expect(update).toHaveBeenCalledOnce()
+      expect(reload).not.toHaveBeenCalled()
+      takeOver()
+      expect(reload).toHaveBeenCalledOnce()
+    })
+
     it('reloads when the version it accepted takes over', () => {
       start(hardReloaded)
       useAppUpdateStore.getState().apply()
