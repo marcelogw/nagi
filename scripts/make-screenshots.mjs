@@ -5,24 +5,25 @@
  * Run by hand when a pictured screen changes, and commit the result:
  * `node scripts/make-screenshots.mjs`. It starts its own dev server.
  *
- * The household is made up, and goes in through Settings → Import a backup, so
+ * The household is made up, and goes in through the app's own backup import, so
  * the app checks it like any other file: a picture cannot show a state the app
  * would refuse. The clock is fixed, so a retake differs only where the app does.
  */
 import { mkdirSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
 import { chromium } from '@playwright/test'
 import { createServer } from 'vite'
 
-const OUT = 'docs/screenshots'
+const ROOT = fileURLToPath(new URL('..', import.meta.url))
+const OUT = `${ROOT}docs/screenshots`
 const TODAY = new Date(2026, 6, 16, 10, 0)
 const MONTH = '2026-07'
 const MONTHS = ['2026-02', '2026-03', '2026-04', '2026-05', '2026-06', MONTH]
-const MONTHS_AHEAD = ['2026-08', '2026-09', '2026-10', '2026-11', '2026-12']
 const STAMP = '2026-01-01T00:00:00.000Z'
 
 const THEMES = ['light', 'dark']
 const WIDE = { width: 1280, height: 900 }
-const PHONE = { width: 390, height: 844 }
+const PHONE = { width: 390, height: 900 }
 const SHOTS = [
   { name: 'month', path: `/months/${MONTH}`, ready: 'monthly-view', viewport: WIDE },
   { name: 'dashboard', path: '/dashboard', ready: 'dashboard-screen', viewport: WIDE },
@@ -63,10 +64,6 @@ const rule = (id, kind, day, name, amount, categoryId, exceptions = {}) => ({
 
 const saved = (goalId, categoryId, name, amounts) =>
   series(6, name, categoryId, amounts, { goalId, confirmed: true })
-
-/** Money planned for the months ahead: what draws a goal's forecast. */
-const planned = (goalId, categoryId, name, amount, months) =>
-  months.map((month) => entry(month, 6, name, amount, categoryId, { goalId, confirmed: false }))
 
 const goal = (id, name, icon, color, targetAmount, deadline) => ({
   id,
@@ -112,8 +109,6 @@ const HOUSEHOLD = {
     ),
     ...saved('trip', 'objectives', 'Lisbon in spring', [30000, 40000, 30000, 40000, 30000, 45000]),
     ...saved('bikes', 'objectives', 'Two bikes', [0, 0, 25000, 35000, 40000, 20000]),
-    ...planned('reserve', 'reserve', 'Emergency fund', 80000, MONTHS_AHEAD),
-    ...planned('trip', 'objectives', 'Lisbon in spring', 30000, MONTHS_AHEAD),
   ]),
   recurrences: [
     rule('pay-one', 'income', 5, 'Salary · Ana', 410000, 'salary'),
@@ -144,12 +139,13 @@ const HOUSEHOLD = {
   horizon: '2027-12',
 }
 
-const server = await createServer({ server: { port: 0 }, logLevel: 'error' })
+const server = await createServer({ root: ROOT, server: { port: 0 }, logLevel: 'error' })
 await server.listen()
 const base = server.resolvedUrls.local[0].replace(/\/$/, '')
-const browser = await chromium.launch()
+let browser
 
 try {
+  browser = await chromium.launch()
   mkdirSync(OUT, { recursive: true })
   for (const theme of THEMES) {
     const context = await browser.newContext({
@@ -180,7 +176,8 @@ try {
       buffer: Buffer.from(JSON.stringify({ ...HOUSEHOLD, ...own })),
     })
     await page.getByTestId('import-only').click()
-    await page.getByTestId('import-confirm').waitFor({ state: 'hidden' })
+    // Shown once the import is stored; a refused one never gets here, and fails.
+    await page.getByTestId('toast').waitFor()
 
     for (const { name, path, ready, viewport } of SHOTS) {
       await page.setViewportSize(viewport)
@@ -192,6 +189,6 @@ try {
     await context.close()
   }
 } finally {
-  await browser.close()
+  await browser?.close()
   await server.close()
 }
