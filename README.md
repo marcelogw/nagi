@@ -28,9 +28,9 @@ and isn't leftover cash — it's its own bucket, tracked against goals.
 - **Monthly view** — income, expenses and savings for one month, what is left
   over, and where the money went. Income and expenses can repeat every month;
   one month can differ or be skipped without touching the rest.
-- **Cards and installments** — a card bill as one line, and a purchase in
-  installments spread over the months it falls in. Nagi adds the two, so leave
-  the installments you track out of the bill you type.
+- **Cards and installments** — a card's bill as one total a month, and a
+  purchase in installments spread over the months it falls in. The total
+  includes the installments, so nothing is counted twice.
 - **Goals** — a target, a deadline, what has been saved, and how much a month
   it takes to get there.
 - **Dashboard** — two months to a year side by side, and spending by category.

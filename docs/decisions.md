@@ -812,6 +812,38 @@ Instalments and entries together above the total raise the same "total looks
 too low" warning. With no total typed, the bill is what is known and the month
 reads as incomplete.
 
+### A card's bill is typed from the monthly view
+
+_2026-12-23 · builds "A card's bill is entered as one total" (#208) · to confirm with the maintainer_
+
+- **A fact of its own.** `CardBill` is a total per card and month, in the ledger
+  (`cardBills`, store v4, backup v5). A backup of an older version imports with
+  none.
+- **Only the remainder is added.** `withBillRemainders` (`domain/card-bills.ts`)
+  puts one "Fatura — outros" row per typed bill after the month's expenses,
+  worth the total minus every instalment, entry and rule on that card. Each
+  screen sums rows, so the month, the summary, the Painel and the breakdown all
+  count the bill once.
+- **Existing card expenses stay as they were.** Nothing tells a whole bill
+  entered as one expense from a purchase, so none is converted and no month
+  changes. Someone who typed bills that way, and now types the total too, sees
+  that expense as part of it.
+- **A total that is too low** leaves the remainder at zero, so the month counts
+  what is known. The form says so while typing, and saves it all the same; the
+  row and its info panel repeat it.
+- **Where it is typed (not drawn).** A "Fatura do cartão" button under the
+  Despesas groups, and beside "Novo lançamento" in an empty month, while a card
+  has no total that month. It opens a `ModalSheet` with the card and the total,
+  pre-filled with what is known. The row is the anchor's; its edit reopens the
+  form, and its delete takes the total away with an undo in the toast.
+- **In the breakdown and the donut** the remainders are one line, "Fatura —
+  outros": nobody said what they were spent on.
+- **Deleting a card** merges its bills into the receiving card's, each at what
+  it counted for, so no month's total changes.
+- **Not built:** a month with no bill total reading as incomplete, which belongs
+  to the health indicators; and the total on the card's detail, which still
+  shows the month's instalments.
+
 ### A recurring entry is made and changed from the entry form
 
 _2026-12-16 · settles the four controls "Phase 3 ships recurrence as domain
@@ -1600,8 +1632,7 @@ _2026-12-21 · Sobrou below zero settled by the maintainer 2026-12-21 · the res
 - **One total per kind.** `monthIncomeTotal`, `monthExpenseTotal` and
   `monthSavingsTotal` sum exactly the rows the month's columns list, so the
   summary always equals its columns. Saiu holds every installment plan's
-  month and every card purchase in full in its own month — the card bill is a
-  breakdown of the month's spending, not a second charge. Anything that later
+  month, every card purchase and what is left of each typed card bill. Anything that later
   compares months reads the same functions (P-21).
 - **Guardou counts forecasts.** A contribution not yet confirmed counts with
   the confirmed ones, as the Guardou column lists both unmarked.

@@ -27,6 +27,8 @@ a new catalogue plus a registry entry and changes nothing in this file.
 | objectives | `objectives` — the seeded savings category for money put aside towards a plan. Not `goals`: a `Goal` is its own entity, tracked against a target, and one name means one thing |
 | installment plan | `installmentPlan`, `InstallmentPlan`; one month's share is an `installment` |
 | credit card | `creditCard`, `CreditCard` |
+| card bill | `CardBill`, `cardBills` — what one card's bill came to in one month, typed as a total that includes the installments and entries on the card |
+| bill remainder | `BillRow`, its `remainder` — the part of a card bill nothing entered explains. Derived, never stored |
 | category | `category`, `Category` — the *kind* of an operation, single-valued, mandatory |
 | category type | `type` on `Category` — which of `income`, `expense` or `savings` a category belongs to. Mandatory, and the axis every category list groups on |
 | system category | `other-income`, `other-expense`, `other-savings` — one per category type, undeletable, and the reassignment target when a category of that type is deleted |
@@ -37,7 +39,7 @@ a new catalogue plus a registry entry and changes nothing in this file.
 | exception | `RecurrenceException` — one month diverging from the rule, or skipped. Pointwise: it says nothing about the next month |
 | close | `closeAt(rule, month)` in `domain/recurrence.ts` — sets `endMonth`. An operation, not a field: the stored fact is `endMonth`, and the `At` here reads "at a month", unlike `createdAt`/`completedAt`, which are timestamps |
 | expense group | `ExpenseGroupKind` — `fixed` (a rule's occurrence), `variable` (a single entry), `card` (on a card, or an installment). Derived, never stored: how the Despesas column groups |
-| spending breakdown | `spendingBreakdown`, `SpendingLine` — a month's expenses summed by category, largest first, with every installment in one `installment` line. Derived, never stored |
+| spending breakdown | `spendingBreakdown`, `SpendingLine` — a month's expenses summed by category, largest first, with every installment in one `installment` line and every bill remainder in one `bill` line. Derived, never stored |
 | analytics window | `AnalyticsWindow` — how far back the dashboard looks: `two-months`, `quarter`, `half-year` or `year`, ending at the current month |
 | monthly change | `monthlyChange`, `MonthlyChange` — how a total moved from one month to the next: the difference, and its ratio to the previous month |
 | unspent | `unspent` — income less expenses: what was saved plus what was left over |
@@ -105,6 +107,8 @@ is not a translation table and does not grow when the app gains a language.
 | Outras (on the donut) | the distribution's `rest` line |
 | Fixas · Variáveis · Cartão / Parcelas | expense group — `fixed`, `variable`, `card` |
 | Cartão | credit card |
+| Fatura do cartão | card bill |
+| Fatura — outros | bill remainder |
 | Categoria | category |
 | Catálogo | catalogue |
 | Visão Mensal | monthly view |
