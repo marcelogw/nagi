@@ -1,19 +1,24 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { act } from '@testing-library/react'
 import { DEFAULT_CATEGORIES } from '@/domain/categories'
-import type { Timestamp } from '@/domain/date'
-import type { CategoryId } from '@/domain/entities'
+import type { IsoDate, Timestamp } from '@/domain/date'
+import type { CardId, CategoryId, CreditCard } from '@/domain/entities'
+import type { Uuid } from '@/domain/ids'
 import type { Month } from '@/domain/month'
-import { makeExpense } from '@/domain/testing/fixtures'
+import { makeExpense, makeGoal, makeInstallment, makeRecurrence } from '@/domain/testing/fixtures'
 import { CURRENCIES } from '@/i18n/currencies'
+import * as i18n from '@/i18n/locales'
 import { LOCALES } from '@/i18n/locales'
 import { toJson } from '@/persistence/export'
 import { indexedDbAdapter } from '@/persistence/db'
 import { currentSnapshot, importBackup } from '@/stores/backup'
 import { useCatalogStore } from '@/stores/catalog-store'
+import { deleteEntries } from '@/stores/delete-entries'
 import { LEDGER_STORAGE_KEY, LEDGER_STORE_VERSION, useLedgerStore } from '@/stores/ledger-store'
 import { usePlanningStore } from '@/stores/planning-store'
 import { useSettingsStore } from '@/stores/settings-store'
 import { useToastStore } from '@/stores/toast-store'
+import { messagesFor } from '@/test/messages'
 import { renderRoute, screen, waitFor, within } from '@/test/render'
 
 const AUGUST = '2026-08' as Month
@@ -120,6 +125,27 @@ describe('theme, language and currency', () => {
     await choose()
     await waitFor(() => expect(useSettingsStore.getState().locale).toBe('pt-BR'))
     expect(load).toHaveBeenCalledTimes(2)
+  })
+
+  it('calls the switch off when the language on screen is chosen again', async () => {
+    let arrive = () => {}
+    vi.spyOn(i18n, 'loadMessages').mockImplementation((code) =>
+      code === 'en'
+        ? Promise.resolve(messagesFor('en'))
+        : new Promise((resolve) => (arrive = () => resolve(messagesFor(code)))),
+    )
+    const { user } = await renderRoute('/settings')
+    const language = screen.getByRole('combobox', { name: 'Language' })
+    await user.click(language)
+    await user.click(screen.getByRole('option', { name: 'Português (Brasil)' }))
+    expect(language).toHaveTextContent('Português (Brasil)')
+    await user.click(language)
+    await user.click(screen.getByRole('option', { name: 'English' }))
+    await waitFor(() => expect(language).toHaveTextContent('English'))
+
+    await act(async () => arrive())
+    expect(useSettingsStore.getState().locale).toBe('en')
+    expect(language).toHaveTextContent('English')
   })
 
   it('changes the currency and leaves the language alone', async () => {
@@ -275,5 +301,149 @@ describe('importing', () => {
     const open = vi.spyOn(HTMLInputElement.prototype, 'click').mockImplementation(() => {})
     await user.click(importButton())
     expect(open).toHaveBeenCalledOnce()
+  })
+})
+
+describe('the danger zone', () => {
+  const phrase = () => screen.getByTestId('danger-phrase')
+  const inYear = (year: number) => ({
+    [`${year}-03`]: [
+      makeExpense({
+        id: `e-${year}` as Uuid,
+        month: `${year}-03` as Month,
+        date: `${year}-03-02` as IsoDate,
+      }),
+    ],
+  })
+
+  it.each(['en', 'pt-BR'] as const)(
+    'deletes only once the phrase it shows in %s is typed',
+    async (locale) => {
+      const copy = messagesFor(locale).settings.danger
+      const { user } = await renderRoute('/settings', { locale })
+      await user.click(screen.getByTestId('danger-all'))
+      const dialog = await screen.findByRole('alertdialog', { name: copy.confirm.allTitle })
+      expect(dialog).toHaveTextContent(copy.confirm.allMessage)
+      expect(dialog).toHaveTextContent(copy.confirm.allPhrase)
+
+      await user.type(phrase(), copy.confirm.allPhrase.slice(0, -1))
+      expect(screen.getByTestId('danger-delete-only')).toBeDisabled()
+      expect(screen.getByTestId('danger-export-first')).toBeDisabled()
+
+      // As a phone's keyboard may write it.
+      await user.clear(phrase())
+      await user.type(phrase(), ` ${copy.confirm.allPhrase.toUpperCase()} `)
+      await user.click(screen.getByTestId('danger-delete-only'))
+      await waitFor(() => expect(names()).toEqual([]))
+      expect(downloads).toEqual([])
+      expect(await screen.findByText(copy.deleted)).toBeInTheDocument()
+    },
+  )
+
+  it('deletes all entries and keeps categories, cards and goals', async () => {
+    const card = {
+      id: 'card-1' as CardId,
+      name: 'Card',
+      color: 'oklch(0.62 0.10 250)',
+      limit: null,
+      order: 0,
+    } as CreditCard
+    const goal = makeGoal()
+    useCatalogStore.setState({ creditCards: [card] })
+    usePlanningStore.setState({ goals: [goal], installments: [makeInstallment()] })
+    useLedgerStore.setState({ recurrences: [makeRecurrence()] })
+
+    expect(await deleteEntries('all')).toBe(true)
+    expect(useLedgerStore.getState()).toMatchObject({
+      incomes: {},
+      expenses: {},
+      savingsEntries: {},
+      recurrences: [],
+      horizon: '2026-12',
+    })
+    expect(usePlanningStore.getState()).toMatchObject({ goals: [goal], installments: [] })
+    expect(useCatalogStore.getState()).toMatchObject({
+      creditCards: [card],
+      categories: DEFAULT_CATEGORIES,
+    })
+  })
+
+  it('exports first when asked, then deletes the chosen year alone', async () => {
+    useLedgerStore.setState({ expenses: { ...inYear(2025), ...inYear(2026) } })
+    const { user } = await renderRoute('/settings')
+    await user.click(screen.getByRole('combobox', { name: 'Delete a year' }))
+    expect(screen.getAllByRole('option').map((option) => option.textContent)).toEqual([
+      '2026',
+      '2025',
+    ])
+    await user.click(screen.getByRole('option', { name: '2025' }))
+    await screen.findByRole('alertdialog', { name: 'Delete the entries of 2025?' })
+
+    await user.type(phrase(), 'delete 2026')
+    expect(screen.getByTestId('danger-export-first')).toBeDisabled()
+    await user.clear(phrase())
+    await user.type(phrase(), 'delete 2025')
+    await user.click(screen.getByTestId('danger-export-first'))
+
+    await waitFor(() =>
+      expect(Object.keys(useLedgerStore.getState().expenses)).toEqual(['2026-03']),
+    )
+    expect(downloads).toHaveLength(1)
+    expect(await downloads[0]!.blob.text()).toContain('e-2025')
+  })
+
+  it('says which installment plans stay in the year', async () => {
+    usePlanningStore.setState({
+      installments: [makeInstallment({ startMonth: '2026-11' as Month, totalInstallments: 4 })],
+    })
+    const { user } = await renderRoute('/settings')
+    await user.click(screen.getByTestId('danger-year'))
+    await user.click(screen.getByRole('option', { name: '2026' }))
+    expect(await screen.findByRole('alertdialog')).toHaveTextContent(
+      '1 installment plan also has months in another year, so it stays whole, 2026 included.',
+    )
+  })
+
+  it('asks for the phrase again after Cancel', async () => {
+    const { user } = await renderRoute('/settings')
+    await user.click(screen.getByTestId('danger-all'))
+    await user.type(phrase(), 'delete everything')
+    await user.click(screen.getByRole('button', { name: 'Cancel' }))
+    expect(names()).toEqual(['On this device'])
+    await waitFor(() => expect(screen.getByTestId('danger-all')).toHaveFocus())
+
+    await user.click(screen.getByTestId('danger-all'))
+    expect(phrase()).toHaveValue('')
+  })
+
+  it('deletes nothing when the export would not import again', async () => {
+    useLedgerStore.setState({
+      expenses: { [AUGUST]: [makeExpense({ name: 'Orphan', categoryId: 'gone' as CategoryId })] },
+    })
+    const { user } = await renderRoute('/settings')
+    await user.click(screen.getByTestId('danger-all'))
+    await user.type(phrase(), 'delete everything')
+    await user.click(screen.getByTestId('danger-export-first'))
+    expect(await screen.findByText('Exported, but with a problem')).toBeInTheDocument()
+    expect(names()).toEqual(['Orphan'])
+  })
+
+  it('says so, and deletes nothing, when the device cannot store it', async () => {
+    vi.spyOn(indexedDbAdapter, 'setItems').mockRejectedValue(new Error('quota'))
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    const { user } = await renderRoute('/settings')
+    await user.click(screen.getByTestId('danger-all'))
+    await user.type(phrase(), 'delete everything')
+    await user.click(screen.getByTestId('danger-delete-only'))
+    expect(await screen.findByText('Nothing was deleted')).toBeInTheDocument()
+    expect(names()).toEqual(['On this device'])
+  })
+
+  it('has nothing to press with nothing recorded', async () => {
+    useLedgerStore.setState({ expenses: {} })
+    await renderRoute('/settings')
+    expect(screen.getByTestId('danger-year')).toBeDisabled()
+    expect(screen.getByTestId('danger-all')).toBeDisabled()
+    expect(screen.getAllByText('Nothing recorded yet.')).toHaveLength(2)
   })
 })

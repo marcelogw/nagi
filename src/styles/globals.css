@@ -217,6 +217,7 @@
   --color-danger-foreground: var(--danger-foreground);
   --color-danger-text: var(--danger-text);
   --color-danger-tint: var(--danger-tint);
+  --color-danger-border: var(--danger-border);
 
   --color-accent-coral: var(--accent-coral);
   --color-accent-coral-foreground: var(--accent-coral-foreground);

@@ -1450,7 +1450,8 @@ for a screen's chunk before rendering it, so nothing flashes.
 That only helps if the budget measures what is split, so `check:bundle` now
 reads Vite's manifest:
 
-- **The first download** — the entry and its static imports — holds the
+- **The first download** — the entry and its static imports, and since #200 the
+  largest message catalogue — holds the
   200 KB the whole app used to share (190.8 KB after the split).
 - **Every chunk loaded later** has its own 50 KB cap, so a heavy dependency
   behind a lazy route still trips the wire. The largest today is /goals,
@@ -1476,10 +1477,12 @@ now a chunk of its own, and the app fetches the one it is set to.
 - **`check:bundle` counts the largest catalogue in the first download**, since
   no one opens Nagi without one. A second language now costs nothing.
 - **Changing the language waits for the download**, with the screen still in the
-  old one, and does not reload. If the download fails, the setting stays as it
+  old one and the row naming the choice, and does not reload. If the download fails, the setting stays as it
   was and a toast says "Couldn't change the language" / "Check your connection,
   reload the page and try again": Chromium does not download a failed module
-  again before a reload. The design draws no message for this.
+  again before a reload. The design draws no message for this. In another open tab that
+  cannot download it, the screen keeps its language until a reload, and says
+  nothing.
 
 ### A goal contribution is a confirmed savings entry
 
@@ -1961,6 +1964,31 @@ plain surface, 3.3:1 on the amber Sobrou and 2.2:1 on the teal one (#183).
 
 They now keep the amount's full colour, and only the size sets them apart.
 `MoneyText` is the one place that draws them, so going back is one class there.
+
+### Deleting a year and deleting all entries
+
+_2026-12-23 · to confirm with the maintainer_
+
+"Zona de perigo" of `ui-kit/perfil.card.html` (#197), without the account. The
+mockup draws "delete a month" and a plain confirmation; the epic asks for a year
+and a typed phrase, and this follows the epic.
+
+- **Categories, cards and goals stay**, as drawn, and the dialog says so.
+  Contributions are entries, so a goal goes back by what is deleted.
+- **A rule loses only the year.** It is cut around it, and goes on in the other
+  years: deleting the current year does not stop next January's rent.
+- **An installment plan goes only if all of it is in the year.** Plans are
+  deleted as a whole, so one that reaches another year stays, with its months in
+  the deleted one, and the dialog counts those.
+- **The years offered** are those with something to delete, up to the horizon.
+  The year is chosen first, from the row's menu, so the question can name it.
+- **A phrase has to be typed**: "delete 2026", "delete everything". It is one
+  message, shown and compared, so it cannot differ between languages. Case and
+  spaces around it do not count.
+- **Exporting first is offered** next to deleting, as an import does. If the
+  file would not import again, nothing is deleted.
+- **There is no undo**, and the dialog says so, as drawn.
+- **With nothing recorded both rows are disabled** and say so. Not drawn.
 
 ## Open
 

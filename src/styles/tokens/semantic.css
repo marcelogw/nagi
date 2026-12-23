@@ -73,6 +73,8 @@
      tocar em nenhum site de uso. */
   --danger-text: var(--red-500);
   --danger-tint: var(--red-050);
+  /* The danger zone's outline, as `perfil.card.html` mixes it. */
+  --danger-border: color-mix(in oklab, var(--danger) 30%, var(--border));
 
   /* Accent (coral — sparingly)
      A REGRA DO TINT: dentro de um chip `-tint`, o conteúdo (texto E

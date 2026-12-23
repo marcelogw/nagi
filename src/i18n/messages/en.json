@@ -621,6 +621,31 @@
       "exportFlawedHint": "Nagi may not be able to import this file. Your data stays on this device.",
       "undoFailed": "The import was not undone",
       "undoFailedHint": "The data changed since, or could not be saved."
+    },
+    "danger": {
+      "group": "Danger zone",
+      "yearTitle": "Delete a year",
+      "yearDescription": "Removes the entries of one year.",
+      "allTitle": "Delete all entries",
+      "allDescription": "Clears the history. Categories, cards and goals stay.",
+      "empty": "Nothing recorded yet.",
+      "deleted": "All entries deleted",
+      "yearDeleted": "Entries of {year} deleted",
+      "failed": "Nothing was deleted",
+      "failedHint": "This device could not store the change.",
+      "confirm": {
+        "yearTitle": "Delete the entries of {year}?",
+        "yearMessage": "Everything recorded in {year} is deleted: income, expenses and savings, contributions to goals included. What repeats every month stays in the other years. Categories, cards and goals stay. This can't be undone.",
+        "plansStay": "{count, plural, =0 {} one {# installment plan also has months in another year, so it stays whole, {year} included.} other {# installment plans also have months in another year, so they stay whole, {year} included.}}",
+        "allTitle": "Delete all entries?",
+        "allMessage": "Every entry is deleted: income, expenses and savings, what repeats every month, installment plans and contributions to goals. Categories, cards and goals stay. This can't be undone.",
+        "phraseLabel": "To confirm, type “{phrase}”",
+        "yearPhrase": "delete {year}",
+        "allPhrase": "delete everything",
+        "cancel": "Cancel",
+        "deleteOnly": "Just delete",
+        "exportFirst": "Export and delete"
+      }
     }
   }
 }

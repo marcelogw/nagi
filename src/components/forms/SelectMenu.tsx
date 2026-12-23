@@ -20,6 +20,11 @@ export function SelectMenu({ options }: { options: readonly SelectMenuOption[] }
         position="popper"
         sideOffset={8}
         align="end"
+        // The item has taken the key by now. Without this, a dialog the choice
+        // opens gets the rest of the same Enter on the button it focuses.
+        onKeyDown={(event) => {
+          if (event.key === 'Enter') event.preventDefault()
+        }}
         className="z-50 max-h-80 min-w-(--radix-select-trigger-width) overflow-hidden rounded-md border border-border bg-surface shadow-lg state-open:animate-fade-in state-closed:animate-fade-out motion-reduce:state-open:animate-fade-in-fast motion-reduce:state-closed:animate-fade-out-fast"
       >
         <SelectPrimitive.Viewport className="p-1">

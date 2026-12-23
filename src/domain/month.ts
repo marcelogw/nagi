@@ -78,6 +78,16 @@ export function lastMonthOfYear(now: Date = new Date()): Month {
   return format(currentYear(now), DECEMBER)
 }
 
+/** The calendar year `month` falls in. */
+export function yearOf(month: Month): number {
+  return parse(month)[0]
+}
+
+/** January of `year`. */
+export function firstMonthOfYear(year: number): Month {
+  return format(year, JANUARY)
+}
+
 const JANUARY = 1
 const DECEMBER = 12
 

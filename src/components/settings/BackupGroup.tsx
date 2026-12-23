@@ -4,10 +4,11 @@ import { useTranslations } from 'use-intl'
 import { Button } from '@/components/ui/button'
 import { hasUserData } from '@/domain/backup'
 import { isoDateOf, timestampToDate, today } from '@/domain/date'
+import { useExportBackup } from '@/hooks/use-export-backup'
 import { useFormatters } from '@/i18n/formatters'
 import type { Snapshot } from '@/persistence/export'
 import { readSnapshot, type ImportFailure, type ImportFailureReason } from '@/persistence/import'
-import { currentSnapshot, exportBackup, importBackup } from '@/stores/backup'
+import { currentSnapshot, importBackup } from '@/stores/backup'
 import { useSettingsStore } from '@/stores/settings-store'
 import { useToastStore } from '@/stores/toast-store'
 import { ImportConfirmDialog } from './ImportConfirmDialog'
@@ -39,6 +40,8 @@ export function BackupGroup() {
   const lastExportedAt = useSettingsStore((state) => state.lastExportedAt)
   const showToast = useToastStore((state) => state.show)
 
+  const handleExport = useExportBackup()
+
   const fileInput = useRef<HTMLInputElement>(null)
   const importButton = useRef<HTMLButtonElement>(null)
   const [pending, setPending] = useState<PendingImport | null>(null)
@@ -60,17 +63,6 @@ export function BackupGroup() {
         ? t('today', { time: format.time(lastExportedAt) })
         : format.dateTime(lastExportedAt),
     })
-  }
-
-  /** False when the file would not import again, which the toast then says. */
-  function handleExport(): boolean {
-    const { fileName, restorable } = exportBackup()
-    showToast(
-      restorable
-        ? { message: t('exported'), description: fileName, icon: Check }
-        : { message: t('exportFlawed'), description: t('exportFlawedHint'), icon: TriangleAlert },
-    )
-    return restorable
   }
 
   async function handleUndo(undo: () => Promise<boolean>) {

@@ -621,6 +621,31 @@
       "exportFlawedHint": "O Nagi pode não conseguir importar este arquivo. Seus dados continuam neste aparelho.",
       "undoFailed": "A importação não foi desfeita",
       "undoFailedHint": "Os dados mudaram depois dela ou não puderam ser salvos."
+    },
+    "danger": {
+      "group": "Zona de perigo",
+      "yearTitle": "Apagar um ano",
+      "yearDescription": "Remove os lançamentos de um ano.",
+      "allTitle": "Apagar todos os lançamentos",
+      "allDescription": "Zera o histórico. As categorias, os cartões e as metas ficam.",
+      "empty": "Nada registrado ainda.",
+      "deleted": "Todos os lançamentos foram apagados",
+      "yearDeleted": "Lançamentos de {year} apagados",
+      "failed": "Nada foi apagado",
+      "failedHint": "Este aparelho não conseguiu guardar a mudança.",
+      "confirm": {
+        "yearTitle": "Apagar os lançamentos de {year}?",
+        "yearMessage": "Tudo o que foi lançado em {year} será apagado: entradas, despesas e o que você guardou, inclusive para metas. O que se repete todo mês continua nos outros anos. Categorias, cartões e metas ficam. Não dá para desfazer.",
+        "plansStay": "{count, plural, =0 {} one {# parcelamento também tem meses em outro ano e por isso fica inteiro, inclusive em {year}.} other {# parcelamentos também têm meses em outro ano e por isso ficam inteiros, inclusive em {year}.}}",
+        "allTitle": "Apagar todos os lançamentos?",
+        "allMessage": "Todos os lançamentos serão apagados: entradas, despesas e o que você guardou, inclusive para metas, com o que se repete todo mês e os parcelamentos. Categorias, cartões e metas ficam. Não dá para desfazer.",
+        "phraseLabel": "Para confirmar, digite “{phrase}”",
+        "yearPhrase": "apagar {year}",
+        "allPhrase": "apagar tudo",
+        "cancel": "Cancelar",
+        "deleteOnly": "Só apagar",
+        "exportFirst": "Exportar e apagar"
+      }
     }
   }
 }

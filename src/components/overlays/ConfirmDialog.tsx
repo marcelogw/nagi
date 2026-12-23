@@ -27,6 +27,8 @@ type ConfirmDialogProps = {
    * (the card 147 canvas, "Escopo").
    */
   cancel: { placement: 'footer' | 'corner'; label: string }
+  /** Something to fill in before answering, under the message. */
+  body?: ReactNode
   /** The answers, as `AlertDialogAction`s. They close the dialog when clicked. */
   children: ReactNode
   'data-testid'?: string
@@ -54,6 +56,7 @@ export function ConfirmDialog({
   title,
   message,
   cancel,
+  body,
   children,
   'data-testid': testId,
 }: ConfirmDialogProps) {
@@ -94,6 +97,8 @@ export function ConfirmDialog({
             </AlertDialogPrimitive.Cancel>
           ) : null}
         </div>
+
+        {body}
 
         <div className="flex flex-wrap justify-end gap-3">
           {corner ? null : (

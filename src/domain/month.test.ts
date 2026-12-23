@@ -12,12 +12,14 @@ import {
   effectiveHorizon,
   lastMonthOfYear,
   type Month,
+  firstMonthOfYear,
   monthsOfYear,
   monthToDate,
   nextMonth,
   offset,
   previousMonth,
   range,
+  yearOf,
 } from './month'
 
 // The reference example for a domain test: pure input, pure output, no mocks,
@@ -303,6 +305,13 @@ describe('laterMonth', () => {
     expect(laterMonth('2026-12' as never, '2027-11' as never)).toBe('2027-11')
     expect(laterMonth('2027-11' as never, '2026-12' as never)).toBe('2027-11')
     expect(laterMonth('2026-12' as never, '2026-12' as never)).toBe('2026-12')
+  })
+})
+
+describe('yearOf and firstMonthOfYear', () => {
+  it('go from a month to its year and back to January', () => {
+    expect(yearOf('2026-07' as Month)).toBe(2026)
+    expect(firstMonthOfYear(2027)).toBe('2027-01')
   })
 })
 

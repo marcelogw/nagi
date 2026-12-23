@@ -74,6 +74,15 @@ async function storage(page: Page, action: 'write' | 'read' | 'clear', value?: s
 const ledgerIn = async (page: Page) =>
   (JSON.parse((await storage(page, 'read')) ?? '{"state":null}') as typeof LEDGER).state
 
+/** Reads the phrase off the field's label, as a person would, and types it. */
+async function typePhraseShown(page: Page) {
+  const dialog = page.getByTestId('danger-confirm')
+  await expect(page.getByTestId('danger-delete-only')).toBeDisabled()
+  const label = await dialog.locator('label').textContent()
+  const phrase = /“(.+)”/.exec(label ?? '')?.[1]
+  await page.getByTestId('danger-phrase').fill(phrase ?? '')
+}
+
 test.beforeEach(async ({ page }) => {
   await page.clock.setFixedTime(TODAY)
 })
@@ -106,6 +115,43 @@ for (const locale of ['en-US', 'pt-BR']) {
       await expect.poll(() => ledgerIn(page)).toEqual(LEDGER.state)
       await page.goto('/months/2026-07')
       await expect(page.getByText('Salário de julho')).toBeVisible()
+    })
+
+    test('the phrase on screen is the one that deletes', async ({ page, context }) => {
+      await page.goto('/settings')
+      await storage(page, 'write', JSON.stringify(LEDGER))
+      await page.reload()
+      const other = await context.newPage()
+      await other.clock.setFixedTime(TODAY)
+      await other.goto('/months/2026-07')
+      await expect(other.getByText('Salário de julho')).toBeVisible()
+
+      // A year first: the rule goes on in the next one.
+      await page.getByTestId('danger-year').press('Enter')
+      await page.getByRole('option', { name: '2026' }).press('Enter')
+      await typePhraseShown(page)
+      const downloading = page.waitForEvent('download')
+      await page.getByTestId('danger-export-first').click()
+      const saved = JSON.parse(await readFile(await (await downloading).path(), 'utf8'))
+      expect(saved).toMatchObject(LEDGER.state)
+      await expect
+        .poll(async () => (await ledgerIn(page))?.recurrences.map((rule) => rule.startMonth))
+        .toEqual(['2027-01'])
+      expect((await ledgerIn(page)).incomes).toEqual({})
+      await expect(page.getByTestId('danger-year')).toBeFocused()
+      // The other tab shows it without a reload.
+      await expect(other.getByText('Salário de julho')).toHaveCount(0)
+
+      await page.getByTestId('danger-all').press('Enter')
+      await typePhraseShown(page)
+      await page.getByTestId('danger-delete-only').press('Enter')
+      await expect.poll(async () => (await ledgerIn(page))?.recurrences).toEqual([])
+      await expect(page.getByTestId('danger-all')).toBeDisabled()
+      await expect(page.getByTestId('danger-confirm')).toHaveCount(0)
+      // Its row is disabled now, so the group holds the focus.
+      expect(await page.evaluate(() => document.activeElement?.tagName)).toBe('SECTION')
+      await page.reload()
+      await expect(page.getByTestId('danger-all')).toBeDisabled()
     })
   })
 }

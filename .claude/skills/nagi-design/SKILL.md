@@ -100,7 +100,7 @@ hardcoded colour is rejected by the linter for the same reason.
 | Brand | `--primary` `--primary-hover` `--primary-foreground` `--primary-text` `--primary-tint` |
 | Positive | `--success` `--success-text` `--success-foreground` `--success-tint` |
 | Attention | `--warning` `--warning-foreground` |
-| Destructive | `--danger` `--danger-foreground` `--danger-text` `--danger-tint` |
+| Destructive | `--danger` `--danger-foreground` `--danger-text` `--danger-tint` `--danger-border` |
 | Accent | `--accent-coral` `--accent-coral-foreground` `--accent-coral-text` `--accent-coral-tint` |
 | Brand motif | `--waterline` `--waterline-mask` `--wl-h` `--wl-gap` |
 | Money | `--income` `--expense` `--expense-strong` `--unspent` |

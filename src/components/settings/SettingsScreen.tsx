@@ -1,6 +1,7 @@
 import { useTranslations } from 'use-intl'
 import { AppearanceGroup } from './AppearanceGroup'
 import { BackupGroup } from './BackupGroup'
+import { DangerGroup } from './DangerGroup'
 import { PreferencesGroup } from './PreferencesGroup'
 
 /**
@@ -25,6 +26,7 @@ export function SettingsScreen() {
         <AppearanceGroup />
         <PreferencesGroup />
         <BackupGroup />
+        <DangerGroup />
       </div>
     </div>
   )
