@@ -11,11 +11,11 @@ import { useIconNames } from './pickerNames'
  */
 const GRID_CLASS = { 8: 'grid-cols-8', 10: 'grid-cols-10' } as const
 
-/** Accents and case aside: "onibus" finds "Ônibus". */
+/** Accents, case and punctuation aside: "onibus" finds "Ônibus", "wifi" finds "Wi-Fi". */
 const searchKey = (text: string) =>
   text
     .normalize('NFD')
-    .replace(/\p{Diacritic}/gu, '')
+    .replace(/[\p{Diacritic}\p{Punctuation}]/gu, '')
     .toLowerCase()
 
 type IconPickerProps = {

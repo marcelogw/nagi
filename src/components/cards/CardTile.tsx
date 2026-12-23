@@ -122,11 +122,11 @@ export function CardTile({
           <GripVertical aria-hidden className="size-icon-xs" />
         </button>
 
-        <span className="min-w-0 flex-1 truncate text-body font-bold text-foreground">
+        <span className="min-w-0 flex-1 truncate pointer-coarse:line-clamp-2 pointer-coarse:whitespace-normal pointer-coarse:hyphens-auto text-body font-bold text-foreground">
           {card.name}
         </span>
 
-        <div className="flex items-center gap-1">
+        <div className="flex items-center gap-1 pointer-coarse:-mr-2 pointer-coarse:gap-0">
           <Button
             type="button"
             variant="ghost"

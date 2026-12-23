@@ -277,7 +277,8 @@ function DeadlineField({ values, choices, error, triggerRef, onChange }: Deadlin
   const invalid = error !== undefined || undefined
 
   return (
-    <div className="flex flex-col gap-2">
+    // The checkbox's tap area reaches below its line: the fields make room for it.
+    <div className="flex flex-col gap-2 pointer-coarse:gap-4.5">
       <div className="flex items-center justify-between gap-2">
         <span aria-hidden className="text-body font-medium text-foreground">
           {t('deadlineLabel')}

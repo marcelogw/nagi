@@ -2007,7 +2007,8 @@ for 44px targets on a phone and draws many controls smaller.
 - **The tap area grows, not the drawing.** `touch-area` puts an invisible 44px box
   around a control, only where the pointer is coarse. `--touch-min` is the number.
 - **Where two boxes would overlap, something visible moves**, with a coarse pointer
-  only: row actions on /categories and /cards take 44px each, as on /goals; colour
+  only: row actions on /categories and /cards take 44px each, as on /goals, and a name
+  that no longer fits beside them on a small phone wraps to a second line; colour
   swatches keep their 26px and stand 18px apart, so they wrap to a second row; the
   icon grid has as many 44px columns as fit instead of eight or ten.
 - **Still under 44px**, all above the 24px of WCAG 2.2 AA: the calendar's days
@@ -2017,8 +2018,9 @@ for 44px targets on a phone and draws many controls smaller.
   icon search looks through the names in the reader's language, accents aside.
 - **A dialog is never taller than the screen.** Its middle scrolls; the ✕ and the
   answers stay put.
-- **Closing a dialog gives the focus back** to what opened it, or to the screen's
-  title when a deletion took that away.
+- **Closing a dialog gives the focus back** to what opened it. When a deletion took
+  that away it goes to the nearest thing left: the screen's title, or the "New"
+  button on /categories and /cards.
 
 ## Open
 

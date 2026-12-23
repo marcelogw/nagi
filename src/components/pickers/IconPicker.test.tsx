@@ -72,6 +72,23 @@ describe('IconPicker', () => {
     expect(screen.queryByRole('button', { name: 'Carro' })).not.toBeInTheDocument()
   })
 
+  it('finds a hyphenated name typed without its hyphen', async () => {
+    const { user } = render(
+      <IconPicker
+        iconNames={['wifi', 'car']}
+        value="car"
+        onChange={() => {}}
+        label="Icon"
+        searchPlaceholder="Search icon…"
+        emptyMessage="No icon found."
+      />,
+    )
+
+    await user.type(screen.getByRole('textbox', { name: 'Icon' }), 'wifi')
+
+    expect(screen.getByRole('button', { name: 'Wi-Fi' })).toBeInTheDocument()
+  })
+
   it('shows the empty message when nothing matches', async () => {
     const { user } = renderPicker()
 

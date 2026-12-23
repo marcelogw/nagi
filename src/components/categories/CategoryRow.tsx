@@ -77,12 +77,12 @@ export function CategoryRow({
         ) : null}
       </span>
 
-      <span className="min-w-0 flex-1 truncate text-body font-semibold text-foreground">
+      <span className="min-w-0 flex-1 truncate pointer-coarse:line-clamp-2 pointer-coarse:whitespace-normal pointer-coarse:hyphens-auto text-body font-semibold text-foreground">
         {label}
       </span>
 
       {!category.isSystem ? (
-        <div className="ml-auto flex items-center gap-1 opacity-0 transition-opacity duration-fast ease-settle group-hover:opacity-100 group-focus-within:opacity-100 pointer-coarse:opacity-100">
+        <div className="ml-auto flex items-center gap-1 pointer-coarse:-mr-2 pointer-coarse:gap-0 opacity-0 transition-opacity duration-fast ease-settle group-hover:opacity-100 group-focus-within:opacity-100 pointer-coarse:opacity-100">
           <Button
             type="button"
             variant="ghost"

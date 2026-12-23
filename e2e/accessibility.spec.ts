@@ -97,3 +97,101 @@ test('leaving a confirmation gives the focus back to what opened it', async ({ p
   await page.keyboard.press('Escape')
   await expect(remove).toBeFocused()
 })
+
+test('closing a dialog leaves alone a reader who has already moved on', async ({ page }) => {
+  await page.goto('/categories')
+  const edit = page.getByTestId('category-edit-food')
+  await edit.press('Enter')
+  const dialog = page.getByTestId('category-form-dialog')
+  await expect(dialog).toBeVisible()
+
+  // Escape, then away while the dialog is still fading out.
+  await page.keyboard.press('Escape')
+  await expect(edit).toBeFocused()
+  await page.keyboard.press('Shift+Tab')
+  await expect(dialog).toBeHidden()
+  await expect(page.getByTestId('category-reorder-food')).toBeFocused()
+})
+
+test('a list longer than its dialog scrolls from the keyboard', async ({ page }) => {
+  await page.goto('/cards')
+  await page.getByTestId('card-new').click()
+  await page.getByTestId('card-name').fill('Nubank')
+  await page.getByTestId('card-form-submit').click()
+  const detail = page.locator('[data-testid^="card-detail-"]').first()
+  await expect(detail).toBeVisible()
+  const cardId = (await detail.getAttribute('data-testid'))!.replace('card-detail-', '')
+  await page.evaluate(
+    (id) =>
+      new Promise<void>((resolve, reject) => {
+        const now = new Date()
+        const installments = Array.from({ length: 30 }, (_, index) => ({
+          id: `plan-${index}`,
+          name: `Plan ${index}`,
+          cardId: id,
+          categoryId: 'food',
+          day: 5,
+          totalInstallments: 10,
+          amountPerInstallment: 1000,
+          startMonth: `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`,
+        }))
+        const request = indexedDB.open('keyval-store')
+        request.onerror = () => reject(request.error)
+        request.onsuccess = () => {
+          const tx = request.result.transaction('keyval', 'readwrite')
+          const value = JSON.stringify({ state: { installments, goals: [] }, version: 2 })
+          tx.objectStore('keyval').put(value, 'nagi-planning')
+          tx.oncomplete = () => resolve()
+          tx.onerror = () => reject(tx.error)
+        }
+      }),
+    cardId,
+  )
+  await page.reload()
+  await detail.press('Enter')
+
+  const lists = page.getByTestId('card-detail-lists')
+  await expect(lists).toHaveAttribute('tabindex', '0')
+  await page.keyboard.press('Tab')
+  if (!(await lists.evaluate((element) => element === document.activeElement)))
+    await page.keyboard.press('Tab')
+  await expect(lists).toBeFocused()
+  await page.keyboard.press('End')
+  await expect.poll(() => lists.evaluate((element) => element.scrollTop)).toBeGreaterThan(0)
+})
+
+test.describe('on a small phone', () => {
+  test.use({
+    viewport: { width: 320, height: 568 },
+    hasTouch: true,
+    isMobile: true,
+    locale: 'pt-BR',
+  })
+
+  test('no category name is cut by the buttons beside it', async ({ page }) => {
+    await page.goto('/categories')
+    await expect(page.getByTestId('category-row-food')).toBeVisible()
+    const cut = await page
+      .locator('[data-testid^="category-row-"] > span:not([aria-hidden])')
+      .evaluateAll((names) =>
+        names
+          .filter((n) => n.scrollWidth > n.clientWidth || n.scrollHeight > n.clientHeight + 1)
+          .map((n) => n.textContent),
+      )
+    expect(cut).toEqual([])
+  })
+
+  test('a tap at the top of the deadline’s year lands on the year', async ({ page }) => {
+    await page.goto('/goals')
+    await page.getByTestId('goals-new').first().click()
+    const year = page.getByTestId('goal-deadline-year')
+    await year.scrollIntoViewIfNeeded()
+    const box = (await year.boundingBox())!
+    // Along the top edge, where the checkbox above it used to reach.
+    const hit = await page.evaluate(
+      ([x, y]) => document.elementFromPoint(x!, y!)?.closest('label, input')?.tagName,
+      [box.x + box.width - 20, box.y + 1],
+    )
+    expect(hit).toBe('INPUT')
+  })
+})
