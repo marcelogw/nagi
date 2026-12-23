@@ -32,9 +32,9 @@ export function GoalsToolbar({ count, sort, onSortChange, view, onViewChange }: 
       <div className="flex items-center gap-2.5">
         <MenuPrimitive.Root>
           <MenuPrimitive.Trigger
-            aria-label={t('sort.label')}
+            aria-label={t('sort.label', { order: labels.sortShort[sort] })}
             data-testid="goals-sort"
-            className="flex min-h-10 items-center gap-2 rounded-md border border-border-strong bg-surface px-3 text-body font-semibold text-foreground shadow-xs transition-colors duration-fast ease-settle hover:bg-surface-subtle focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring motion-reduce:transition-none"
+            className="relative flex min-h-10 touch-area items-center gap-2 rounded-md border border-border-strong bg-surface px-3 text-body font-semibold text-foreground shadow-xs transition-colors duration-fast ease-settle hover:bg-surface-subtle focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring motion-reduce:transition-none"
           >
             <ArrowDownUp aria-hidden className="size-icon-sm text-foreground-subtle" />
             {labels.sortShort[sort]}
@@ -86,7 +86,7 @@ export function GoalsToolbar({ count, sort, onSortChange, view, onViewChange }: 
                 data-testid={`goals-view-${option}`}
                 onClick={() => onViewChange(option)}
                 className={cn(
-                  'flex size-8 items-center justify-center rounded-sm transition-colors duration-fast ease-settle focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring motion-reduce:transition-none pointer-coarse:size-10',
+                  'relative flex size-8 touch-area items-center justify-center rounded-sm transition-colors duration-fast ease-settle focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring motion-reduce:transition-none pointer-coarse:size-10',
                   on
                     ? 'bg-surface text-foreground shadow-xs'
                     : 'text-foreground-muted hover:text-foreground',

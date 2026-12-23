@@ -30,7 +30,7 @@ describe('IconPicker', () => {
   it('marks the selected icon as pressed', () => {
     renderPicker('shopping-cart')
 
-    expect(screen.getByRole('button', { name: 'shopping-cart' })).toHaveAttribute(
+    expect(screen.getByRole('button', { name: 'Shopping cart' })).toHaveAttribute(
       'aria-pressed',
       'true',
     )
@@ -39,7 +39,7 @@ describe('IconPicker', () => {
   it('reports the clicked icon', async () => {
     const { onChange, user } = renderPicker()
 
-    await user.click(screen.getByRole('button', { name: 'car' }))
+    await user.click(screen.getByRole('button', { name: 'Car' }))
 
     expect(onChange).toHaveBeenCalledWith('car')
   })
@@ -49,8 +49,27 @@ describe('IconPicker', () => {
 
     await user.type(screen.getByRole('textbox', { name: 'Icon' }), 'cart')
 
-    expect(screen.getByRole('button', { name: 'shopping-cart' })).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'car' })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Shopping cart' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Car' })).not.toBeInTheDocument()
+  })
+
+  it('searches the name in the reader’s language, accents aside', async () => {
+    const { user } = render(
+      <IconPicker
+        iconNames={['bus', 'car']}
+        value="car"
+        onChange={() => {}}
+        label="Ícone"
+        searchPlaceholder="Buscar ícone…"
+        emptyMessage="Nenhum ícone encontrado."
+      />,
+      { locale: 'pt-BR' },
+    )
+
+    await user.type(screen.getByRole('textbox', { name: 'Ícone' }), 'onibus')
+
+    expect(screen.getByRole('button', { name: 'Ônibus' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Carro' })).not.toBeInTheDocument()
   })
 
   it('shows the empty message when nothing matches', async () => {
@@ -79,10 +98,10 @@ describe('IconPicker', () => {
   it('moves focus with the arrow keys', async () => {
     const { user } = renderPicker()
 
-    screen.getByRole('button', { name: 'tag' }).focus()
+    screen.getByRole('button', { name: 'Tag' }).focus()
     await user.keyboard('{ArrowRight}')
 
-    expect(screen.getByRole('button', { name: 'shopping-cart' })).toHaveFocus()
+    expect(screen.getByRole('button', { name: 'Shopping cart' })).toHaveFocus()
   })
 
   it('draws no search field when it is not searchable, and steps down a row of ten', async () => {
@@ -110,8 +129,8 @@ describe('IconPicker', () => {
     )
     expect(screen.queryByRole('textbox')).not.toBeInTheDocument()
 
-    await user.click(screen.getByRole('button', { name: 'tag' }))
+    await user.click(screen.getByRole('button', { name: 'Tag' }))
     await user.keyboard('{ArrowDown}')
-    expect(screen.getByRole('button', { name: 'shirt' })).toHaveFocus()
+    expect(screen.getByRole('button', { name: 'T-shirt' })).toHaveFocus()
   })
 })

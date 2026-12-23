@@ -2,6 +2,7 @@ import { useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import { Search } from 'lucide-react'
 import { resolveIcon } from '@/lib/resolve-icon'
 import { cn } from '@/lib/utils'
+import { useIconNames } from './pickerNames'
 
 /**
  * The grid's two drawn shapes: the category form's eight columns under a
@@ -9,6 +10,13 @@ import { cn } from '@/lib/utils'
  * (`metas.card.html`). Static class names, so Tailwind can see them.
  */
 const GRID_CLASS = { 8: 'grid-cols-8', 10: 'grid-cols-10' } as const
+
+/** Accents and case aside: "onibus" finds "Ônibus". */
+const searchKey = (text: string) =>
+  text
+    .normalize('NFD')
+    .replace(/\p{Diacritic}/gu, '')
+    .toLowerCase()
 
 type IconPickerProps = {
   /** Curated, screen-owned list of kebab-case lucide icon names (e.g. 'shopping-cart'). */
@@ -38,6 +46,7 @@ export function IconPicker({
   searchPlaceholder,
   emptyMessage,
 }: IconPickerProps) {
+  const names = useIconNames()
   const [query, setQuery] = useState('')
   const gridRef = useRef<HTMLDivElement>(null)
 
@@ -48,9 +57,9 @@ export function IconPicker({
   // it, and made the empty state impossible to reach when it was the only
   // "hit".
   const filtered = useMemo(() => {
-    const needle = query.trim().toLowerCase()
+    const needle = searchKey(query.trim())
     return iconNames
-      .filter((name) => name.includes(needle))
+      .filter((name) => searchKey(names[name] ?? name).includes(needle))
       .map((name) => [name, resolveIcon(name)] as const)
       .filter((entry): entry is [string, NonNullable<(typeof entry)[1]>] => {
         if (entry[1]) return true
@@ -61,16 +70,19 @@ export function IconPicker({
         }
         return false
       })
-  }, [iconNames, query])
+  }, [iconNames, names, query])
 
   const rovingTarget = filtered.some(([name]) => name === value) ? value : filtered[0]?.[0]
 
   function handleGridKeyDown(event: KeyboardEvent<HTMLDivElement>) {
+    // The drawn columns, which a coarse pointer changes. Empty where there is no layout.
+    const drawn = getComputedStyle(event.currentTarget).gridTemplateColumns
+    const perRow = /px/.test(drawn) ? drawn.split(' ').length : columns
     const delta = {
       ArrowRight: 1,
       ArrowLeft: -1,
-      ArrowDown: columns,
-      ArrowUp: -columns,
+      ArrowDown: perRow,
+      ArrowUp: -perRow,
     }[event.key]
     if (delta === undefined) return
 
@@ -104,7 +116,10 @@ export function IconPicker({
       {filtered.length > 0 ? (
         <div
           ref={gridRef}
-          className={cn('grid max-h-30 gap-1 overflow-y-auto p-1', GRID_CLASS[columns])}
+          className={cn(
+            'grid max-h-30 gap-1 overflow-y-auto p-1 pointer-coarse:max-h-42 pointer-coarse:grid-cols-touch',
+            GRID_CLASS[columns],
+          )}
           role="group"
           aria-label={label}
           onKeyDown={handleGridKeyDown}
@@ -116,7 +131,7 @@ export function IconPicker({
                 type="button"
                 className="flex aspect-square cursor-pointer items-center justify-center rounded-sm border border-border bg-surface text-foreground-muted transition-colors duration-fast ease-settle hover:border-border-strong hover:bg-surface-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring motion-reduce:transition-none data-selected:border-primary data-selected:bg-primary-tint data-selected:text-primary-text"
                 data-selected={name === value || undefined}
-                aria-label={name}
+                aria-label={names[name] ?? name}
                 aria-pressed={name === value}
                 tabIndex={name === rovingTarget ? 0 : -1}
                 onClick={() => onChange(name)}
@@ -127,7 +142,7 @@ export function IconPicker({
           })}
         </div>
       ) : (
-        <p className="m-0 p-1 text-caption text-foreground-subtle">{emptyMessage}</p>
+        <p className="m-0 p-1 text-caption text-foreground-muted">{emptyMessage}</p>
       )}
     </div>
   )

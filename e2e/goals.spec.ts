@@ -236,7 +236,7 @@ test('a goal is created from "New goal" and survives a reload', async ({ page })
   await form.getByTestId('goal-target').fill('9000')
   await form.getByTestId('goal-deadline-month').click()
   await page.getByRole('option', { name: 'Nov' }).click()
-  await form.getByRole('button', { name: 'plane' }).click()
+  await form.getByRole('button', { name: 'Plane' }).click()
   await page.getByTestId('goal-form-save').click()
 
   await expect(form).toHaveCount(0)

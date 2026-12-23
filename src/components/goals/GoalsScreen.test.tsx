@@ -231,7 +231,7 @@ describe('GoalsScreen', () => {
       await user.type(within(form).getByTestId('goal-target'), '9000')
       await user.clear(within(form).getByTestId('goal-deadline-year'))
       await user.type(within(form).getByTestId('goal-deadline-year'), '2027')
-      await user.click(within(form).getByRole('button', { name: 'plane' }))
+      await user.click(within(form).getByRole('button', { name: 'Plane' }))
       await user.click(screen.getByTestId('goal-form-save'))
 
       const created = usePlanningStore.getState().goals.find((g) => g.name === 'Trip')

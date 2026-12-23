@@ -19,8 +19,11 @@ describe('ColorPicker', () => {
   it('marks the selected swatch as pressed', () => {
     render(<ColorPicker colors={COLORS} value={BLUE} onChange={() => {}} label="Chart colour" />)
 
-    expect(screen.getByRole('button', { name: BLUE })).toHaveAttribute('aria-pressed', 'true')
-    expect(screen.getByRole('button', { name: TEAL })).toHaveAttribute('aria-pressed', 'false')
+    expect(screen.getByRole('button', { name: 'Blue' })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByRole('button', { name: 'Sea green' })).toHaveAttribute(
+      'aria-pressed',
+      'false',
+    )
   })
 
   it('reports the clicked colour', async () => {
@@ -29,7 +32,7 @@ describe('ColorPicker', () => {
       <ColorPicker colors={COLORS} value={TEAL} onChange={onChange} label="Chart colour" />,
     )
 
-    await user.click(screen.getByRole('button', { name: VIOLET }))
+    await user.click(screen.getByRole('button', { name: 'Lavender' }))
 
     expect(onChange).toHaveBeenCalledWith(VIOLET)
   })

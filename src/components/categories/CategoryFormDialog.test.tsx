@@ -120,8 +120,8 @@ describe('CategoryFormDialog', () => {
       />,
     )
 
-    await user.click(screen.getByRole('button', { name: 'coffee' }))
-    await user.click(screen.getByRole('button', { name: 'oklch(0.62 0.10 250)' }))
+    await user.click(screen.getByRole('button', { name: 'Coffee' }))
+    await user.click(screen.getByRole('button', { name: 'Blue' }))
     await user.click(screen.getByTestId('category-form-submit'))
 
     expect(onSubmit).toHaveBeenCalledWith({
