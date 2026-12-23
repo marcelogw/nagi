@@ -316,6 +316,10 @@
     "message": "Este item foi alterado ou removido em outra aba",
     "description": "Nada mudou por aqui."
   },
+  "appUpdate": {
+    "ready": "Nova versão pronta",
+    "reload": "Recarregar"
+  },
   "toast": {
     "label": "Notificação",
     "region": "Notificações ({hotkey})",

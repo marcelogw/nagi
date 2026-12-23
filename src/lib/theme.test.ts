@@ -77,6 +77,19 @@ describe('applyResolvedTheme', () => {
 
     expect(document.documentElement).not.toHaveClass('dark')
   })
+
+  it("gives the system bar the header's surface", () => {
+    const meta = document.createElement('meta')
+    meta.name = 'theme-color'
+    document.head.append(meta)
+    document.documentElement.style.setProperty('--surface', 'black')
+
+    applyResolvedTheme('dark')
+
+    expect(meta.content).toBe('black')
+    meta.remove()
+    document.documentElement.style.removeProperty('--surface')
+  })
 })
 
 describe('watchSystemTheme', () => {

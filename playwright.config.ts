@@ -13,6 +13,11 @@ import { defineConfig, devices } from '@playwright/test'
 const port = 5173
 const baseURL = `http://localhost:${port}`
 
+// The dev server has no service worker, so what only exists in the built app —
+// `e2e/offline.spec.ts` — runs against the build.
+const builtPort = 4173
+const builtURL = `http://localhost:${builtPort}`
+
 export default defineConfig({
   testDir: './e2e',
   // A `.only` left in a spec silently stops running the rest of the file (P-23).
@@ -36,14 +41,33 @@ export default defineConfig({
   projects: [
     {
       name: 'chromium',
+      testIgnore: 'offline.spec.ts',
       // The desktop breakpoint is the default; the one test that cares about
       // the <960px rail → tab-bar switch resizes itself.
       use: { ...devices['Desktop Chrome'], viewport: { width: 1280, height: 800 } },
     },
+    {
+      name: 'built',
+      testMatch: 'offline.spec.ts',
+      use: {
+        ...devices['Desktop Chrome'],
+        viewport: { width: 1280, height: 800 },
+        baseURL: builtURL,
+      },
+    },
   ],
-  webServer: {
-    command: `npm run dev -- --port ${port} --strictPort`,
-    url: baseURL,
-    reuseExistingServer: !process.env.CI,
-  },
+  webServer: [
+    {
+      command: `npm run dev -- --port ${port} --strictPort`,
+      url: baseURL,
+      reuseExistingServer: !process.env.CI,
+    },
+    {
+      command: `npm run build && npm run preview -- --port ${builtPort} --strictPort`,
+      url: builtURL,
+      // Never reused: a server left running would serve yesterday's build.
+      reuseExistingServer: false,
+      timeout: 120_000,
+    },
+  ],
 })

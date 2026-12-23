@@ -12,6 +12,7 @@ import { NavRail } from '@/components/shell/NavRail'
 import { TabBar } from '@/components/shell/TabBar'
 import { ThemeToggle } from '@/components/shell/ThemeToggle'
 import { Toaster } from '@/components/overlays/Toaster'
+import { useAppUpdate } from '@/hooks/use-app-update'
 import { useAppliedTheme } from '@/lib/use-theme'
 
 /**
@@ -23,6 +24,7 @@ import { useAppliedTheme } from '@/lib/use-theme'
  */
 export function ShellRoute() {
   const resolvedTheme = useAppliedTheme()
+  useAppUpdate()
   const labels = useDestinationLabels()
   const pathname = useRouterState({ select: (state) => state.location.pathname })
   // The screen's own path: an overlay route — a goal's history — opens over

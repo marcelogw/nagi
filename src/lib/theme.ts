@@ -34,7 +34,13 @@ export function systemPrefersDark(): boolean {
 }
 
 export function applyResolvedTheme(resolved: ResolvedTheme): void {
-  document.documentElement.classList.toggle(DARK_CLASS, resolved === 'dark')
+  const root = document.documentElement
+  root.classList.toggle(DARK_CLASS, resolved === 'dark')
+
+  // The system bar over an installed app takes this colour. It sits on the
+  // header, so it wears the header's surface.
+  const surface = getComputedStyle(root).getPropertyValue('--surface').trim()
+  if (surface) document.querySelector('meta[name="theme-color"]')?.setAttribute('content', surface)
 }
 
 /**

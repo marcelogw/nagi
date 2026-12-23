@@ -316,6 +316,10 @@
     "message": "This item was changed or removed in another tab",
     "description": "Nothing was changed here."
   },
+  "appUpdate": {
+    "ready": "New version ready",
+    "reload": "Reload"
+  },
   "toast": {
     "label": "Notification",
     "region": "Notifications ({hotkey})",

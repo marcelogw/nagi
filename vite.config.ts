@@ -2,6 +2,7 @@ import { fileURLToPath } from 'node:url'
 import { configDefaults, coverageConfigDefaults, defineConfig } from 'vitest/config'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
+import { VitePWA } from 'vite-plugin-pwa'
 
 // Tests run under a non-UTC timezone on purpose. Parsing a date-only string with
 // `new Date('2026-07-01')` yields UTC midnight, which is the previous day here —
@@ -14,7 +15,50 @@ process.env.TZ = 'America/Sao_Paulo'
 
 // https://vite.dev/config/
 export default defineConfig({
-  plugins: [react(), tailwindcss()],
+  plugins: [
+    react(),
+    tailwindcss(),
+    // Installable, and offline after the first load. `docs/decisions.md` has the
+    // why; `src/hooks/use-app-update.ts` is where a new version is announced.
+    VitePWA({
+      // The new version waits for the reader to say so: reloading on its own
+      // would throw away whatever they were typing.
+      registerType: 'prompt',
+      // The hook registers it. A second, injected registration would not
+      // know about the toast.
+      injectRegister: false,
+      manifest: {
+        id: '/',
+        name: 'Nagi',
+        short_name: 'Nagi',
+        start_url: '/',
+        display: 'standalone',
+        // `--surface` and `--background`, light theme: a manifest cannot read a
+        // token, nor hold a second theme. Once the app runs, the bar's colour
+        // follows the theme (`applyResolvedTheme`).
+        theme_color: '#fbfeff',
+        background_color: '#f0fbfe',
+        icons: [
+          { src: '/icons/icon-192.png', sizes: '192x192', type: 'image/png' },
+          { src: '/icons/icon-512.png', sizes: '512x512', type: 'image/png' },
+          {
+            src: '/icons/icon-maskable-512.png',
+            sizes: '512x512',
+            type: 'image/png',
+            purpose: 'maskable',
+          },
+        ],
+      },
+      workbox: {
+        // Every chunk, not only the first download: a screen nobody has opened
+        // yet, and the other language, have to open offline too.
+        globPatterns: ['**/*.{js,css,html,svg,woff2}'],
+        // The page that installs the worker is served by it from then on, so
+        // the first visit is already enough to go offline.
+        clientsClaim: true,
+      },
+    }),
+  ],
   resolve: {
     alias: {
       '@': fileURLToPath(new URL('./src', import.meta.url)),
