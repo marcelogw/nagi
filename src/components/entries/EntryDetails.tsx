@@ -119,7 +119,7 @@ export function EntryDetails({
         aria-controls={bodyId}
         data-testid="entry-details-toggle"
         onClick={() => onOpenChange(!open)}
-        className="inline-flex items-center gap-1.5 self-start rounded-sm py-1 pr-2 text-body font-semibold text-primary-text transition-colors duration-fast ease-settle hover:bg-primary-tint focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring motion-reduce:transition-none"
+        className="relative inline-flex touch-area items-center gap-1.5 self-start rounded-sm py-1 pr-2 text-body font-semibold text-primary-text transition-colors duration-fast ease-settle hover:bg-primary-tint focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring motion-reduce:transition-none"
       >
         {open ? (
           <ChevronUp aria-hidden className="size-icon-xs shrink-0" />
@@ -133,7 +133,7 @@ export function EntryDetails({
             {t('show')}{' '}
             <span
               data-testid="entry-details-summary"
-              className="font-normal text-foreground-subtle"
+              className="font-regular text-foreground-muted"
             >
               {closedSuffix()}
             </span>
@@ -251,7 +251,7 @@ function CardSelect({ cards, value, allowNone, error, ref, onChange }: CardSelec
           aria-invalid={error !== undefined || undefined}
           aria-describedby={error !== undefined ? errorId : undefined}
           className={cn(
-            'flex items-center gap-2.5 rounded-md border bg-surface px-2.5 py-1.5 text-left transition-colors duration-fast ease-settle focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring motion-reduce:transition-none',
+            'relative flex touch-area items-center gap-2.5 rounded-md border bg-surface px-2.5 py-1.5 text-left transition-colors duration-fast ease-settle focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring motion-reduce:transition-none',
             error !== undefined ? 'border-danger' : 'border-input hover:border-border-strong',
           )}
         >
@@ -331,7 +331,7 @@ function CountSelect({ value, onChange }: CountSelectProps) {
         <SelectPrimitive.Trigger
           id={triggerId}
           data-testid="entry-installments"
-          className="flex w-40 items-center gap-2.5 rounded-md border border-input bg-surface px-2.5 py-1.5 text-left transition-colors duration-fast ease-settle hover:border-border-strong focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring motion-reduce:transition-none"
+          className="relative flex touch-area w-40 items-center gap-2.5 rounded-md border border-input bg-surface px-2.5 py-1.5 text-left transition-colors duration-fast ease-settle hover:border-border-strong focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring motion-reduce:transition-none"
         >
           <span className="numeric min-w-0 flex-1 truncate py-0.5 text-body text-foreground">
             <SelectPrimitive.Value>{t('installmentCount', { count: value })}</SelectPrimitive.Value>

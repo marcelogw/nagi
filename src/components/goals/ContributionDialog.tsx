@@ -231,7 +231,7 @@ function ContributionForm({
       />
 
       {chips.length > 0 ? (
-        <div className="flex flex-wrap gap-2" data-testid="contribution-chips">
+        <div className="flex flex-wrap gap-2 pointer-coarse:gap-3" data-testid="contribution-chips">
           {chips.map((chip) => (
             <Button
               key={chip.amount}
@@ -314,7 +314,7 @@ function FieldLabel({ htmlFor, icon, label, note }: FieldLabelProps) {
     >
       {icon}
       {label}
-      <span className="font-normal text-foreground-subtle">{note}</span>
+      <span className="font-regular text-foreground-muted">{note}</span>
     </label>
   )
 }

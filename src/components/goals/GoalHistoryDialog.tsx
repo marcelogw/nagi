@@ -18,7 +18,7 @@ type GoalHistoryDialogProps = {
   fallbackFocus?: () => HTMLElement | null
 }
 
-const sectionLabel = 'm-0 text-caption font-medium tracking-caps text-foreground-subtle uppercase'
+const sectionLabel = 'm-0 text-caption font-medium tracking-caps text-foreground-muted uppercase'
 
 /**
  * "Movimentações · {name}" (`metas.card.html`, `openHistorico`): where the
@@ -95,7 +95,7 @@ export function GoalHistoryDialog({
                         {place.location || t('noPlace')}
                       </span>
                       {place.yieldRate ? (
-                        <span className="text-caption text-foreground-subtle">
+                        <span className="text-caption text-foreground-muted">
                           {t('yields', { rate: place.yieldRate })}
                         </span>
                       ) : null}
@@ -114,7 +114,7 @@ export function GoalHistoryDialog({
               {t('movementsTitle')}
             </h3>
             {history.movements.length === 0 ? (
-              <p className="m-0 px-1.5 py-2 text-body text-foreground-subtle">{t('empty')}</p>
+              <p className="m-0 px-1.5 py-2 text-body text-foreground-muted">{t('empty')}</p>
             ) : (
               <ul role="list" className="m-0 flex list-none flex-col p-0">
                 {history.movements.map((entry) => {
@@ -133,13 +133,13 @@ export function GoalHistoryDialog({
                         <span className="truncate text-body font-medium text-foreground">
                           {location || t('noPlace')}
                           {yieldRate ? (
-                            <span className="font-normal text-foreground-subtle">
+                            <span className="font-regular text-foreground-muted">
                               {' · '}
                               {yieldRate}
                             </span>
                           ) : null}
                         </span>
-                        <span className="text-caption whitespace-nowrap text-foreground-subtle">
+                        <span className="text-caption whitespace-nowrap text-foreground-muted">
                           {format.date(entry.date)}
                         </span>
                       </div>

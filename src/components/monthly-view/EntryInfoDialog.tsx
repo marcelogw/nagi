@@ -181,7 +181,7 @@ function RuleInfo({ rule, onGone }: { rule: Recurrence; onGone: () => void }) {
 
       {months.length > 0 ? (
         <section className="flex flex-col gap-1" data-testid="entry-info-differing">
-          <h3 className="m-0 text-caption font-semibold tracking-caps text-foreground-subtle uppercase">
+          <h3 className="m-0 text-caption font-semibold tracking-caps text-foreground-muted uppercase">
             {t('differing')}
           </h3>
           <ul role="list" className="m-0 flex list-none flex-col p-0">
@@ -236,7 +236,7 @@ function DifferingMonthRow({
 
   return (
     <li
-      className="flex min-h-11 items-center gap-3"
+      className="flex min-h-touch items-center gap-3"
       data-testid={`entry-info-month-${month.month}`}
     >
       <span
@@ -272,7 +272,7 @@ function DifferingMonthRow({
       <button
         type="button"
         aria-label={t('restoreLabel', { month: label })}
-        className="shrink-0 rounded-sm px-2 py-1 text-body font-semibold text-primary-text transition-colors duration-fast ease-settle hover:bg-primary-tint focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring motion-reduce:transition-none"
+        className="relative shrink-0 touch-area rounded-sm px-2 py-1 text-body font-semibold text-primary-text transition-colors duration-fast ease-settle hover:bg-primary-tint focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring motion-reduce:transition-none"
         onClick={restore}
       >
         {t('restore')}

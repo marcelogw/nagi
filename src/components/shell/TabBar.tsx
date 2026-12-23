@@ -27,7 +27,7 @@ export function TabBar({ activeId }: { activeId: string | undefined }) {
           key={destination.id}
           to={destination.to}
           params={paramsFor(destination)}
-          className="flex min-h-14 min-w-0 flex-1 flex-col items-center justify-center gap-1 text-label font-medium text-foreground-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring current-page:font-semibold current-page:text-primary"
+          className="flex min-h-14 min-w-0 flex-1 flex-col items-center justify-center gap-1 text-label font-medium text-foreground-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring current-page:font-semibold current-page:text-primary-text"
           data-testid={`nav-link-${destination.id}`}
           aria-current={destination.id === activeId ? 'page' : undefined}
         >

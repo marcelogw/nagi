@@ -22,7 +22,7 @@ export function Textarea({ label, labelSuffix, id, className, ...rest }: Textare
       <label className="text-body font-medium text-foreground" htmlFor={fieldId}>
         {label}
         {labelSuffix ? (
-          <span className="font-normal text-foreground-muted"> {labelSuffix}</span>
+          <span className="font-regular text-foreground-muted"> {labelSuffix}</span>
         ) : null}
       </label>
       <textarea
