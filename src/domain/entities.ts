@@ -138,9 +138,9 @@ export type Income = Entry & {
 
 export type Expense = Entry & {
   /**
-   * A card expense with no installment plan behind it — "Fatura — outros ·
-   * Nubank" in the anchor, unrepresentable before this and drawable only by
-   * inventing a one-month plan that would then show up in every plan total.
+   * The card a purchase entered on its own was paid with. It is part of that
+   * card's bill for the month: it breaks a typed total (`CardBill`) down and
+   * is never added to it.
    *
    * Optional, and checked like every other reference: present means it
    * resolves to an existing card (invariant 6). An optional field is exactly
@@ -270,6 +270,19 @@ export type SavingsEntry = Entry & {
    * (`docs/decisions.md`, "A goal contribution is a confirmed savings entry").
    */
   yieldRate?: string
+}
+
+/**
+ * What one card's bill came to in one month, as the user typed it. It includes
+ * the instalments due and the entries on that card; what is left over is
+ * derived (`domain/card-bills.ts`), never stored (`docs/decisions.md`, "A
+ * card's bill is entered as one total"). At most one per card and month; zero
+ * says the card had no bill, which no record at all does not.
+ */
+export type CardBill = {
+  cardId: CardId
+  month: Month
+  total: Cents
 }
 
 export type Goal = {

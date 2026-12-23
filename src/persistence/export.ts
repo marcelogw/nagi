@@ -9,13 +9,13 @@ import type { PlanningData } from '@/stores/planning-store'
  * removed or made required — v2 carries `Category.type`, the three system
  * categories, a required category on every entry, and the horizon; v3 a day on
  * every recurrence template, and no `Expense.kind`; v4 a category and a day on
- * every installment plan.
+ * every installment plan; v5 the bill totals typed per card and month.
  *
  * `parseSnapshot` rejects anything else outright. It used to be a literal `1`
  * nobody read back, so a v1 backup passed shape validation and only fell over
  * at the invariants, reporting a dozen violations for one root cause.
  */
-export const SNAPSHOT_VERSION = 4
+export const SNAPSHOT_VERSION = 5
 
 export type Snapshot = {
   version: number
@@ -37,6 +37,7 @@ export function buildSnapshot(params: {
     expenses: params.ledger.expenses,
     savingsEntries: params.ledger.savingsEntries,
     recurrences: params.ledger.recurrences,
+    cardBills: params.ledger.cardBills,
     horizon: params.ledger.horizon,
     installments: params.planning.installments,
     goals: params.planning.goals,

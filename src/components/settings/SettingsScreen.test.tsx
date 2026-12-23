@@ -36,6 +36,7 @@ const ledgerWith = (name: string) => ({
   incomes: {},
   expenses: { [AUGUST]: [makeExpense({ name })] },
   savingsEntries: {},
+  cardBills: {},
   recurrences: [],
   horizon: '2026-12' as Month,
 })
@@ -365,11 +366,13 @@ describe('the danger zone', () => {
     await indexedDbAdapter.writeBackup(LEDGER_STORAGE_KEY, { old: true }, 1)
 
     expect(await deleteEntries('all')).toBe(true)
-    const { incomes, expenses, savingsEntries, recurrences, horizon } = useLedgerStore.getState()
-    expect({ incomes, expenses, savingsEntries, recurrences, horizon }).toEqual({
+    const { incomes, expenses, savingsEntries, recurrences, cardBills, horizon } =
+      useLedgerStore.getState()
+    expect({ incomes, expenses, savingsEntries, recurrences, cardBills, horizon }).toEqual({
       incomes: {},
       expenses: {},
       savingsEntries: {},
+      cardBills: {},
       recurrences: [],
       horizon: '2026-12',
     })

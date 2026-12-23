@@ -1,8 +1,8 @@
-import type { Category, CategoryId, Expense, Income } from './entities'
-import type { MonthRow } from './ledger'
+import type { Category, Income } from './entities'
+import type { ExpenseRow, MonthRow } from './ledger'
 import { add, subtract, sum, ZERO_CENTS, type Cents } from './money'
 import { laterMonth, offset, range, type Month } from './month'
-import { spendingBreakdown, type SavingsRow } from './monthly-view'
+import { spendingBreakdown, type SavingsRow, type SpendingLineKind } from './monthly-view'
 import { monthSummary, rowsTotal, type MonthSummary } from './totals'
 
 /**
@@ -55,7 +55,7 @@ export function windowMonths(window: AnalyticsWindow, end: Month, first: Month):
 export type MonthColumns = {
   month: Month
   income: readonly MonthRow<Income>[]
-  expense: readonly MonthRow<Expense>[]
+  expense: readonly ExpenseRow[]
   savings: readonly SavingsRow[]
 }
 
@@ -160,17 +160,15 @@ export type FixedAndVariable = { fixed: Cents; variable: Cents }
  * it"). Unlike the Despesas column's groups, a card is not a third kind here:
  * a rule paid by card is fixed, and an installment is variable.
  */
-export function fixedAndVariable(rows: readonly MonthRow<Expense>[]): FixedAndVariable {
+export function fixedAndVariable(rows: readonly ExpenseRow[]): FixedAndVariable {
   return {
     fixed: rowsTotal(rows.filter((row) => row.source === 'rule')),
     variable: rowsTotal(rows.filter((row) => row.source !== 'rule')),
   }
 }
 
-/** A category's expenses, every installment together, or what the largest lines leave. */
-export type DistributionLine = (
-  { kind: 'category'; categoryId: CategoryId } | { kind: 'installment' } | { kind: 'rest' }
-) & {
+/** A category's expenses, every installment together, what is left of the card bills, or what the largest lines leave. */
+export type DistributionLine = (SpendingLineKind | { kind: 'rest' }) & {
   total: Cents
   /** What the line comes to in an average month. */
   average: Cents
@@ -192,7 +190,7 @@ export const DISTRIBUTION_LINES = 6
  * rounded once, from its line's total, `rest` included.
  */
 export function categoryDistribution(
-  rows: readonly MonthRow<Expense>[],
+  rows: readonly ExpenseRow[],
   categories: readonly Category[],
   monthCount: number,
 ): DistributionLine[] {
@@ -210,9 +208,7 @@ export function categoryDistribution(
 }
 
 /** A line of `spendingBreakdown` with what it comes to in an average month. */
-export type CategoryAverage = (
-  { kind: 'category'; categoryId: CategoryId } | { kind: 'installment' }
-) & {
+export type CategoryAverage = SpendingLineKind & {
   average: Cents
 }
 
@@ -224,7 +220,7 @@ export type CategoryAverage = (
  * and with `averageExpenses`, up to a cent of rounding per line.
  */
 export function categoryAverages(
-  rows: readonly MonthRow<Expense>[],
+  rows: readonly ExpenseRow[],
   categories: readonly Category[],
   monthCount: number,
 ): CategoryAverage[] {

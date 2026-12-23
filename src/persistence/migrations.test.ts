@@ -11,6 +11,7 @@ import {
   makeLedgerV1ToV2,
   migrateCatalogV1ToV2,
   migrateLedgerV2ToV3,
+  migrateLedgerV3ToV4,
   migratePlanningV1ToV2,
   PLANNING_MIGRATIONS,
 } from './migrations'
@@ -25,7 +26,7 @@ const MIGRATED_AT = new Date(2026, 7, 16, 10, 0, 0).getTime()
 const migrateLedger = makeLedgerV1ToV2(() => MIGRATED_AT)
 /** v1 all the way to the current shape, as a v1 store's next load runs it. */
 const migrateLedgerToCurrent = (state: Parameters<typeof migrateLedger>[0]) =>
-  migrateLedgerV2ToV3(migrateLedger(state))
+  migrateLedgerV3ToV4(migrateLedgerV2ToV3(migrateLedger(state)))
 
 /** A v1 catalogue: one system category with the old global id, every other one an expense. */
 function catalogV1() {
@@ -306,9 +307,21 @@ describe('both halves together', () => {
       'incomes' | 'expenses' | 'savingsEntries' | 'recurrences'
     >
 
-    expect(validate({ ...catalog, ...stale, ...planning, horizon: '2026-12' as Month }).ok).toBe(
-      false,
-    )
+    expect(
+      validate({ ...catalog, ...stale, ...planning, cardBills: {}, horizon: '2026-12' as Month })
+        .ok,
+    ).toBe(false)
+  })
+})
+
+describe('ledger v3 -> v4', () => {
+  it('starts with no bill total and leaves everything else as it was', () => {
+    const { cardBills: _none, ...v3 } = migrateLedgerToCurrent(ledgerV1())
+
+    const v4 = migrateLedgerV3ToV4(v3)
+
+    expect(v4).toEqual({ ...v3, cardBills: {} })
+    expect(v4.expenses).toBe(v3.expenses)
   })
 })
 
@@ -399,6 +412,10 @@ describe('registry wiring', () => {
 
   it('registers the ledger v2 migration', () => {
     expect(LEDGER_MIGRATIONS[2]).toBe(migrateLedgerV2ToV3)
+  })
+
+  it('registers the ledger v3 migration', () => {
+    expect(LEDGER_MIGRATIONS[3]).toBe(migrateLedgerV3ToV4)
   })
 
   it('runs the registered ledger migration against the live clock', () => {

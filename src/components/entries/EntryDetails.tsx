@@ -225,7 +225,7 @@ function CardDot({ color }: { color: string }) {
 }
 
 /** "Cartão": "Sem cartão" first, then the cards in their own order. */
-function CardSelect({ cards, value, allowNone, error, ref, onChange }: CardSelectProps) {
+export function CardSelect({ cards, value, allowNone, error, ref, onChange }: CardSelectProps) {
   const t = useTranslations('entryForm.details')
   const triggerId = useId()
   const errorId = `${triggerId}-error`

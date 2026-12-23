@@ -32,6 +32,7 @@ async function writeElsewhere(name: string, version = LEDGER_STORE_VERSION) {
     incomes: { [currentMonth()]: [entry] },
     expenses: {},
     savingsEntries: {},
+    cardBills: {},
     recurrences: [],
     horizon: useLedgerStore.getState().horizon,
   }

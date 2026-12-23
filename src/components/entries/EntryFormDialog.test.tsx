@@ -69,6 +69,7 @@ describe('EntryFormDialog', () => {
       incomes: {},
       expenses: {},
       savingsEntries: {},
+      cardBills: {},
       recurrences: [],
       horizon: m('2027-12'),
     })

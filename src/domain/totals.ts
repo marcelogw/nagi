@@ -1,5 +1,5 @@
-import type { Expense, Income } from './entities'
-import { rowFields, type MonthRow, type StoredEntry } from './ledger'
+import type { Income } from './entities'
+import { rowFields, type BillRow, type ExpenseRow, type MonthRow, type StoredEntry } from './ledger'
 import { subtract, sum, type Cents } from './money'
 import type { SavingsRow } from './monthly-view'
 
@@ -10,12 +10,12 @@ import type { SavingsRow } from './monthly-view'
  *
  * Each total sums the rows the monthly view lists for the month: stored
  * entries, the rules' occurrences and, for expenses, every installment plan's
- * month. An expense on a card counts in full in the month it is dated — the
- * card bill is a breakdown of the month's spending, not a second charge.
+ * month. A card's bill counts once: its instalments and entries each at their
+ * own amount, plus the remainder of the typed total (`domain/card-bills.ts`).
  */
 
 /** The sum of any of a month's rows — a whole kind or one group of a column — each at the amount its row shows. */
-export function rowsTotal<T extends StoredEntry>(rows: readonly MonthRow<T>[]): Cents {
+export function rowsTotal<T extends StoredEntry>(rows: readonly (MonthRow<T> | BillRow)[]): Cents {
   return sum(rows.map((row) => rowFields(row).amount))
 }
 
@@ -24,8 +24,8 @@ export function monthIncomeTotal(rows: readonly MonthRow<Income>[]): Cents {
   return rowsTotal(rows)
 }
 
-/** What a month spent, installments and card purchases included: "Saiu". */
-export function monthExpenseTotal(rows: readonly MonthRow<Expense>[]): Cents {
+/** What a month spent, card bills and installments included: "Saiu". */
+export function monthExpenseTotal(rows: readonly ExpenseRow[]): Cents {
   return rowsTotal(rows)
 }
 
@@ -49,7 +49,7 @@ export type MonthSummary = {
 /** A month's summary from the rows its three columns list. */
 export function monthSummary(rows: {
   income: readonly MonthRow<Income>[]
-  expense: readonly MonthRow<Expense>[]
+  expense: readonly ExpenseRow[]
   savings: readonly SavingsRow[]
 }): MonthSummary {
   const income = monthIncomeTotal(rows.income)

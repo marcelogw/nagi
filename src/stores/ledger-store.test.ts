@@ -49,6 +49,7 @@ describe('useLedgerStore', () => {
       incomes: {},
       expenses: {},
       savingsEntries: {},
+      cardBills: {},
       recurrences: [],
       horizon: lastMonthOfYear(),
     })
@@ -135,6 +136,7 @@ describe('useLedgerStore', () => {
         },
         expenses: {},
         savingsEntries: {},
+        cardBills: {},
         recurrences: [],
       },
       version: LEDGER_STORE_VERSION,
@@ -155,6 +157,7 @@ describe('useLedgerStore', () => {
           ['2026-08' as Month]: [makeExpense({ categoryId: 'groceries' as CategoryId })],
         },
         savingsEntries: {},
+        cardBills: {},
         recurrences: [
           makeRecurrence({
             template: {
@@ -206,6 +209,7 @@ describe('useLedgerStore', () => {
         incomes: {},
         expenses: { ['2026-08' as Month]: [makeExpense({ cardId: 'nubank' as CardId })] },
         savingsEntries: {},
+        cardBills: {},
         recurrences: [
           makeRecurrence({
             template: {
@@ -219,7 +223,7 @@ describe('useLedgerStore', () => {
         ],
       })
 
-      useLedgerStore.getState().reassignCard('nubank' as CardId, 'itau' as CardId)
+      useLedgerStore.getState().reassignCard('nubank' as CardId, 'itau' as CardId, [])
 
       expect(useLedgerStore.getState().expenses['2026-08' as Month]?.[0]?.cardId).toBe('itau')
       expect(useLedgerStore.getState().recurrences[0]?.template.cardId).toBe('itau')
@@ -235,10 +239,11 @@ describe('useLedgerStore', () => {
           ],
         },
         savingsEntries: {},
+        cardBills: {},
         recurrences: [],
       })
 
-      useLedgerStore.getState().reassignCard('nubank' as CardId, 'inter' as CardId)
+      useLedgerStore.getState().reassignCard('nubank' as CardId, 'inter' as CardId, [])
 
       const expenses = useLedgerStore.getState().expenses['2026-08' as Month]
       expect(expenses?.[0]?.cardId).toBe('itau')
@@ -500,13 +505,14 @@ describe('useLedgerStore', () => {
       const rule = store().convertToRule('expense', entry.month, entry.id, null)
       store().convertToEntry(rule.id, m('2026-12'))
 
-      const { incomes, expenses, savingsEntries, recurrences, horizon } = store()
+      const { incomes, expenses, savingsEntries, recurrences, cardBills, horizon } = store()
       const result = validate({
         categories: systemCategories(),
         creditCards: [],
         incomes,
         expenses,
         savingsEntries,
+        cardBills,
         recurrences,
         installments: [],
         goals: [],

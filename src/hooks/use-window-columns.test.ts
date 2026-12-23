@@ -26,6 +26,7 @@ describe('useWindowColumns', () => {
       incomes: {},
       expenses: {},
       savingsEntries: {},
+      cardBills: {},
       recurrences: [],
       horizon: m('2026-12'),
     })

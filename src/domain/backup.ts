@@ -8,7 +8,7 @@ import type { DomainState } from './invariants'
  * app sets one by itself.
  */
 export function hasUserData(state: Omit<DomainState, 'horizon'>): boolean {
-  const months = [state.incomes, state.expenses, state.savingsEntries]
+  const months = [state.incomes, state.expenses, state.savingsEntries, state.cardBills]
   return (
     months.some((byMonth) => Object.values(byMonth).some((rows) => rows.length > 0)) ||
     state.recurrences.length > 0 ||

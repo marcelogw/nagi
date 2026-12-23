@@ -363,7 +363,8 @@
       "perMonth": "per month",
       "total": "total",
       "installments": "Installments",
-      "rest": "Others"
+      "rest": "Others",
+      "bill": "Bill — other"
     },
     "empty": {
       "title": "No months to compare yet",
@@ -405,7 +406,8 @@
       "title": "Where the money went",
       "subtitle": "Spending by category · {month}",
       "installments": "Installments",
-      "seeAll": "See all {count} →"
+      "seeAll": "See all {count} →",
+      "bill": "Bill — other"
     },
     "groupCount": "({count})",
     "seeAll": "See all {count} →",
@@ -461,6 +463,34 @@
       },
       "restore": "Restore",
       "restoreLabel": "Restore {month}"
+    },
+    "bill": {
+      "add": "Card bill",
+      "title": "Card bill",
+      "description": "What the card's bill came to this month.",
+      "totalLabel": "Bill total",
+      "known": "Already part of this total: {amount} in installments and entries on the card.",
+      "nothingKnown": "Installments and entries on the card are part of this total. Enter 0 if there was no bill.",
+      "tooLow": "This total looks too low: installments and entries on the card already add up to {amount}.",
+      "save": "Save",
+      "cancel": "Cancel",
+      "saved": "{card} bill saved: {amount}",
+      "removed": "{card} bill total removed",
+      "undo": "Undo",
+      "other": "Bill — other",
+      "rowTooLow": "{card} · the total looks too low",
+      "info": {
+        "description": "The details of this card bill.",
+        "total": "Bill total",
+        "known": "Installments and entries",
+        "remainder": "Other",
+        "card": "Card"
+      },
+      "errors": {
+        "required": "Enter the bill total.",
+        "unreadable": "Enter an amount like {example}.",
+        "negative": "The amount can't be negative."
+      }
     }
   },
   "goals": {

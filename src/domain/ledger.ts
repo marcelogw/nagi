@@ -2,6 +2,8 @@ import { monthOfDate, type IsoDate, type Timestamp } from './date'
 import {
   MAX_DAY_OF_MONTH,
   MIN_DAY_OF_MONTH,
+  SYSTEM_CATEGORY_IDS,
+  type CardBill,
   type CategoryId,
   type Expense,
   type Income,
@@ -373,6 +375,24 @@ export type MonthRow<T extends StoredEntry> =
   | { source: 'rule'; date: IsoDate; occurrence: RecurrenceOccurrence }
   | { source: 'installment'; date: IsoDate; occurrence: InstallmentOccurrence }
 
+/**
+ * The part of a card's typed bill that nothing entered explains — "Fatura —
+ * outros" (`domain/card-bills.ts`). Not a `MonthRow`: no entry is behind it,
+ * so the entry form and the entry deletion cannot take one.
+ */
+export type BillRow = {
+  source: 'bill'
+  date: IsoDate
+  bill: CardBill
+  /** The instalments due and the entries on the card that month, added up. */
+  known: Cents
+  /** `bill.total − known`, and zero when what is known already exceeds the total. */
+  remainder: Cents
+}
+
+/** Any row of the Despesas column. */
+export type ExpenseRow = MonthRow<Expense> | BillRow
+
 /** What a row shows, whether a stored entry or a rule's occurrence carries it. */
 export type RowFields = {
   name: string
@@ -382,9 +402,14 @@ export type RowFields = {
 
 /**
  * A row's name, amount and category — the entry's own, the template in effect
- * that month, or the installment plan's, at one instalment's amount.
+ * that month, or the installment plan's, at one instalment's amount. A bill's
+ * remainder has no name and no category of its own: the screen words it, and
+ * `spendingBreakdown` gives it its own line.
  */
-export function rowFields<T extends StoredEntry>(row: MonthRow<T>): RowFields {
+export function rowFields<T extends StoredEntry>(row: MonthRow<T> | BillRow): RowFields {
+  if (row.source === 'bill') {
+    return { name: '', amount: row.remainder, categoryId: SYSTEM_CATEGORY_IDS.expense }
+  }
   if (row.source === 'installment') {
     const { name, amountPerInstallment, categoryId } = row.occurrence.installment
     return { name, amount: amountPerInstallment, categoryId }
@@ -444,12 +469,12 @@ function firstRuleMonth(rule: Recurrence): Month | null {
 }
 
 /**
- * The first month anything has a row in — a stored entry of any kind, a rule's
+ * The first month anything has a row in — a stored entry of any kind, a card's bill, a rule's
  * occurrence or an installment plan's month — or `null` when nothing has one.
  * It can be in the future: a plan may start next month.
  */
 export function firstMonthWithRows(
-  buckets: readonly EntriesByMonth<StoredEntry>[],
+  buckets: readonly Record<Month, { month: Month }[]>[],
   rules: readonly Recurrence[],
   installments: readonly Installment[],
 ): Month | null {

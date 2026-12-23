@@ -3,12 +3,21 @@ import { persist } from 'zustand/middleware'
 import { immer } from 'zustand/middleware/immer'
 import { reassignEntriesCategory, reassignRecurrencesCategory } from '@/domain/categories'
 import { reassignEntriesCard, reassignRecurrencesCard } from '@/domain/creditCards'
+import {
+  findBill,
+  reassignBillsCard,
+  removeBill,
+  setBill,
+  type CardBillsByMonth,
+} from '@/domain/card-bills'
 import { now } from '@/domain/date'
 import type {
+  CardBill,
   CardId,
   CategoryId,
   Expense,
   Income,
+  Installment,
   Recurrence,
   RecurrenceException,
   RecurrenceTemplate,
@@ -50,8 +59,9 @@ export const LEDGER_STORAGE_KEY = 'nagi-ledger'
 /**
  * Bumped to 2 by EPIC-005: a required category on every entry, and the horizon.
  * Bumped to 3 by #149: a recurrence template's day, and no `Expense.kind`.
+ * Bumped to 4 by #208: each card's bill total, per month.
  */
-export const LEDGER_STORE_VERSION = 3
+export const LEDGER_STORE_VERSION = 4
 
 /** The persisted/exported shape — no actions. What `persistence/export.ts` and `import.ts` read and write. */
 export type LedgerData = {
@@ -59,6 +69,8 @@ export type LedgerData = {
   expenses: Record<Month, Expense[]>
   savingsEntries: Record<Month, SavingsEntry[]>
   recurrences: Recurrence[]
+  /** The bill totals the user typed, at most one per card and month. */
+  cardBills: CardBillsByMonth
   /**
    * How far ahead the app derives and navigates. A recurrence is one rule with
    * occurrences derived per month and can be open-ended, so without a bound
@@ -119,6 +131,11 @@ export type LedgerState = LedgerData & {
   updateSavingsEntry: (month: Month, id: Uuid, changes: EntryChanges<SavingsEntry>) => void
   deleteSavingsEntry: (month: Month, id: Uuid) => void
 
+  /** Types or replaces what a card's bill came to in a month; its instalments and entries are part of it. */
+  setCardBill: (bill: CardBill) => void
+  /** Takes a typed total away, so the month counts what is known. Returns it, for an undo; `undefined` if none. */
+  deleteCardBill: (month: Month, cardId: CardId) => CardBill | undefined
+
   /** "Todo mês" on a new entry: a rule from its start month, with no exceptions. */
   createRule: (draft: RuleDraft) => Recurrence
   /**
@@ -153,8 +170,12 @@ export type LedgerState = LedgerData & {
 
   /** Reassigns every entry and recurrence reference from `fromId` to `toId` — used when a category is deleted. */
   reassignCategory: (fromId: CategoryId, toId: CategoryId) => void
-  /** The same, for a card — used when a credit card is deleted, alongside `planning-store.reassignCard`. */
-  reassignCard: (fromId: CardId, toId: CardId) => void
+  /**
+   * The same, for a card — used when a credit card is deleted, alongside
+   * `planning-store.reassignCard`. `installments` are the plans as they were
+   * before that call: merging two bills needs each card's own.
+   */
+  reassignCard: (fromId: CardId, toId: CardId, installments: readonly Installment[]) => void
   /** Takes `goalId` off every savings entry set aside for it, keeping the entries — used when a goal is deleted. */
   unlinkGoal: (goalId: Uuid) => void
   /**
@@ -190,6 +211,7 @@ export const useLedgerStore = create<LedgerState>()(
         expenses: {},
         savingsEntries: {},
         recurrences: [],
+        cardBills: {},
         // A fresh install looks to the end of the current year; the user moves it
         // forward deliberately from there.
         horizon: lastMonthOfYear(),
@@ -236,6 +258,17 @@ export const useLedgerStore = create<LedgerState>()(
 
         deleteSavingsEntry: (month, id) => {
           set({ savingsEntries: removeEntry(get().savingsEntries, month, id) })
+        },
+
+        setCardBill: (bill) => {
+          set({ cardBills: setBill(get().cardBills, bill) })
+        },
+
+        deleteCardBill: (month, cardId) => {
+          const current = get().cardBills
+          const previous = findBill(current, month, cardId)
+          if (previous) set({ cardBills: removeBill(current, month, cardId) })
+          return previous
         },
 
         createRule: (draft) => {
@@ -320,10 +353,12 @@ export const useLedgerStore = create<LedgerState>()(
           })
         },
 
-        reassignCard: (fromId, toId) => {
+        reassignCard: (fromId, toId, installments) => {
+          const cardBills = reassignBillsCard({ ...get(), installments }, fromId, toId)
           rawSet((state) => {
-            // Only expenses and recurrence templates hold a card id on this side
-            // — income and savings are not paid by card.
+            // Only expenses, recurrence templates and bills hold a card id on
+            // this side — income and savings are not paid by card.
+            state.cardBills = cardBills
             state.expenses = reassignEntriesCard(state.expenses, fromId, toId)
             state.recurrences = reassignRecurrencesCard(state.recurrences, fromId, toId)
           })

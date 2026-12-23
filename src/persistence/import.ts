@@ -4,13 +4,13 @@ import type { CatalogData } from '@/stores/catalog-store'
 import type { LedgerData } from '@/stores/ledger-store'
 import type { PlanningData } from '@/stores/planning-store'
 import { SNAPSHOT_VERSION, type Snapshot } from './export'
-import { migrateLedgerV2ToV3, migratePlanningV1ToV2 } from './migrations'
+import { migrateLedgerV2ToV3, migrateLedgerV3ToV4, migratePlanningV1ToV2 } from './migrations'
 
 /**
  * Each older snapshot version still read, and the step that lifts it one
  * version up. A step reuses the store's own migration for the half that
  * changed, never a second copy of it: v2 differs from v3 only in the ledger,
- * v3 from v4 only in the planning half. Anything older is refused by name.
+ * v3 from v4 only in the planning half, v4 from v5 only in the ledger. Anything older is refused by name.
  */
 const SNAPSHOT_UPGRADES: Record<number, (snapshot: Snapshot) => Snapshot> = {
   2: (snapshot) => ({
@@ -22,6 +22,11 @@ const SNAPSHOT_UPGRADES: Record<number, (snapshot: Snapshot) => Snapshot> = {
     ...snapshot,
     ...migratePlanningV1ToV2(snapshot as unknown as Parameters<typeof migratePlanningV1ToV2>[0]),
     version: 4,
+  }),
+  4: (snapshot) => ({
+    ...snapshot,
+    ...migrateLedgerV3ToV4(snapshot as unknown as Parameters<typeof migrateLedgerV3ToV4>[0]),
+    version: 5,
   }),
 }
 
@@ -127,6 +132,15 @@ export function parseSnapshot(json: string): ReadResult {
     errors.push('Snapshot missing or invalid "horizon" field')
   }
 
+  // Older versions have none: the upgrade adds it.
+  if (
+    parsed['version'] === SNAPSHOT_VERSION &&
+    (!isRecord(parsed['cardBills']) ||
+      !Object.values(parsed['cardBills']).every((v) => Array.isArray(v)))
+  ) {
+    errors.push('Snapshot missing or invalid "cardBills" field')
+  }
+
   if (errors.length > 0) {
     return { ok: false, reason, errors }
   }
@@ -199,6 +213,7 @@ export function commitSnapshot(
     expenses: snapshot.expenses,
     savingsEntries: snapshot.savingsEntries,
     recurrences: snapshot.recurrences,
+    cardBills: snapshot.cardBills,
     horizon: snapshot.horizon,
   })
 

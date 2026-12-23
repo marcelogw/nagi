@@ -1,4 +1,5 @@
 import type {
+  CardBill,
   CardId,
   Category,
   CategoryId,
@@ -38,6 +39,7 @@ export type DomainState = {
   recurrences: Recurrence[]
   installments: Installment[]
   goals: Goal[]
+  cardBills: Record<string, CardBill[]>
   horizon: Month
 }
 
@@ -199,6 +201,21 @@ export function validate(state: DomainState): ValidationResult {
       checkCategory('Expense', expense.id, expense.categoryId, 'expense')
       checkCard('Expense', expense.id, expense.cardId)
       checkRecurrenceLink('Expense', expense, 'expense')
+    }
+  }
+
+  // Invariant 19 — a card has at most one bill total per month, filed under it.
+  for (const [key, bills] of Object.entries(state.cardBills)) {
+    checkMonthKey('CardBill', key, key)
+    const seen = new Set<CardId>()
+    for (const bill of bills) {
+      const id = `${bill.cardId}/${key}`
+      if (bill.month !== key) report('CardBill', id, `is of ${bill.month} but filed under ${key}`)
+      if (seen.has(bill.cardId)) report('CardBill', id, 'the card already has a total this month')
+      seen.add(bill.cardId)
+      if (typeof bill.cardId !== 'string') report('CardBill', id, 'names no card')
+      checkCard('CardBill', id, bill.cardId)
+      checkAmount('CardBill', id, bill.total)
     }
   }
 

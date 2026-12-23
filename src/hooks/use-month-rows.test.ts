@@ -14,6 +14,7 @@ describe('useMonthRows', () => {
       incomes: { [month]: [makeIncome({ month })] },
       expenses: { [month]: [makeExpense({ month, date: `${month}-20` as never })] },
       savingsEntries: {},
+      cardBills: {},
       recurrences: [
         makeRecurrence({ id: 'rent' as Uuid, startMonth: month }),
         makeRecurrence({ id: 'salary' as Uuid, kind: 'income', startMonth: month }),

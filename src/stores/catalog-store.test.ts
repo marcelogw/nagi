@@ -179,7 +179,13 @@ describe('useCatalogStore', () => {
         ],
         creditCards: [],
       })
-      useLedgerStore.setState({ incomes: {}, expenses: {}, savingsEntries: {}, recurrences: [] })
+      useLedgerStore.setState({
+        incomes: {},
+        expenses: {},
+        savingsEntries: {},
+        cardBills: {},
+        recurrences: [],
+      })
     })
 
     describe('createCategory', () => {
@@ -317,6 +323,7 @@ describe('useCatalogStore', () => {
           incomes: {},
           expenses: { ['2026-08' as Month]: [expense] },
           savingsEntries: {},
+          cardBills: {},
           recurrences: [],
         })
 
@@ -482,6 +489,7 @@ describe('useCatalogStore', () => {
           incomes: {},
           expenses: { ['2026-08' as Month]: [makeExpense({ cardId: 'nubank' as CardId })] },
           savingsEntries: {},
+          cardBills: {},
           recurrences: [],
         })
 

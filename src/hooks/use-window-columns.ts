@@ -1,4 +1,5 @@
 import { useMemo } from 'react'
+import { withBillRemainders } from '@/domain/card-bills'
 import { windowMonths, type AnalyticsWindow, type MonthColumns } from '@/domain/analytics'
 import { firstMonthWithRows, monthRows } from '@/domain/ledger'
 import { diffMonths, effectiveHorizon, type Month } from '@/domain/month'
@@ -9,7 +10,7 @@ import { usePlanningStore } from '@/stores/planning-store'
 /**
  * The rows of every month in `window`, oldest first, ending at `end` — what
  * the functions of `domain/analytics.ts` take. Each month is derived exactly as
- * `useMonthRows` derives it for the monthly view, so the two screens add up the
+ * `useMonthRows` and `useMonthExpenseRows` derive it for the monthly view, so the two screens add up the
  * same rows.
  *
  * Empty when nothing has a row up to `end`: a ledger with nothing in it, or one
@@ -20,19 +21,37 @@ export function useWindowColumns(window: AnalyticsWindow, end: Month): MonthColu
   const incomes = useLedgerStore((state) => state.incomes)
   const expenses = useLedgerStore((state) => state.expenses)
   const savingsEntries = useLedgerStore((state) => state.savingsEntries)
+  const cardBills = useLedgerStore((state) => state.cardBills)
   const rules = useLedgerStore((state) => state.recurrences)
   const storedHorizon = useLedgerStore((state) => state.horizon)
   const installments = usePlanningStore((state) => state.installments)
 
   return useMemo(() => {
-    const first = firstMonthWithRows([incomes, expenses, savingsEntries], rules, installments)
+    const first = firstMonthWithRows(
+      [incomes, expenses, savingsEntries, cardBills],
+      rules,
+      installments,
+    )
     if (first === null || diffMonths(first, end) < 0) return []
     const horizon = effectiveHorizon(storedHorizon)
     return windowMonths(window, end, first).map((month) => ({
       month,
       income: monthRows(incomes[month], rules, 'income', month, horizon),
-      expense: monthRows(expenses[month], rules, 'expense', month, horizon, installments),
+      expense: withBillRemainders(
+        monthRows(expenses[month], rules, 'expense', month, horizon, installments),
+        cardBills[month],
+      ),
       savings: savingsRows(savingsEntries[month]),
     }))
-  }, [window, end, incomes, expenses, savingsEntries, rules, storedHorizon, installments])
+  }, [
+    window,
+    end,
+    incomes,
+    expenses,
+    savingsEntries,
+    cardBills,
+    rules,
+    storedHorizon,
+    installments,
+  ])
 }

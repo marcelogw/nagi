@@ -417,6 +417,7 @@ describe('assertCanRetypeCategory', () => {
     incomes: {},
     expenses: {},
     savingsEntries: {},
+    cardBills: {},
     recurrences: [],
     installments: [],
   }

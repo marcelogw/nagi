@@ -13,7 +13,13 @@ describe('CategoriesScreen', () => {
       categories: [...DEFAULT_CATEGORIES],
       creditCards: [],
     })
-    useLedgerStore.setState({ incomes: {}, expenses: {}, savingsEntries: {}, recurrences: [] })
+    useLedgerStore.setState({
+      incomes: {},
+      expenses: {},
+      savingsEntries: {},
+      cardBills: {},
+      recurrences: [],
+    })
   })
 
   it('lists every seeded category, the three system ones included, in order', () => {
@@ -200,6 +206,7 @@ describe('CategoriesScreen', () => {
         ],
       },
       savingsEntries: {},
+      cardBills: {},
       recurrences: [],
     })
 

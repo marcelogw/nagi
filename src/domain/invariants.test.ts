@@ -67,6 +67,7 @@ function emptyState(): DomainState {
     incomes: {},
     expenses: {},
     savingsEntries: {},
+    cardBills: {},
     recurrences: [],
     installments: [],
     goals: [],

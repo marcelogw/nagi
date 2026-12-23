@@ -21,6 +21,7 @@ export async function deleteEntries(scope: DeletionScope): Promise<boolean> {
     expenses: ledger.expenses,
     savingsEntries: ledger.savingsEntries,
     recurrences: ledger.recurrences,
+    cardBills: ledger.cardBills,
     installments: planning.installments,
   }
   const { installments, ...entries } =

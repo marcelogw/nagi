@@ -74,6 +74,12 @@ export function SpendingDonutCard({ lines, total, average, range }: SpendingDonu
     switch (line.kind) {
       case 'installment':
         return { key: line.kind, label: t('installments'), neutral: slate }
+      case 'bill':
+        return {
+          key: line.kind,
+          label: t('bill'),
+          neutral: { stroke: 'stroke-expense', fill: 'fill-expense' },
+        }
       case 'rest':
         return {
           key: line.kind,

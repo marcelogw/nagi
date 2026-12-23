@@ -1,5 +1,6 @@
 import { useMemo } from 'react'
-import { monthRows, type MonthRow } from '@/domain/ledger'
+import { withBillRemainders } from '@/domain/card-bills'
+import { monthRows, type ExpenseRow, type MonthRow } from '@/domain/ledger'
 import { effectiveHorizon, type Month } from '@/domain/month'
 import { savingsRows, type SavingsRow } from '@/domain/monthly-view'
 import {
@@ -29,6 +30,16 @@ export function useMonthRows<K extends EntryKind>(kind: K, month: Month): MonthR
     () => monthRows(entries, rules, kind, month, effectiveHorizon(horizon), installments),
     [entries, rules, kind, month, horizon, installments],
   )
+}
+
+/**
+ * The Despesas column's rows: the month's expenses and what each typed card
+ * bill leaves over (`domain/card-bills.ts`).
+ */
+export function useMonthExpenseRows(month: Month): ExpenseRow[] {
+  const rows = useMonthRows('expense', month)
+  const bills = useLedgerStore((state) => state.cardBills[month])
+  return useMemo(() => withBillRemainders(rows, bills), [rows, bills])
 }
 
 /**

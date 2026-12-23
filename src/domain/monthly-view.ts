@@ -2,12 +2,11 @@ import type {
   CardId,
   Category,
   CategoryId,
-  Expense,
   Recurrence,
   RecurrenceTemplate,
   SavingsEntry,
 } from './entities'
-import { rowFields, type MonthRow, type StoredEntry } from './ledger'
+import { rowFields, type ExpenseRow, type MonthRow, type StoredEntry } from './ledger'
 import type { Cents } from './money'
 import { diffMonths, monthsOfYear, type Month } from './month'
 import { effectiveTemplate } from './recurrence'
@@ -85,8 +84,9 @@ export function savingsLocation(entry: SavingsEntry): string | undefined {
   return place ? place : undefined
 }
 
-/** The card a row is on — the expense's own, the template's in effect that month, or the plan's. */
-export function rowCardId(row: MonthRow<Expense>): CardId | undefined {
+/** The card a row is on — the expense's own, the template's in effect that month, the plan's, or the bill's. */
+export function rowCardId(row: ExpenseRow): CardId | undefined {
+  if (row.source === 'bill') return row.bill.cardId
   if (row.source === 'installment') return row.occurrence.installment.cardId
   return row.source === 'entry' ? row.entry.cardId : row.occurrence.template.cardId
 }
@@ -102,7 +102,7 @@ export type ExpenseGroupKind = (typeof EXPENSE_GROUP_KINDS)[number]
 /** One group of the Despesas column: its kind, its rows and their sum. */
 export type ExpenseGroup = {
   kind: ExpenseGroupKind
-  rows: MonthRow<Expense>[]
+  rows: ExpenseRow[]
   total: Cents
 }
 
@@ -112,7 +112,7 @@ export type ExpenseGroup = {
  * a rule's occurrence is Fixas ("An expense is fixed when a rule produced it")
  * and a single entry Variáveis.
  */
-export function expenseGroupKind(row: MonthRow<Expense>): ExpenseGroupKind {
+export function expenseGroupKind(row: ExpenseRow): ExpenseGroupKind {
   if (rowCardId(row) !== undefined) return 'card'
   return row.source === 'rule' ? 'fixed' : 'variable'
 }
@@ -122,7 +122,7 @@ export function expenseGroupKind(row: MonthRow<Expense>): ExpenseGroupKind {
  * group the rows keep the order they came in (`monthRows` sorts by date); a
  * group with no row in the month is left out.
  */
-export function groupExpenses(rows: readonly MonthRow<Expense>[]): ExpenseGroup[] {
+export function groupExpenses(rows: readonly ExpenseRow[]): ExpenseGroup[] {
   return EXPENSE_GROUP_KINDS.map((kind) => {
     const inGroup = rows.filter((row) => expenseGroupKind(row) === kind)
     return { kind, rows: inGroup, total: rowsTotal(inGroup) }
@@ -131,13 +131,14 @@ export function groupExpenses(rows: readonly MonthRow<Expense>[]): ExpenseGroup[
 
 /**
  * One line of "Para onde foi o dinheiro": what the month spent on a category,
- * or on all its installments together. The installments are a kind of their
- * own rather than a reserved category id, which a category the user names
- * could collide with.
+ * on all its installments together, or on what is left of its card bills. The
+ * last two are kinds of their own rather than reserved category ids, which a
+ * category the user names could collide with.
  */
-export type SpendingLine = (
-  { kind: 'category'; categoryId: CategoryId } | { kind: 'installment' }
-) & {
+export type SpendingLineKind =
+  { kind: 'category'; categoryId: CategoryId } | { kind: 'installment' } | { kind: 'bill' }
+
+export type SpendingLine = SpendingLineKind & {
   total: Cents
   /** The line against the largest one, 0–1: its bar's length. */
   share: number
@@ -147,18 +148,20 @@ export type SpendingLine = (
  * Where a month's money went: its expense rows summed by category, largest
  * first. Every installment plan's month falls in one `installment` line, never
  * under the plan's category or `other-expense` (P-10); a purchase on a card
- * that is not in installments stays with its category. Ties keep the
- * catalogue's order, installments last.
+ * that is not in installments stays with its category. What is left of the
+ * month's card bills is one `bill` line: nobody said what it was spent on. Ties
+ * keep the catalogue's order, then installments, then the bills.
  *
  * Each row is in exactly one line, so the lines add up to `monthExpenseTotal`.
  * A line at zero is left out: no money went there.
  */
 export function spendingBreakdown(
-  rows: readonly MonthRow<Expense>[],
+  rows: readonly ExpenseRow[],
   categories: readonly Category[],
 ): SpendingLine[] {
   const installments = rows.filter((row) => row.source === 'installment')
-  const others = rows.filter((row) => row.source !== 'installment')
+  const bills = rows.filter((row) => row.source === 'bill')
+  const others = rows.filter((row) => row.source !== 'installment' && row.source !== 'bill')
   const lines = [
     ...groupByCategory(others, categories).map(({ categoryId, total }) => ({
       kind: 'category' as const,
@@ -168,6 +171,7 @@ export function spendingBreakdown(
     ...(installments.length > 0
       ? [{ kind: 'installment' as const, total: rowsTotal(installments) }]
       : []),
+    { kind: 'bill' as const, total: rowsTotal(bills) },
   ]
     .filter((line) => line.total > 0)
     .toSorted((a, b) => b.total - a.total)

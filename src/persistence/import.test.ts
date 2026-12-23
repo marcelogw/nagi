@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { DEFAULT_CATEGORIES } from '@/domain/categories'
 import { SYSTEM_CATEGORY_IDS } from '@/domain/entities'
 import type { Timestamp } from '@/domain/date'
 import type { CardId, CategoryId } from '@/domain/entities'
@@ -29,6 +30,7 @@ describe('persistence/import', () => {
       incomes: {},
       expenses: {},
       savingsEntries: {},
+      cardBills: {},
       recurrences: [],
       installments: [],
       goals: [],
@@ -66,6 +68,7 @@ describe('persistence/import', () => {
       incomes: {},
       expenses: {},
       savingsEntries: {},
+      cardBills: {},
       recurrences: [],
       installments: [],
       goals: [],
@@ -114,6 +117,7 @@ describe('persistence/import', () => {
       incomes: {},
       expenses: {},
       savingsEntries: {},
+      cardBills: {},
       recurrences: [],
       horizon: '2026-12' as Month,
     }
@@ -137,6 +141,7 @@ describe('persistence/import', () => {
         '2026-08': [makeExpense({ id: 'exp-1' as Uuid, categoryId: 'non-existent' as CategoryId })],
       },
       savingsEntries: {},
+      cardBills: {},
       recurrences: [],
       installments: [],
       goals: [],
@@ -270,6 +275,7 @@ describe('persistence/import', () => {
       incomes: {},
       expenses: {},
       savingsEntries: {},
+      cardBills: {},
       recurrences: [],
       horizon: '2026-01' as Month,
     })
@@ -311,6 +317,7 @@ describe('a v2 snapshot', () => {
       incomes: {},
       expenses: { ['2026-08' as Month]: [{ ...makeExpense(), kind: 'variable' }] },
       savingsEntries: {},
+      cardBills: {},
       recurrences: [{ ...makeRecurrence(), template }],
       installments: [],
       goals: [],
@@ -367,6 +374,7 @@ describe('a v3 snapshot', () => {
     incomes: {},
     expenses: {},
     savingsEntries: {},
+    cardBills: {},
     recurrences: [],
     installments,
     goals: [],
@@ -422,6 +430,7 @@ describe('readSnapshot', () => {
     incomes: {},
     expenses: {},
     savingsEntries: {},
+    cardBills: {},
     recurrences: [],
     installments: [],
     goals: [],
@@ -471,5 +480,61 @@ describe('readSnapshot', () => {
     expect(reasonFor({ ...valid, categories: [] })).toBe('invalid')
     expect(reasonFor({ ...valid, expenses: { '2026-08': [null] } })).toBe('invalid')
     expect(reasonFor({ ...valid, recurrences: [{}] })).toBe('invalid')
+  })
+})
+
+describe('card bills in a backup', () => {
+  const month = '2026-08' as Month
+  const cardId = 'nubank' as CardId
+  const card = {
+    id: cardId,
+    name: 'Nubank',
+    color: 'oklch(0.62 0.10 250)' as never,
+    limit: null,
+    order: 0,
+  }
+  const bill = { cardId, month, total: 90000 as never }
+
+  const snapshot = (cardBills: unknown, version = SNAPSHOT_VERSION) =>
+    JSON.stringify({
+      ...buildSnapshot({
+        ledger: {
+          incomes: {},
+          expenses: {},
+          savingsEntries: {},
+          recurrences: [],
+          cardBills: {},
+          horizon: '2026-12' as Month,
+        },
+        catalog: { categories: [...DEFAULT_CATEGORIES], creditCards: [card] },
+        planning: { installments: [], goals: [] },
+        now: () => 0,
+      }),
+      version,
+      cardBills,
+    })
+
+  it('come back as they were saved', () => {
+    const result = readSnapshot(snapshot({ [month]: [bill] }))
+
+    expect(result.ok && result.snapshot.cardBills).toEqual({ [month]: [bill] })
+  })
+
+  it('are none in a version 4 file, which had no such field', () => {
+    const result = readSnapshot(snapshot(undefined, 4))
+
+    expect(result.ok && result.snapshot).toMatchObject({ version: SNAPSHOT_VERSION, cardBills: {} })
+  })
+
+  it.each([
+    ['no field at all', undefined, 'unreadable'],
+    ['a month that is not a list', { [month]: bill }, 'unreadable'],
+    ['a card that does not exist', { [month]: [{ ...bill, cardId: 'gone' }] }, 'invalid'],
+    ['no card', { [month]: [{ month, total: 1 }] }, 'invalid'],
+    ['two totals for one card', { [month]: [bill, bill] }, 'invalid'],
+    ['a negative total', { [month]: [{ ...bill, total: -1 }] }, 'invalid'],
+    ['another month than the one it is filed under', { '2026-09': [bill] }, 'invalid'],
+  ])('refuse %s', (_case, cardBills, reason) => {
+    expect(readSnapshot(snapshot(cardBills))).toMatchObject({ ok: false, reason })
   })
 })

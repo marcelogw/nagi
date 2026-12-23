@@ -10,7 +10,7 @@ import {
   type LucideIcon,
 } from 'lucide-react'
 import { useNavigate, useParams } from '@tanstack/react-router'
-import { useMemo, useRef, useState } from 'react'
+import { useMemo, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { useTranslations } from 'use-intl'
 import { useCategoryDisplay } from '@/components/categories/categoryDisplay'
@@ -21,9 +21,16 @@ import { EntryFormDialog } from '@/components/entries/EntryFormDialog'
 import { useHeaderSlot } from '@/components/shell/header-slot'
 import { EmptyState } from '@/components/states/EmptyState'
 import { Button } from '@/components/ui/button'
-import type { Expense } from '@/domain/entities'
+import { isTotalTooLow } from '@/domain/card-bills'
+import type { CardId } from '@/domain/entities'
 import type { EditTarget } from '@/domain/entry-form'
-import { rowFields, type MonthRow, type StoredEntry } from '@/domain/ledger'
+import {
+  rowFields,
+  type BillRow,
+  type ExpenseRow,
+  type MonthRow,
+  type StoredEntry,
+} from '@/domain/ledger'
 import type { Cents } from '@/domain/money'
 import { effectiveHorizon, type Month } from '@/domain/month'
 import {
@@ -36,12 +43,16 @@ import {
   spendingBreakdown,
   type ExpenseGroupKind,
 } from '@/domain/monthly-view'
-import { useMonthRows, useMonthSavingsRows } from '@/hooks/use-month-rows'
+import { useMonthExpenseRows, useMonthRows, useMonthSavingsRows } from '@/hooks/use-month-rows'
 import { monthSummary } from '@/domain/totals'
+import { useReportStaleWrite } from '@/hooks/use-report-stale-write'
 import { useFormatters } from '@/i18n/formatters'
 import { cn } from '@/lib/utils'
 import { useCatalogStore } from '@/stores/catalog-store'
 import { useLedgerStore } from '@/stores/ledger-store'
+import { useToastStore } from '@/stores/toast-store'
+import { CardBillDialog } from './CardBillDialog'
+import { CardBillInfoDialog } from './CardBillInfoDialog'
 import { CategoryGroupCard } from './CategoryGroupCard'
 import { EntryInfoDialog } from './EntryInfoDialog'
 import { MonthSelect } from './MonthSelect'
@@ -103,7 +114,7 @@ export function MonthlyViewScreen({ month, onMonthChange }: MonthlyViewScreenPro
   )
 
   const incomeRows = useMonthRows('income', month)
-  const expenseRows = useMonthRows('expense', month)
+  const expenseRows = useMonthExpenseRows(month)
   const savingsRows = useMonthSavingsRows(month)
   const cards = useCatalogStore((state) => state.creditCards)
   const incomeByCategory = useMemo(
@@ -166,7 +177,7 @@ export function MonthlyViewScreen({ month, onMonthChange }: MonthlyViewScreenPro
       }),
     }
   })
-  const cardName = (row: MonthRow<Expense>) => {
+  const cardName = (row: ExpenseRow) => {
     const id = rowCardId(row)
     return cards.find((card) => card.id === id)?.name ?? id ?? ''
   }
@@ -183,6 +194,11 @@ export function MonthlyViewScreen({ month, onMonthChange }: MonthlyViewScreenPro
     // The anchor draws Cartão / Parcelas folded: a statement is read by its total.
     defaultOpen: group.kind !== 'card',
     rows: group.rows.map((row) => {
+      if (row.source === 'bill') {
+        const card = cardName(row)
+        const meta = isTotalTooLow(row) ? t('bill.rowTooLow', { card }) : card
+        return { bill: row, title: t('bill.other'), meta }
+      }
       const target: EditTarget = { kind: 'expense', row }
       if (group.kind === 'card') return { row, target, Icon: CreditCard, meta: cardName(row) }
       const { label, Icon } = display(rowFields(row).categoryId)
@@ -193,6 +209,10 @@ export function MonthlyViewScreen({ month, onMonthChange }: MonthlyViewScreenPro
     const { total, share } = line
     if (line.kind === 'installment') {
       const label = t('breakdown.installments')
+      return { key: line.kind, label, Icon: CreditCard, color: undefined, total, share }
+    }
+    if (line.kind === 'bill') {
+      const label = t('breakdown.bill')
       return { key: line.kind, label, Icon: CreditCard, color: undefined, total, share }
     }
     return { key: `category:${line.categoryId}`, ...display(line.categoryId), total, share }
@@ -217,6 +237,67 @@ export function MonthlyViewScreen({ month, onMonthChange }: MonthlyViewScreenPro
   const lastInfo = useRef<InfoTarget | null>(null)
   if (infoTarget) lastInfo.current = infoTarget
   const infoShown = infoTarget ?? lastInfo.current
+
+  // Which cards the bill form offers: the one whose total changes, or every
+  // card with no total this month.
+  const [billCard, setBillCard] = useState<CardId | 'new' | null>(null)
+  const [billInfo, setBillInfo] = useState<BillRow | null>(null)
+  const lastBillCard = useRef<CardId | 'new' | null>(null)
+  if (billCard) lastBillCard.current = billCard
+  const billCardShown = billCard ?? lastBillCard.current
+  const lastBillInfo = useRef<BillRow | null>(null)
+  if (billInfo) lastBillInfo.current = billInfo
+  const billInfoShown = billInfo ?? lastBillInfo.current
+  const cardsWithoutBill = useMemo(() => {
+    const typed = new Set(
+      expenseRows.flatMap((row) => (row.source === 'bill' ? [row.bill.cardId] : [])),
+    )
+    return cards.filter(({ id }) => !typed.has(id)).toSorted((a, b) => a.order - b.order)
+  }, [cards, expenseRows])
+  const setCardBill = useLedgerStore((state) => state.setCardBill)
+  const deleteCardBill = useLedgerStore((state) => state.deleteCardBill)
+  const showToast = useToastStore((state) => state.show)
+  const reportStaleWrite = useReportStaleWrite()
+
+  function handleDeleteBill(row: BillRow) {
+    const previous = deleteCardBill(month, row.bill.cardId)
+    // The row leaves with the button that was pressed.
+    headingRef.current?.focus()
+    if (!previous) return
+    showToast({
+      icon: CreditCard,
+      message: t('bill.removed', { card: cardName(row) }),
+      action: {
+        label: t('bill.undo'),
+        run: () => {
+          try {
+            setCardBill(previous)
+          } catch (error) {
+            reportStaleWrite(error)
+          }
+        },
+      },
+    })
+  }
+
+  const billActions: BillActions = {
+    onInfo: setBillInfo,
+    onEdit: (row) => setBillCard(row.bill.cardId),
+    onDelete: handleDeleteBill,
+  }
+  const newBillButton =
+    cardsWithoutBill.length > 0 ? (
+      <Button
+        type="button"
+        variant="outline"
+        className="border-border"
+        data-testid="card-bill-new"
+        onClick={() => setBillCard('new')}
+      >
+        <CreditCard aria-hidden className="size-icon-sm" />
+        {t('bill.add')}
+      </Button>
+    ) : null
 
   const newEntryButton = (testId: string) => (
     <Button type="button" data-testid={testId} onClick={() => setFormTarget('new')}>
@@ -296,7 +377,12 @@ export function MonthlyViewScreen({ month, onMonthChange }: MonthlyViewScreenPro
           title={t('empty.title', { month: format.monthName(month, { sentenceStart: true }) })}
           message={t('empty.message')}
           testId="monthly-view-empty"
-          action={newEntryButton('entry-new-empty')}
+          action={
+            <div className="flex flex-wrap justify-center gap-2.5">
+              {newEntryButton('entry-new-empty')}
+              {newBillButton}
+            </div>
+          }
         />
       ) : (
         // Keyed by month: a group's open and "see all" state belongs to the month it was set in.
@@ -332,6 +418,8 @@ export function MonthlyViewScreen({ month, onMonthChange }: MonthlyViewScreenPro
               kind="expense"
               className="wide:col-start-2 wide:row-span-2 wide:row-start-1"
               groups={expenseGroups}
+              billActions={billActions}
+              footer={newBillButton}
               onInfo={setInfoTarget}
               onEdit={setFormTarget}
               onDelete={setDeleteTarget}
@@ -371,6 +459,30 @@ export function MonthlyViewScreen({ month, onMonthChange }: MonthlyViewScreenPro
         month={month}
         target={formShown === 'new' || formShown === null ? undefined : formShown}
         fallbackFocus={() => headingRef.current}
+      />
+
+      <CardBillDialog
+        open={billCard !== null}
+        onOpenChange={(open) => {
+          if (!open) setBillCard(null)
+        }}
+        month={month}
+        cards={
+          billCardShown === 'new'
+            ? cardsWithoutBill
+            : cards.filter((card) => card.id === billCardShown)
+        }
+        rows={expenseRows}
+        fallbackFocus={() => headingRef.current}
+      />
+
+      <CardBillInfoDialog
+        open={billInfo !== null}
+        onOpenChange={(open) => {
+          if (!open) setBillInfo(null)
+        }}
+        row={billInfoShown}
+        card={billInfoShown ? cardName(billInfoShown) : ''}
       />
 
       {/* Room under the last row for the FAB, so it never sits on an amount. */}
@@ -450,7 +562,7 @@ type ColumnGroup = {
   Icon: LucideIcon | undefined
   total: Cents
   defaultOpen?: boolean
-  rows: ColumnRow[]
+  rows: (ColumnRow | ColumnBillRow)[]
 }
 
 /** One row as a column draws it: what it shows, and what its actions act on. */
@@ -461,6 +573,15 @@ type ColumnRow = {
   meta: string
 }
 
+/** What is left of a card's typed bill. No entry is behind it, so its actions are its own. */
+type ColumnBillRow = { bill: BillRow; title: string; meta: string }
+
+type BillActions = {
+  onInfo: (row: BillRow) => void
+  onEdit: (row: BillRow) => void
+  onDelete: (row: BillRow) => void
+}
+
 type ColumnProps = {
   kind: ColumnKind
   groups: ColumnGroup[]
@@ -469,6 +590,9 @@ type ColumnProps = {
   onInfo: (target: InfoTarget) => void
   onEdit: (target: EditTarget) => void
   onDelete: (target: EditTarget) => void
+  billActions?: BillActions
+  /** Under the groups — an action of the column's own. */
+  footer?: ReactNode
 }
 
 /**
@@ -476,7 +600,16 @@ type ColumnProps = {
  * a neutral empty state: the month as a whole is not empty (that case takes
  * the whole screen, in coral), so only the column's own head is repeated in it.
  */
-function Column({ kind, groups, className, onInfo, onEdit, onDelete }: ColumnProps) {
+function Column({
+  kind,
+  groups,
+  className,
+  onInfo,
+  onEdit,
+  onDelete,
+  billActions,
+  footer,
+}: ColumnProps) {
   const t = useTranslations('monthlyView')
   const head = COLUMN_HEAD[kind]
   // Spelled out per kind, never assembled: `check-messages` reads literal keys.
@@ -529,7 +662,25 @@ function Column({ kind, groups, className, onInfo, onEdit, onDelete }: ColumnPro
           defaultOpen={group.defaultOpen}
           data-testid={`month-group-${group.key}`}
         >
-          {group.rows.map(({ row, target, Icon, meta }) => {
+          {group.rows.map((item) => {
+            if ('bill' in item) {
+              const { bill, title, meta } = item
+              return (
+                <ListRow
+                  key={`bill:${bill.bill.cardId}`}
+                  dense
+                  icon={<CreditCard className="size-icon-md" />}
+                  title={title}
+                  meta={meta}
+                  amount={bill.remainder}
+                  amountTone={AMOUNT_TONE[kind]}
+                  onInfo={() => billActions?.onInfo(bill)}
+                  onEdit={() => billActions?.onEdit(bill)}
+                  onDelete={() => billActions?.onDelete(bill)}
+                />
+              )
+            }
+            const { row, target, Icon, meta } = item
             const fields = rowFields(row)
             return (
               <ListRow
@@ -557,6 +708,8 @@ function Column({ kind, groups, className, onInfo, onEdit, onDelete }: ColumnPro
           })}
         </CategoryGroupCard>
       ))}
+
+      {footer}
     </section>
   )
 }

@@ -10,6 +10,7 @@ const fresh = {
   incomes: {},
   expenses: {},
   savingsEntries: {},
+  cardBills: {},
   recurrences: [],
   installments: [],
   goals: [],

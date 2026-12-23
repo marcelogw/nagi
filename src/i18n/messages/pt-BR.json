@@ -363,7 +363,8 @@
       "perMonth": "por mês",
       "total": "total",
       "installments": "Parcelas",
-      "rest": "Outras"
+      "rest": "Outras",
+      "bill": "Fatura — outros"
     },
     "empty": {
       "title": "Ainda não há meses para comparar",
@@ -405,7 +406,8 @@
       "title": "Para onde foi o dinheiro",
       "subtitle": "Saídas por categoria · {month}",
       "installments": "Parcelas",
-      "seeAll": "Ver todas as {count} →"
+      "seeAll": "Ver todas as {count} →",
+      "bill": "Fatura — outros"
     },
     "groupCount": "({count})",
     "seeAll": "Ver todos os {count} →",
@@ -461,6 +463,34 @@
       },
       "restore": "Restaurar",
       "restoreLabel": "Restaurar {month}"
+    },
+    "bill": {
+      "add": "Fatura do cartão",
+      "title": "Fatura do cartão",
+      "description": "Quanto deu a fatura do cartão neste mês.",
+      "totalLabel": "Total da fatura",
+      "known": "Já faz parte deste total: {amount} em parcelas e lançamentos no cartão.",
+      "nothingKnown": "Parcelas e lançamentos no cartão fazem parte deste total. Digite 0 se não houve fatura.",
+      "tooLow": "Este total parece baixo: as parcelas e os lançamentos no cartão já somam {amount}.",
+      "save": "Salvar",
+      "cancel": "Cancelar",
+      "saved": "Fatura de {card} salva: {amount}",
+      "removed": "Total da fatura de {card} removido",
+      "undo": "Desfazer",
+      "other": "Fatura — outros",
+      "rowTooLow": "{card} · o total parece baixo",
+      "info": {
+        "description": "Os detalhes desta fatura.",
+        "total": "Total da fatura",
+        "known": "Parcelas e lançamentos",
+        "remainder": "Outros",
+        "card": "Cartão"
+      },
+      "errors": {
+        "required": "Digite o total da fatura.",
+        "unreadable": "Digite um valor, como {example}.",
+        "negative": "O valor não pode ser negativo."
+      }
     }
   },
   "goals": {

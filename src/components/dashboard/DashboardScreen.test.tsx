@@ -27,6 +27,7 @@ describe('/dashboard', () => {
       incomes: {},
       expenses: {},
       savingsEntries: {},
+      cardBills: {},
       recurrences: [makeRecurrence({ startMonth: m('2025-01') })],
       horizon: m('2026-12'),
     })
@@ -205,6 +206,7 @@ describe('/dashboard', () => {
         incomes: {},
         expenses: {},
         savingsEntries: {},
+        cardBills: {},
       })
       await renderRoute('/dashboard')
       for (const name of ['income', 'expenses', 'savings', 'net-balance']) {
@@ -261,6 +263,7 @@ describe('/dashboard', () => {
         incomes: { [m('2026-02')]: [makeIncome({ month: m('2026-02') })] },
         expenses: {},
         savingsEntries: {},
+        cardBills: {},
       })
       await renderRoute('/dashboard?window=quarter')
       expect(screen.getByTestId('dashboard-empty')).toBeInTheDocument()
@@ -370,6 +373,7 @@ describe('/dashboard', () => {
         incomes: {},
         expenses: {},
         savingsEntries: {},
+        cardBills: {},
       })
       await renderRoute('/dashboard?window=year')
       const names = [...screen.getByTestId('monthly-bars').querySelectorAll('span.capitalize')]

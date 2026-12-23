@@ -1,4 +1,4 @@
-import type { Expense, Income, Installment, Recurrence, SavingsEntry } from './entities'
+import type { CardBill, Expense, Income, Installment, Recurrence, SavingsEntry } from './entities'
 import type { Uuid } from './ids'
 import { lastInstallmentMonth } from './installments'
 import type { LedgerEntry } from './ledger'
@@ -18,10 +18,18 @@ export type EntryRecords = {
   savingsEntries: Record<Month, SavingsEntry[]>
   recurrences: Recurrence[]
   installments: Installment[]
+  cardBills: Record<Month, CardBill[]>
 }
 
 export function noEntries(): EntryRecords {
-  return { incomes: {}, expenses: {}, savingsEntries: {}, recurrences: [], installments: [] }
+  return {
+    incomes: {},
+    expenses: {},
+    savingsEntries: {},
+    recurrences: [],
+    installments: [],
+    cardBills: {},
+  }
 }
 
 export function hasEntries(records: EntryRecords): boolean {
@@ -32,9 +40,9 @@ export function hasEntries(records: EntryRecords): boolean {
   )
 }
 
-/** The months with at least one stored entry of any kind. */
-function storedMonths({ incomes, expenses, savingsEntries }: EntryRecords): Month[] {
-  return [incomes, expenses, savingsEntries].flatMap((byMonth) =>
+/** The months with at least one stored entry of any kind, or a card's bill. */
+function storedMonths({ incomes, expenses, savingsEntries, cardBills }: EntryRecords): Month[] {
+  return [incomes, expenses, savingsEntries, cardBills].flatMap((byMonth) =>
     Object.entries(byMonth)
       .filter(([, entries]) => entries.length > 0)
       .map(([month]) => month as Month),
@@ -141,5 +149,6 @@ export function deleteYear(records: EntryRecords, year: number, newId: () => Uui
     savingsEntries: outside(records.savingsEntries, year),
     recurrences,
     installments: records.installments.filter((plan) => !isWithin(plan, year)),
+    cardBills: outside(records.cardBills, year),
   }
 }

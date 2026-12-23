@@ -183,6 +183,7 @@ test('a confirmation taller than the screen can be read from the keyboard', asyn
         incomes: {},
         expenses: {},
         savingsEntries: {},
+        cardBills: {},
         recurrences: [],
         installments: [],
         goals: [],

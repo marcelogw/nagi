@@ -212,6 +212,49 @@ test('the month summary takes in, spends and leaves what the columns list', asyn
   await expect(balance).toHaveAttribute('data-sign', 'negative')
 })
 
+test('a card bill typed as a total is counted once, and survives a reload', async ({ page }) => {
+  await page.goto('/cards')
+  await page.getByTestId('card-new').click()
+  await page.getByRole('textbox', { name: 'Name' }).fill('Nubank')
+  await page.getByRole('button', { name: 'Create card' }).click()
+  await gotoMonth(page, '2026-03')
+
+  // An empty month offers the bill beside the new entry.
+  await page.getByTestId('card-bill-new').click()
+  const form = page.getByTestId('card-bill-form')
+  await form.getByTestId('card-bill-total').fill('10000')
+  await form.getByTestId('card-bill-save').click()
+  await expect(form).toBeHidden()
+
+  const spent = page.getByTestId('month-summary-expenses')
+  await expect(spent).toContainText('R$10,000.00')
+
+  await page.getByTestId('entry-new').click()
+  const entry = page.getByTestId('entry-form')
+  await entry.getByTestId('entry-type').getByText('Expense', { exact: true }).click()
+  await entry.getByTestId('entry-amount').fill('6000')
+  await entry.getByRole('combobox', { name: 'Category' }).click()
+  await page.getByRole('option', { name: 'Groceries', exact: true }).click()
+  await entry.getByTestId('entry-name').fill('Course')
+  await entry.getByRole('button', { name: 'Add details' }).click()
+  await entry.getByTestId('entry-card').click()
+  await page.getByRole('option', { name: 'Nubank', exact: true }).click()
+  await entry.getByTestId('entry-form-save').click()
+  await expect(entry).toBeHidden()
+
+  await settleWrites(page)
+  await page.reload()
+  await expect(spent).toContainText('R$10,000.00')
+  await unfoldCardGroup(page)
+  await expect(group(page, 'card')).toContainText('R$4,000.00')
+
+  await rowAction(page, 'Edit', 'Bill — other')
+  await form.getByTestId('card-bill-total').fill('100')
+  await expect(form.getByTestId('card-bill-known')).toContainText('looks too low')
+  await form.getByTestId('card-bill-save').click()
+  await expect(spent).toContainText('R$6,000.00')
+})
+
 test('the month summary moves from atop the columns to a rail beside them at 1200px', async ({
   page,
 }) => {

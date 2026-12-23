@@ -1,6 +1,7 @@
 import { CategoryNotFoundError } from './categories'
 import { CardNotFoundError } from './creditCards'
 import type {
+  CardBill,
   CardId,
   Category,
   CategoryId,
@@ -54,6 +55,7 @@ type LedgerRecords = {
   incomes: Record<Month, Income[]>
   expenses: Record<Month, Expense[]>
   savingsEntries: Record<Month, SavingsEntry[]>
+  cardBills: Record<Month, CardBill[]>
   recurrences: readonly Recurrence[]
 }
 
@@ -65,6 +67,7 @@ export function ledgerReferences(ledger: LedgerRecords): Reference[] {
     ...entries(ledger.incomes, 'income'),
     ...entries(ledger.expenses, 'expense'),
     ...entries(ledger.savingsEntries, 'savings'),
+    ...entries(ledger.cardBills, 'expense'),
     ...ledger.recurrences.flatMap(({ kind, template, exceptions }) => [
       ...referencesOf(template, kind),
       ...Object.values(exceptions).flatMap((exception) =>

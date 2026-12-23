@@ -22,10 +22,10 @@ export type DeviceData = { ledger: LedgerData; catalog: CatalogData; planning: P
 
 /** The stores' data, without their actions, one part per store. */
 export function split(state: LedgerData & CatalogData & PlanningData): DeviceData {
-  const { incomes, expenses, savingsEntries, recurrences, horizon } = state
+  const { incomes, expenses, savingsEntries, recurrences, cardBills, horizon } = state
   const { categories, creditCards, installments, goals } = state
   return {
-    ledger: { incomes, expenses, savingsEntries, recurrences, horizon },
+    ledger: { incomes, expenses, savingsEntries, recurrences, cardBills, horizon },
     catalog: { categories, creditCards },
     planning: { installments, goals },
   }

@@ -33,6 +33,12 @@ function ids() {
 
 const at = (month: string) => ({ month: m(month), date: `${month}-10` as never })
 
+const bill = (month: string) => ({
+  cardId: 'card-1' as never,
+  month: m(month),
+  total: 90000 as never,
+})
+
 /** Every kind of row, over and around 2026. */
 function records(): EntryRecords {
   return {
@@ -46,6 +52,10 @@ function records(): EntryRecords {
     },
     savingsEntries: {
       [m('2026-06')]: [makeSavingsEntry({ id: uuid('s-2026'), ...at('2026-06') })],
+    },
+    cardBills: {
+      [m('2025-12')]: [bill('2025-12')],
+      [m('2026-03')]: [bill('2026-03')],
     },
     recurrences: [
       makeRecurrence({
@@ -177,5 +187,18 @@ describe('hasEntries', () => {
     expect(hasEntries({ ...noEntries(), recurrences: [makeRecurrence()] })).toBe(true)
     expect(hasEntries({ ...noEntries(), installments: [makeInstallment()] })).toBe(true)
     expect(hasEntries(records())).toBe(true)
+  })
+})
+
+describe('card bills', () => {
+  it('go with the year they are in, and the other years keep theirs', () => {
+    expect(Object.keys(deleteYear(records(), 2026, ids()).cardBills)).toEqual(['2025-12'])
+  })
+
+  it('are something to delete on their own', () => {
+    const only = { ...noEntries(), cardBills: { [m('2026-03')]: [bill('2026-03')] } }
+
+    expect(hasEntries(only)).toBe(true)
+    expect(deletableYears(only, m('2026-12'))).toEqual([2026])
   })
 })

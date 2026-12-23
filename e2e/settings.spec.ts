@@ -28,6 +28,7 @@ const LEDGER = {
     },
     expenses: {},
     savingsEntries: {},
+    cardBills: {},
     recurrences: [
       {
         id: 'rent',
@@ -40,7 +41,7 @@ const LEDGER = {
     ],
     horizon: '2027-06',
   },
-  version: 3,
+  version: 4,
 }
 
 /** Runs one request against the store the app persists to. */

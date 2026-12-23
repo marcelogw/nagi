@@ -18,6 +18,7 @@ describe('ledgerReferences', () => {
       savingsEntries: {
         [MONTH]: [makeSavingsEntry({ categoryId: category('fund'), goalId: 'trip' as Uuid })],
       },
+      cardBills: {},
       recurrences: [
         {
           ...base,
@@ -53,5 +54,19 @@ describe('addedReferences', () => {
       addedReferences(current, referencesOf({ categoryId: category('x') }, 'income')),
     ).toHaveLength(1)
     expect(addedReferences(current, referencesOf({ cardId: card('x') }, 'expense'))).toHaveLength(1)
+  })
+})
+
+describe('a card bill', () => {
+  it('names its card', () => {
+    const references = ledgerReferences({
+      incomes: {},
+      expenses: {},
+      savingsEntries: {},
+      recurrences: [],
+      cardBills: { [MONTH]: [{ cardId: card('a'), month: MONTH, total: 100 as never }] },
+    })
+
+    expect(references).toEqual([{ to: 'card', id: 'a' }])
   })
 })

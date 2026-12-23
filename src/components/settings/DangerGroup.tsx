@@ -18,12 +18,12 @@ import { SettingsActionRow, SettingsGroup, SettingsSelectRow } from './SettingsG
  */
 export function DangerGroup() {
   const t = useTranslations('settings.danger')
-  const { incomes, expenses, savingsEntries, recurrences, horizon } = useLedgerStore()
+  const { incomes, expenses, savingsEntries, recurrences, cardBills, horizon } = useLedgerStore()
   const installments = usePlanningStore((state) => state.installments)
   const showToast = useToastStore((state) => state.show)
   const exportBackup = useExportBackup({ flawedToast: false })
 
-  const records = { incomes, expenses, savingsEntries, recurrences, installments }
+  const records = { incomes, expenses, savingsEntries, recurrences, installments, cardBills }
   const years = deletableYears(records, effectiveHorizon(horizon))
   const anything = hasEntries(records)
 

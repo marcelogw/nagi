@@ -13,6 +13,7 @@ describe('persistence/export', () => {
     incomes: {},
     expenses: {},
     savingsEntries: {},
+    cardBills: {},
     recurrences: [],
     horizon: '2026-12' as Month,
   }

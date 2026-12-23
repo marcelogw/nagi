@@ -63,6 +63,7 @@ describe('saving over what changed since the form opened', () => {
       incomes: {},
       expenses: {},
       savingsEntries: {},
+      cardBills: {},
       recurrences: [RENT],
       horizon: m('2027-12'),
     })

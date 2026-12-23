@@ -281,7 +281,7 @@ function DifferingMonthRow({
   )
 }
 
-function Field({
+export function Field({
   label,
   wide = false,
   children,
@@ -299,7 +299,7 @@ function Field({
   )
 }
 
-function Amount({ value }: { value: Cents }) {
+export function Amount({ value }: { value: Cents }) {
   const format = useFormatters()
   return <span className="numeric">{format.currency(value)}</span>
 }

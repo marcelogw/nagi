@@ -125,7 +125,7 @@ type RecurrenceV2 = Omit<Recurrence, 'template' | 'exceptions'> & {
   exceptions: Record<Month, RecurrenceExceptionV2>
 }
 
-type LedgerV2 = Omit<LedgerData, 'expenses' | 'recurrences'> & {
+type LedgerV2 = Omit<LedgerV3, 'expenses' | 'recurrences'> & {
   expenses: Record<Month, ExpenseV2[]>
   recurrences: RecurrenceV2[]
 }
@@ -267,7 +267,7 @@ const V2_RULE_DAY = 1
  * 2026-12-16). An override is left as it is: it names no day, so its month
  * follows the template's.
  */
-export function migrateLedgerV2ToV3(state: LedgerV2): LedgerData {
+export function migrateLedgerV2ToV3(state: LedgerV2): LedgerV3 {
   return {
     ...state,
     expenses: mapMonths(state.expenses, ({ kind: _kind, ...expense }): Expense => expense),
@@ -277,6 +277,17 @@ export function migrateLedgerV2ToV3(state: LedgerV2): LedgerData {
       exceptions: recurrence.exceptions as Record<Month, RecurrenceException>,
     })),
   }
+}
+
+type LedgerV3 = Omit<LedgerData, 'cardBills'>
+
+/**
+ * v4 adds the bill totals typed per card and month. None is made out of the
+ * expenses already on a card: nothing tells a whole bill entered as one from a
+ * purchase, and with no total typed every month keeps the sum it had.
+ */
+export function migrateLedgerV3ToV4(state: LedgerV3): LedgerData {
+  return { ...state, cardBills: {} }
 }
 
 // ----------------------------------------------------------------- planning
@@ -317,6 +328,7 @@ export const CATALOG_MIGRATIONS: MigrationRegistry = {
 export const LEDGER_MIGRATIONS: MigrationRegistry = {
   1: makeLedgerV1ToV2(Date.now) as MigrationRegistry[number],
   2: migrateLedgerV2ToV3 as MigrationRegistry[number],
+  3: migrateLedgerV3ToV4 as MigrationRegistry[number],
 }
 
 export const PLANNING_MIGRATIONS: MigrationRegistry = {
