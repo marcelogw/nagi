@@ -64,6 +64,8 @@ type ListRowProps = {
   /** Tile colour intent — echo the category's own colour family. */
   tone?: ListRowTone
   title: string
+  /** What the actions are named after, when the title alone would repeat across rows. */
+  actionName?: string
   /** The secondary line: date · category. */
   meta?: string
   /** Integer cents, like every amount that crosses a boundary here. */
@@ -132,6 +134,7 @@ export function ListRow({
   icon,
   tone = 'neutral',
   title,
+  actionName = title,
   meta,
   amount,
   signed = false,
@@ -152,9 +155,9 @@ export function ListRow({
     delete: onDelete,
   }
   const labels: Record<ListRowAction, string> = {
-    info: t('info', { name: title }),
-    edit: t('edit', { name: title }),
-    delete: t('delete', { name: title }),
+    info: t('info', { name: actionName }),
+    edit: t('edit', { name: actionName }),
+    delete: t('delete', { name: actionName }),
   }
   const menuLabels: Record<ListRowAction, string> = {
     info: t('menu.info'),
@@ -256,7 +259,7 @@ export function ListRow({
         {hasActions ? (
           <MenuPrimitive.Root>
             <MenuPrimitive.Trigger
-              aria-label={t('more', { name: title })}
+              aria-label={t('more', { name: actionName })}
               className="hidden size-touch shrink-0 items-center justify-center rounded-md text-foreground-muted transition-colors duration-fast ease-settle hover:bg-surface-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring motion-reduce:transition-none pointer-none:flex"
             >
               <Ellipsis aria-hidden className="size-icon-sm" />

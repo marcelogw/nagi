@@ -21,7 +21,7 @@ import { EntryFormDialog } from '@/components/entries/EntryFormDialog'
 import { useHeaderSlot } from '@/components/shell/header-slot'
 import { EmptyState } from '@/components/states/EmptyState'
 import { Button } from '@/components/ui/button'
-import { isTotalTooLow } from '@/domain/card-bills'
+import { findBill, isTotalTooLow } from '@/domain/card-bills'
 import type { CardId } from '@/domain/entities'
 import type { EditTarget } from '@/domain/entry-form'
 import {
@@ -197,7 +197,7 @@ export function MonthlyViewScreen({ month, onMonthChange }: MonthlyViewScreenPro
       if (row.source === 'bill') {
         const card = cardName(row)
         const meta = isTotalTooLow(row) ? t('bill.rowTooLow', { card }) : card
-        return { bill: row, title: t('bill.other'), meta }
+        return { bill: row, title: t('bill.other'), actionName: t('bill.rowName', { card }), meta }
       }
       const target: EditTarget = { kind: 'expense', row }
       if (group.kind === 'card') return { row, target, Icon: CreditCard, meta: cardName(row) }
@@ -262,7 +262,7 @@ export function MonthlyViewScreen({ month, onMonthChange }: MonthlyViewScreenPro
   function handleDeleteBill(row: BillRow) {
     const previous = deleteCardBill(month, row.bill.cardId)
     // The row leaves with the button that was pressed.
-    headingRef.current?.focus()
+    headingRef.current?.focus({ preventScroll: true })
     if (!previous) return
     showToast({
       icon: CreditCard,
@@ -270,6 +270,9 @@ export function MonthlyViewScreen({ month, onMonthChange }: MonthlyViewScreenPro
       action: {
         label: t('bill.undo'),
         run: () => {
+          // A total typed since then is the newer one: there is nothing to put back.
+          const { cardBills } = useLedgerStore.getState()
+          if (findBill(cardBills, previous.month, previous.cardId)) return
           try {
             setCardBill(previous)
           } catch (error) {
@@ -574,7 +577,7 @@ type ColumnRow = {
 }
 
 /** What is left of a card's typed bill. No entry is behind it, so its actions are its own. */
-type ColumnBillRow = { bill: BillRow; title: string; meta: string }
+type ColumnBillRow = { bill: BillRow; title: string; actionName: string; meta: string }
 
 type BillActions = {
   onInfo: (row: BillRow) => void
@@ -664,13 +667,14 @@ function Column({
         >
           {group.rows.map((item) => {
             if ('bill' in item) {
-              const { bill, title, meta } = item
+              const { bill, title, actionName, meta } = item
               return (
                 <ListRow
                   key={`bill:${bill.bill.cardId}`}
                   dense
                   icon={<CreditCard className="size-icon-md" />}
                   title={title}
+                  actionName={actionName}
                   meta={meta}
                   amount={bill.remainder}
                   amountTone={AMOUNT_TONE[kind]}

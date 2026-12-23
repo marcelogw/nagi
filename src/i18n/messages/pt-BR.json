@@ -478,6 +478,7 @@
       "removed": "Total da fatura de {card} removido",
       "undo": "Desfazer",
       "other": "Fatura — outros",
+      "rowName": "Fatura — outros, {card}",
       "rowTooLow": "{card} · o total parece baixo",
       "info": {
         "description": "Os detalhes desta fatura.",

@@ -478,6 +478,7 @@
       "removed": "{card} bill total removed",
       "undo": "Undo",
       "other": "Bill — other",
+      "rowName": "Bill — other, {card}",
       "rowTooLow": "{card} · the total looks too low",
       "info": {
         "description": "The details of this card bill.",

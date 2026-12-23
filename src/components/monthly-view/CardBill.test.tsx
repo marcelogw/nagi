@@ -159,6 +159,21 @@ describe("a card's bill on the monthly view", () => {
     expect(bills()?.[0]?.total).toBe(1000000)
   })
 
+  it('keeps a total typed after the removal when Undo comes late', () => {
+    act(() => {
+      typeBill(1000000)
+    })
+    show()
+    act(() =>
+      screen.getByRole('button', { name: 'Delete Bill — other, Nubank', hidden: true }).click(),
+    )
+    act(() => {
+      typeBill(950000)
+    })
+    act(() => useToastStore.getState().toasts[0]?.action?.run())
+    expect(bills()?.[0]?.total).toBe(950000)
+  })
+
   it('changes a total from its row, starting from the one typed', async () => {
     const user = userEvent.setup()
     act(() => {

@@ -248,7 +248,7 @@ test('a card bill typed as a total is counted once, and survives a reload', asyn
   await unfoldCardGroup(page)
   await expect(group(page, 'card')).toContainText('R$4,000.00')
 
-  await rowAction(page, 'Edit', 'Bill — other')
+  await rowAction(page, 'Edit', 'Bill — other, Nubank')
   await form.getByTestId('card-bill-total').fill('100')
   await expect(form.getByTestId('card-bill-known')).toContainText('looks too low')
   await form.getByTestId('card-bill-save').click()

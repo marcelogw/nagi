@@ -1,7 +1,10 @@
 import { act, renderHook } from '@testing-library/react'
 import { beforeEach, describe, expect, it } from 'vitest'
 import type { AnalyticsWindow } from '@/domain/analytics'
+import type { CardId } from '@/domain/entities'
 import type { Uuid } from '@/domain/ids'
+import type { Cents } from '@/domain/money'
+import { monthExpenseTotal } from '@/domain/totals'
 import type { Month } from '@/domain/month'
 import {
   makeExpense,
@@ -62,6 +65,30 @@ describe('useWindowColumns', () => {
       ['2026-06', 0, ['rule'], 1],
       ['2026-07', 1, ['rule', 'installment'], 0],
     ])
+  })
+
+  it('counts a card bill once, follows a change to it, and starts at a month holding only one', () => {
+    const cardId = 'nubank' as CardId
+    const may = m('2026-05')
+    const bill = (month: Month, total: number) => ({ cardId, month, total: total as Cents })
+    useLedgerStore.setState({
+      cardBills: { [may]: [bill(may, 30000)], [END]: [bill(END, 100000)] },
+    })
+    usePlanningStore.setState({
+      installments: [
+        makeInstallment({ cardId, startMonth: END, amountPerInstallment: 20000 as Cents }),
+      ],
+    })
+    const { result } = renderHook(() => useWindowColumns('half-year', END))
+    const totals = () => result.current.map(({ expense }) => monthExpenseTotal(expense))
+    expect(totals()).toEqual([30000, 0, 100000])
+
+    act(() => {
+      useLedgerStore.setState({
+        cardBills: { [may]: [bill(may, 30000)], [END]: [bill(END, 150000)] },
+      })
+    })
+    expect(totals()).toEqual([30000, 0, 150000])
   })
 
   it('starts at the first month with a row and keeps the empty ones after it', () => {
