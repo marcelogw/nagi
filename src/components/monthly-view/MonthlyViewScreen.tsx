@@ -384,6 +384,7 @@ export function MonthlyViewScreen({ month, onMonthChange }: MonthlyViewScreenPro
           }}
           month={month}
           target={deleteShown}
+          fallbackFocus={() => headingRef.current}
         />
       ) : null}
 

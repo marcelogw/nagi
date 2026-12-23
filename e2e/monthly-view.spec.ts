@@ -135,6 +135,8 @@ test('creates, edits and deletes a single entry', async ({ page }) => {
   await rowAction(page, 'Delete', 'Monthly groceries')
   await page.getByTestId('entry-delete-confirm').click()
   await expect(page.getByTestId('monthly-view-empty')).toBeVisible()
+  // The row that had the focus is gone.
+  await expect(page.getByRole('heading', { level: 2 }).first()).toBeFocused()
 })
 
 test('the month selector moves the URL, by list on desktop and by arrow below 960px', async ({

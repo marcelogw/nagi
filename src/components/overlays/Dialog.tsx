@@ -2,6 +2,7 @@ import type { ComponentProps } from 'react'
 import { XIcon } from 'lucide-react'
 import { Dialog as DialogPrimitive } from 'radix-ui'
 import { useTranslations } from 'use-intl'
+import { useFocusReturn } from '@/hooks/use-focus-return'
 import { cn } from '@/lib/utils'
 
 /**
@@ -31,8 +32,9 @@ export function DialogContent({
   className,
   children,
   ...props
-}: ComponentProps<typeof DialogPrimitive.Content>) {
+}: Omit<ComponentProps<typeof DialogPrimitive.Content>, 'onOpenAutoFocus' | 'onCloseAutoFocus'>) {
   const t = useTranslations('dialog')
+  const focus = useFocusReturn()
 
   return (
     <DialogPrimitive.Portal>
@@ -44,6 +46,8 @@ export function DialogContent({
           phone, capped on anything wider — centred without a translate on X. */}
       <DialogPrimitive.Content
         data-slot="dialog-content"
+        onOpenAutoFocus={focus.remember}
+        onCloseAutoFocus={focus.giveBack}
         className={cn(
           'fixed inset-x-4 top-1/2 z-50 mx-auto grid max-w-lg -translate-y-1/2 gap-4 rounded-lg border p-6 glass-panel state-open:animate-modal-in state-closed:animate-modal-out motion-reduce:state-open:animate-fade-in-fast motion-reduce:state-closed:animate-fade-out-fast outline-none',
           className,
@@ -54,7 +58,7 @@ export function DialogContent({
         {/* 44px below the breakpoint, 40px above: the touch-target floor. */}
         <DialogPrimitive.Close
           data-slot="dialog-close"
-          className="absolute top-2 right-2 flex size-11 items-center justify-center rounded-sm text-foreground-muted transition-colors duration-fast ease-settle hover:bg-surface-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring motion-reduce:transition-none wide:size-10"
+          className="absolute top-2 right-2 flex size-touch items-center justify-center rounded-sm text-foreground-muted transition-colors duration-fast ease-settle hover:bg-surface-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring motion-reduce:transition-none wide:size-10"
         >
           <XIcon aria-hidden className="size-icon-sm" />
           <span className="sr-only">{t('close')}</span>

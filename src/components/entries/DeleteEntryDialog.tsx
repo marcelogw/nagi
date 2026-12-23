@@ -25,6 +25,8 @@ type DeleteEntryDialogProps = {
   month: Month
   /** The row being deleted, as `EntryFormDialog` takes it. */
   target: EditTarget
+  /** Takes the focus once the row is gone. */
+  fallbackFocus?: (() => HTMLElement | null) | undefined
 }
 
 /**
@@ -45,22 +47,35 @@ type DeleteEntryDialogProps = {
  * "Excluir lançamento?" and deletes the whole plan — every month, as an edit
  * of one changes every month.
  */
-export function DeleteEntryDialog({ open, onOpenChange, month, target }: DeleteEntryDialogProps) {
+export function DeleteEntryDialog({
+  open,
+  onOpenChange,
+  month,
+  target,
+  fallbackFocus,
+}: DeleteEntryDialogProps) {
   if (target.kind !== 'savings' && target.row.source === 'rule') {
     return (
       <DeleteRuleMonthDialog
         open={open}
         onOpenChange={onOpenChange}
         occurrence={target.row.occurrence}
+        fallbackFocus={fallbackFocus}
       />
     )
   }
   return (
-    <DeleteSingleDialog open={open} onOpenChange={onOpenChange} month={month} target={target} />
+    <DeleteSingleDialog
+      open={open}
+      onOpenChange={onOpenChange}
+      month={month}
+      target={target}
+      fallbackFocus={fallbackFocus}
+    />
   )
 }
 
-function DeleteSingleDialog({ open, onOpenChange, target }: DeleteEntryDialogProps) {
+function DeleteSingleDialog({ open, onOpenChange, target, fallbackFocus }: DeleteEntryDialogProps) {
   const t = useTranslations('entryDelete')
   const reportStaleWrite = useReportStaleWrite()
   const format = useFormatters()
@@ -70,6 +85,7 @@ function DeleteSingleDialog({ open, onOpenChange, target }: DeleteEntryDialogPro
       <ConfirmDialog
         open={open}
         onOpenChange={onOpenChange}
+        fallbackFocus={fallbackFocus}
         icon={Trash2}
         tone="danger"
         title={t('title')}
@@ -115,6 +131,7 @@ function DeleteSingleDialog({ open, onOpenChange, target }: DeleteEntryDialogPro
     <ConfirmDialog
       open={open}
       onOpenChange={onOpenChange}
+      fallbackFocus={fallbackFocus}
       icon={Trash2}
       tone="danger"
       title={t('title')}
@@ -133,9 +150,15 @@ type DeleteRuleMonthDialogProps = {
   open: boolean
   onOpenChange: (open: boolean) => void
   occurrence: RecurrenceOccurrence
+  fallbackFocus?: (() => HTMLElement | null) | undefined
 }
 
-function DeleteRuleMonthDialog({ open, onOpenChange, occurrence }: DeleteRuleMonthDialogProps) {
+function DeleteRuleMonthDialog({
+  open,
+  onOpenChange,
+  occurrence,
+  fallbackFocus,
+}: DeleteRuleMonthDialogProps) {
   const t = useTranslations('entryScope')
   const format = useFormatters()
   const showToast = useToastStore((state) => state.show)
@@ -200,6 +223,7 @@ function DeleteRuleMonthDialog({ open, onOpenChange, occurrence }: DeleteRuleMon
     <ConfirmDialog
       open={open}
       onOpenChange={onOpenChange}
+      fallbackFocus={fallbackFocus}
       icon={Trash}
       tone="danger"
       title={t('deleteTitle', { name: template.name })}

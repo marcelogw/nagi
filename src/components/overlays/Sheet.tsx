@@ -1,7 +1,8 @@
-import { useRef, type ReactNode } from 'react'
+import type { ReactNode } from 'react'
 import { XIcon } from 'lucide-react'
 import { Dialog as DialogPrimitive } from 'radix-ui'
 import { useTranslations } from 'use-intl'
+import { useFocusReturn } from '@/hooks/use-focus-return'
 import { cn } from '@/lib/utils'
 
 type SheetSide = 'right' | 'left' | 'bottom'
@@ -63,10 +64,7 @@ export function Sheet({
 }: SheetProps) {
   const t = useTranslations('dialog')
   const bottom = side === 'bottom'
-  // Radix returns focus to its own Trigger, and a sheet is usually opened by
-  // something that is not one — a row action, a button in a toolbar. Without
-  // this, closing it drops focus on <body> and the keyboard user starts over.
-  const opener = useRef<HTMLElement | null>(null)
+  const focus = useFocusReturn()
 
   return (
     <DialogPrimitive.Root open={open} onOpenChange={onOpenChange}>
@@ -78,14 +76,8 @@ export function Sheet({
         <DialogPrimitive.Content
           data-slot="sheet-content"
           data-side={side}
-          onOpenAutoFocus={() => {
-            opener.current =
-              document.activeElement instanceof HTMLElement ? document.activeElement : null
-          }}
-          onCloseAutoFocus={(event) => {
-            event.preventDefault()
-            opener.current?.focus()
-          }}
+          onOpenAutoFocus={focus.remember}
+          onCloseAutoFocus={focus.giveBack}
           // Without a description Radix warns unless told there is none.
           {...(description ? {} : { 'aria-describedby': undefined })}
           className={cn(
@@ -118,7 +110,7 @@ export function Sheet({
             </div>
 
             {/* 44px below the breakpoint, 40px above: the touch-target floor. */}
-            <DialogPrimitive.Close className="-my-2 -mr-2 flex size-11 shrink-0 items-center justify-center rounded-sm text-foreground-muted transition-colors duration-fast ease-settle hover:bg-surface-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring motion-reduce:transition-none wide:size-10">
+            <DialogPrimitive.Close className="-my-2 -mr-2 flex size-touch shrink-0 items-center justify-center rounded-sm text-foreground-muted transition-colors duration-fast ease-settle hover:bg-surface-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring motion-reduce:transition-none wide:size-10">
               <XIcon aria-hidden className="size-icon-sm" />
               <span className="sr-only">{t('close')}</span>
             </DialogPrimitive.Close>

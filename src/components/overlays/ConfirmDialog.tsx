@@ -31,6 +31,8 @@ type ConfirmDialogProps = {
   body?: ReactNode
   /** The answers, as `AlertDialogAction`s. They close the dialog when clicked. */
   children: ReactNode
+  /** Where focus goes when the answer removed what opened the dialog. */
+  fallbackFocus?: (() => HTMLElement | null) | undefined
   'data-testid'?: string
 }
 
@@ -58,6 +60,7 @@ export function ConfirmDialog({
   cancel,
   body,
   children,
+  fallbackFocus,
   'data-testid': testId,
 }: ConfirmDialogProps) {
   const corner = cancel.placement === 'corner'
@@ -66,6 +69,7 @@ export function ConfirmDialog({
     <AlertDialog open={open} onOpenChange={onOpenChange}>
       <AlertDialogContent
         data-testid={testId}
+        fallbackFocus={fallbackFocus}
         className={cn(
           'flex flex-col gap-4 rounded-xl p-5',
           corner ? 'max-w-(--confirm-width-wide)' : 'max-w-(--confirm-width)',
@@ -91,7 +95,7 @@ export function ConfirmDialog({
           </div>
           {corner ? (
             // 44px below the breakpoint, 40px above: the touch-target floor.
-            <AlertDialogPrimitive.Cancel className="-mt-2 -mr-2 flex size-11 shrink-0 items-center justify-center rounded-md text-foreground-muted transition-colors duration-fast ease-settle hover:bg-surface-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring motion-reduce:transition-none wide:size-10">
+            <AlertDialogPrimitive.Cancel className="-mt-2 -mr-2 flex size-touch shrink-0 items-center justify-center rounded-md text-foreground-muted transition-colors duration-fast ease-settle hover:bg-surface-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring motion-reduce:transition-none wide:size-10">
               <XIcon aria-hidden className="size-icon-sm" />
               <span className="sr-only">{cancel.label}</span>
             </AlertDialogPrimitive.Cancel>

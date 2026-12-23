@@ -1,7 +1,8 @@
-import { useRef, type ReactNode, type RefObject } from 'react'
+import type { ReactNode, RefObject } from 'react'
 import { XIcon } from 'lucide-react'
 import { Dialog as DialogPrimitive } from 'radix-ui'
 import { useTranslations } from 'use-intl'
+import { useFocusReturn } from '@/hooks/use-focus-return'
 import { cn } from '@/lib/utils'
 
 type ModalSheetProps = {
@@ -68,9 +69,7 @@ export function ModalSheet({
   'data-testid': testId,
 }: ModalSheetProps) {
   const t = useTranslations('dialog')
-  // Same reason as `Sheet`: the opener is usually not a Radix trigger, so focus
-  // goes back to it by hand.
-  const opener = useRef<HTMLElement | null>(null)
+  const focus = useFocusReturn(fallbackFocus)
 
   return (
     <DialogPrimitive.Root open={open} onOpenChange={onOpenChange}>
@@ -79,23 +78,13 @@ export function ModalSheet({
         <DialogPrimitive.Content
           data-testid={testId}
           onOpenAutoFocus={(event) => {
-            // Opened by a link, nothing had focus: the body is no opener.
-            opener.current =
-              document.activeElement instanceof HTMLElement &&
-              document.activeElement !== document.body
-                ? document.activeElement
-                : null
+            focus.remember()
             if (initialFocus?.current) {
               event.preventDefault()
               initialFocus.current.focus()
             }
           }}
-          onCloseAutoFocus={(event) => {
-            event.preventDefault()
-            if (opener.current?.isConnected) opener.current.focus()
-            // The fallback may be far from where the reader was: the page stays put.
-            else fallbackFocus?.()?.focus({ preventScroll: true })
-          }}
+          onCloseAutoFocus={focus.giveBack}
           className="fixed inset-x-0 bottom-0 z-50 flex max-h-(--sheet-max-height) flex-col gap-4 rounded-t-xl border border-x-0 border-b-0 px-5 pt-2 pb-5 glass-panel outline-none state-open:animate-sheet-in-bottom state-closed:animate-sheet-out-bottom motion-reduce:state-open:animate-fade-in-fast motion-reduce:state-closed:animate-fade-out-fast wide:inset-x-4 wide:top-1/2 wide:bottom-auto wide:mx-auto wide:max-h-(--modal-max-height) wide:max-w-(--modal-width) wide:-translate-y-1/2 wide:gap-0 wide:rounded-xl wide:border-x wide:border-b wide:p-0 wide:state-open:animate-modal-in wide:state-closed:animate-modal-out wide:motion-reduce:state-open:animate-fade-in-fast wide:motion-reduce:state-closed:animate-fade-out-fast"
         >
           <span
@@ -126,7 +115,7 @@ export function ModalSheet({
               {description}
             </DialogPrimitive.Description>
             {/* 44px below the breakpoint, 40px above: the touch-target floor. */}
-            <DialogPrimitive.Close className="-my-2 -mr-2 flex size-11 shrink-0 items-center justify-center rounded-md text-foreground-muted transition-colors duration-fast ease-settle hover:bg-surface-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring motion-reduce:transition-none wide:size-10">
+            <DialogPrimitive.Close className="-my-2 -mr-2 flex size-touch shrink-0 items-center justify-center rounded-md text-foreground-muted transition-colors duration-fast ease-settle hover:bg-surface-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring motion-reduce:transition-none wide:size-10">
               <XIcon aria-hidden className="size-icon-sm" />
               <span className="sr-only">{t('close')}</span>
             </DialogPrimitive.Close>
