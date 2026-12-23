@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { act } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { CardId, CategoryId, CreditCard, Recurrence } from '@/domain/entities'
 import type { EditTarget } from '@/domain/entry-form'
@@ -112,6 +113,32 @@ describe('DeleteEntryDialog', () => {
     expect(ledger().savingsEntries[entry.month] ?? []).toEqual([])
   })
 
+  it.each([
+    ['entry', () => useLedgerStore.setState({ expenses: {} })],
+    ['rule', () => useLedgerStore.setState({ recurrences: [] })],
+  ])('says so when another tab already deleted the %s', async (kind, removeIt) => {
+    const entry = makeExpense({ id: 'e1' as Uuid })
+    useLedgerStore.setState({ expenses: { [entry.month]: [entry] }, recurrences: [RENT] })
+    const target: EditTarget =
+      kind === 'rule'
+        ? ruleTarget(RENT, DECEMBER)
+        : { kind: 'expense', row: { source: 'entry', date: entry.date, entry } }
+    const { user, onOpenChange } = renderDelete(target)
+
+    // In braces: a persisted store's `setState` returns a promise, which `act` would wait on.
+    act(() => {
+      removeIt()
+    })
+    await user.click(
+      screen.getByRole('button', { name: kind === 'rule' ? 'Only December' : 'Delete' }),
+    )
+
+    const toast = await screen.findByTestId('toast')
+    expect(toast).toHaveTextContent('This item was changed or removed in another tab')
+    expect(toast).not.toHaveTextContent('skipped')
+    expect(onOpenChange).toHaveBeenCalledWith(false)
+  })
+
   it('Cancel keeps the entry', async () => {
     const entry = makeExpense({ id: 'e1' as Uuid })
     useLedgerStore.setState({ expenses: { [entry.month]: [entry] } })
@@ -171,7 +198,7 @@ describe('DeleteEntryDialog', () => {
       expect(ledger().recurrences).toEqual([])
     })
 
-    it('Undo is a no-op once the card the month named is deleted', async () => {
+    it('Undo keeps the skip, and says why, once the card the month named is deleted', async () => {
       const [gone, kept] = ['gone', 'kept'].map((id, order) => ({
         id: id as CardId,
         name: id,
@@ -195,6 +222,7 @@ describe('DeleteEntryDialog', () => {
       expect(ledger().recurrences).toEqual([
         { ...RENT, exceptions: { [DECEMBER]: { skip: true } } },
       ])
+      expect(await screen.findByText("Couldn't bring Rent back in December")).toBeInTheDocument()
       expect(checkSnapshot(currentSnapshot())).toMatchObject({ ok: true })
     })
 
@@ -208,6 +236,17 @@ describe('DeleteEntryDialog', () => {
       await user.click(within(toast).getByRole('button', { name: 'Undo' }))
 
       expect(ledger().recurrences[0]?.exceptions).toEqual({ [DECEMBER]: override })
+    })
+
+    it('offers no Undo for a month another tab already skipped', async () => {
+      const { user } = renderDelete(ruleTarget(RENT, DECEMBER))
+      act(() => {
+        ledger().setRuleException(RENT.id, DECEMBER, { skip: true })
+      })
+      await user.click(screen.getByRole('button', { name: 'Only December' }))
+
+      expect(await screen.findByTestId('toast')).toHaveTextContent('changed or removed')
+      expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull()
     })
 
     it('"onwards" ends the rule before the month', async () => {

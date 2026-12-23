@@ -102,8 +102,11 @@ export function CategorySelect({
       </label>
 
       <SelectPrimitive.Root
-        value={value ?? ''}
-        onValueChange={(next) => onChange(next as CategoryId)}
+        // A category another tab deleted reads as not chosen.
+        value={selected?.id ?? ''}
+        onValueChange={(next) => {
+          if (next !== '') onChange(next as CategoryId)
+        }}
       >
         <SelectPrimitive.Trigger
           id={triggerId}

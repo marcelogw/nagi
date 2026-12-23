@@ -523,3 +523,70 @@ test.describe('Add details — card and note', () => {
     }
   })
 })
+
+test('an edit of an entry another tab deleted closes and says so', async ({ page, context }) => {
+  await gotoMonth(page, '2026-03')
+  await createEntry(page, {
+    type: 'Expense',
+    amount: '80',
+    category: 'Groceries',
+    name: 'Market',
+  })
+  await settleWrites(page)
+  const other = await context.newPage()
+  await other.clock.setFixedTime(TODAY)
+  await gotoMonth(other, '2026-03')
+
+  await rowAction(page, 'Edit', 'Market')
+  await page.getByTestId('entry-name').fill('Market run')
+
+  await rowAction(other, 'Delete', 'Market')
+  await other.getByTestId('entry-delete-confirm').click()
+  await expect(page.getByText('Market', { exact: true })).toHaveCount(0)
+
+  await page.getByTestId('entry-form-save').click()
+  await expect(page.getByTestId('entry-form')).toHaveCount(0)
+  await expect(page.getByTestId('toast')).toContainText(
+    'This item was changed or removed in another tab',
+  )
+  await expect(page.getByText('Market run')).toHaveCount(0)
+  await expect(page.getByRole('heading', { name: 'Monthly view', level: 2 })).toBeFocused()
+})
+
+test('on a phone, a chosen card another tab deleted is shown in error', async ({
+  page,
+  context,
+}) => {
+  const other = await context.newPage()
+  await other.clock.setFixedTime(TODAY)
+  await other.goto('/cards')
+  for (const name of ['Nubank', 'Master']) {
+    await other.getByTestId('card-new').click()
+    await other.getByTestId('card-name').fill(name)
+    await other.getByTestId('card-form-submit').click()
+    await expect(other.getByTestId('card-form-submit')).toHaveCount(0)
+  }
+  await settleWrites(other)
+
+  await page.setViewportSize({ width: 375, height: 667 })
+  await gotoMonth(page, '2026-03')
+  await page.getByTestId('entry-new-empty').click()
+  await page.getByTestId('entry-amount').fill('80')
+  await page.getByRole('combobox', { name: 'Category' }).click()
+  await page.getByRole('option', { name: 'Groceries' }).click()
+  await page.getByTestId('entry-name').fill('Market')
+  await page.getByTestId('entry-details-toggle').click()
+  await page.getByTestId('entry-card').click()
+  await page.getByRole('option', { name: 'Nubank' }).click()
+  await page.getByTestId('entry-details-toggle').click()
+
+  await other.getByRole('button', { name: 'Delete Nubank' }).click()
+  await other.getByTestId('delete-card-confirm').click()
+  await expect(page.getByTestId('entry-details-summary')).not.toContainText('Nubank')
+
+  await page.getByTestId('entry-form-save-compact').click()
+  await expect(page.getByTestId('entry-card')).toBeFocused()
+  await expect(
+    page.getByText('This card was removed in another tab. Choose another.'),
+  ).toBeInViewport({ ratio: 0.9 })
+})

@@ -6,6 +6,7 @@ import type { Recurrence } from '@/domain/entities'
 import type { MonthRow, StoredEntry } from '@/domain/ledger'
 import type { Cents } from '@/domain/money'
 import { differingMonths, type DifferingMonth, type TemplateField } from '@/domain/monthly-view'
+import { useReportStaleWrite } from '@/hooks/use-report-stale-write'
 import { useFormatters } from '@/i18n/formatters'
 import { cn } from '@/lib/utils'
 import { useLedgerStore } from '@/stores/ledger-store'
@@ -90,7 +91,7 @@ export function EntryInfoDialog({
       }
     >
       {row === null ? null : rule ? (
-        <RuleInfo rule={rule} />
+        <RuleInfo rule={rule} onGone={() => onOpenChange(false)} />
       ) : row.source === 'rule' ? null : (
         <SingleInfo
           row={row}
@@ -159,7 +160,8 @@ function SingleInfo({
   )
 }
 
-function RuleInfo({ rule }: { rule: Recurrence }) {
+/** `onGone` closes the panel, once a "Restaurar" finds the rule deleted in another tab. */
+function RuleInfo({ rule, onGone }: { rule: Recurrence; onGone: () => void }) {
   const t = useTranslations('monthlyView.info')
   const format = useFormatters()
   const months = useMemo(() => differingMonths(rule), [rule])
@@ -184,7 +186,7 @@ function RuleInfo({ rule }: { rule: Recurrence }) {
           </h3>
           <ul role="list" className="m-0 flex list-none flex-col p-0">
             {months.map((month) => (
-              <DifferingMonthRow key={month.month} rule={rule} month={month} />
+              <DifferingMonthRow key={month.month} rule={rule} month={month} onGone={onGone} />
             ))}
           </ul>
         </section>
@@ -193,10 +195,19 @@ function RuleInfo({ rule }: { rule: Recurrence }) {
   )
 }
 
-function DifferingMonthRow({ rule, month }: { rule: Recurrence; month: DifferingMonth }) {
+function DifferingMonthRow({
+  rule,
+  month,
+  onGone,
+}: {
+  rule: Recurrence
+  month: DifferingMonth
+  onGone: () => void
+}) {
   const t = useTranslations('monthlyView.info')
   const format = useFormatters()
   const setRuleException = useLedgerStore((state) => state.setRuleException)
+  const reportStaleWrite = useReportStaleWrite()
   const label = format.monthShort(month.month)
   const Icon = month.kind === 'skip' ? CalendarX : Pencil
   // Spelled out, never assembled: `check-messages` reads literal keys.
@@ -213,6 +224,15 @@ function DifferingMonthRow({ rule, month }: { rule: Recurrence; month: Differing
     month.kind === 'override'
       ? month.changed.flatMap((field) => (field === 'amount' ? [] : [fieldName[field]]))
       : []
+
+  function restore() {
+    try {
+      setRuleException(rule.id, month.month, null)
+    } catch (error) {
+      reportStaleWrite(error)
+      onGone()
+    }
+  }
 
   return (
     <li
@@ -253,7 +273,7 @@ function DifferingMonthRow({ rule, month }: { rule: Recurrence; month: Differing
         type="button"
         aria-label={t('restoreLabel', { month: label })}
         className="shrink-0 rounded-sm px-2 py-1 text-body font-semibold text-primary-text transition-colors duration-fast ease-settle hover:bg-primary-tint focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring motion-reduce:transition-none"
-        onClick={() => setRuleException(rule.id, month.month, null)}
+        onClick={restore}
       >
         {t('restore')}
       </button>

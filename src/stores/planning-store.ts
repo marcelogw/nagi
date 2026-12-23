@@ -98,6 +98,9 @@ export const usePlanningStore = create<PlanningState>()(
       },
 
       deleteInstallment: (id) => {
+        if (!get().installments.some((installment) => installment.id === id)) {
+          throw new InstallmentNotFoundError(id)
+        }
         set((state) => {
           state.installments = state.installments.filter((installment) => installment.id !== id)
         })

@@ -200,6 +200,7 @@ export function MonthlyViewScreen({ month, onMonthChange }: MonthlyViewScreenPro
   // A month holding only savings is not empty: Guardou is a third of what it shows.
   const isEmpty = incomeRows.length === 0 && expenseRows.length === 0 && savingsRows.length === 0
 
+  const headingRef = useRef<HTMLHeadingElement>(null)
   const [formTarget, setFormTarget] = useState<EditTarget | 'new' | null>(null)
   const [deleteTarget, setDeleteTarget] = useState<EditTarget | null>(null)
   const [infoTarget, setInfoTarget] = useState<InfoTarget | null>(null)
@@ -237,7 +238,11 @@ export function MonthlyViewScreen({ month, onMonthChange }: MonthlyViewScreenPro
     <div className="flex flex-1 flex-col gap-5" data-testid="monthly-view" data-month={month}>
       <div className="flex flex-col gap-4 wide:flex-row wide:items-start wide:justify-between">
         <div className="flex flex-col gap-1">
-          <h2 className="font-heading text-title font-extrabold tracking-tight text-foreground">
+          <h2
+            ref={headingRef}
+            tabIndex={-1}
+            className="font-heading text-title font-extrabold tracking-tight text-foreground outline-none"
+          >
             {t('title')}
           </h2>
           <p className="text-body text-foreground-muted">{t('subtitle')}</p>
@@ -365,6 +370,7 @@ export function MonthlyViewScreen({ month, onMonthChange }: MonthlyViewScreenPro
         }}
         month={month}
         target={formShown === 'new' || formShown === null ? undefined : formShown}
+        fallbackFocus={() => headingRef.current}
       />
 
       {/* Room under the last row for the FAB, so it never sits on an amount. */}

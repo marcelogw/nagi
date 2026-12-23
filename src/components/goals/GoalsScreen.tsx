@@ -18,6 +18,7 @@ import {
   type GoalSort,
 } from '@/domain/goal-list'
 import { currentMonth } from '@/domain/month'
+import { useReportStaleWrite } from '@/hooks/use-report-stale-write'
 import { useLedgerStore } from '@/stores/ledger-store'
 import { usePlanningStore } from '@/stores/planning-store'
 import { useToastStore } from '@/stores/toast-store'
@@ -62,6 +63,7 @@ export function GoalsScreen({ historyGoalId, onOpenHistory, onCloseHistory }: Go
   const completeGoal = usePlanningStore((state) => state.completeGoal)
   const reactivateGoal = usePlanningStore((state) => state.reactivateGoal)
   const showToast = useToastStore((state) => state.show)
+  const reportStaleWrite = useReportStaleWrite()
   const deleteGoal = usePlanningStore((state) => state.deleteGoal)
   const savingsByMonth = useLedgerStore((state) => state.savingsEntries)
 
@@ -153,7 +155,11 @@ export function GoalsScreen({ historyGoalId, onOpenHistory, onCloseHistory }: Go
 
   function handleDeleteConfirm() {
     if (!deleteTarget) return
-    deleteGoal(deleteTarget.id)
+    try {
+      deleteGoal(deleteTarget.id)
+    } catch (error) {
+      reportStaleWrite(error)
+    }
     setDeleteTarget(null)
     // The card that opened the dialog is gone; the screen's heading is the
     // nearest place that still exists.

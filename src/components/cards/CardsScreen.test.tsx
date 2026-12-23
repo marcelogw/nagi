@@ -5,6 +5,7 @@ import { messagesFor } from '@/i18n/locales'
 import type { CardId, CreditCard, Installment } from '@/domain/entities'
 import type { Uuid } from '@/domain/ids'
 import type { Cents } from '@/domain/money'
+import { useToastStore } from '@/stores/toast-store'
 import { useCatalogStore } from '@/stores/catalog-store'
 import { usePlanningStore } from '@/stores/planning-store'
 import { useSettingsStore } from '@/stores/settings-store'
@@ -96,6 +97,20 @@ describe('CardsScreen', () => {
       'Nubank Platinum',
     )
     expect(screen.getByTestId('card-tile-nubank')).toHaveTextContent('Nubank Platinum')
+  })
+
+  it('closes and says so when another tab deleted the card being edited', async () => {
+    const { user } = render(<CardsScreen />)
+
+    await user.click(screen.getByTestId('card-edit-nubank'))
+    useCatalogStore.setState({ creditCards: [] })
+    await user.type(screen.getByTestId('card-name'), ' 2')
+    await user.click(screen.getByTestId('card-form-submit'))
+
+    await waitFor(() => expect(screen.getByTestId('card-new')).toHaveFocus())
+    expect(useToastStore.getState().toasts.at(-1)?.message).toBe(
+      'This item was changed or removed in another tab',
+    )
   })
 
   it('saves only what was changed, keeping what another tab changed meanwhile', async () => {

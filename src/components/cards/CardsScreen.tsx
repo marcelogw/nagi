@@ -7,6 +7,7 @@ import { changedFields } from '@/domain/changes'
 import type { CardId, CreditCard } from '@/domain/entities'
 import { currentMonth } from '@/domain/month'
 import { useDragReorder } from '@/hooks/use-drag-reorder'
+import { useReportStaleWrite } from '@/hooks/use-report-stale-write'
 import { useCatalogStore } from '@/stores/catalog-store'
 import { usePlanningStore } from '@/stores/planning-store'
 import { CARD_COLOR_SWATCHES } from './cardColors'
@@ -33,6 +34,7 @@ const BLANK_CARD: CardFormValues = {
  */
 export function CardsScreen() {
   const t = useTranslations('cards.screen')
+  const reportStaleWrite = useReportStaleWrite()
   const month = currentMonth()
 
   const cards = useCatalogStore((state) => state.creditCards)
@@ -57,7 +59,8 @@ export function CardsScreen() {
   function closeForm() {
     setFormTarget(null)
     const trigger = formTriggerRef.current
-    setTimeout(() => trigger?.focus(), 0)
+    // The tile may have gone with a card another tab deleted.
+    setTimeout(() => (trigger?.isConnected ? trigger : newCardButtonRef.current)?.focus(), 0)
   }
 
   // A closing dialog stays mounted for its exit animation, so each one reads
@@ -93,14 +96,22 @@ export function CardsScreen() {
       createCard(values.name, { color: values.color, limit: values.limit })
     } else if (formTarget) {
       const { name, color, limit } = formTarget
-      updateCard(formTarget.id, changedFields({ name, color, limit }, values))
+      try {
+        updateCard(formTarget.id, changedFields({ name, color, limit }, values))
+      } catch (error) {
+        reportStaleWrite(error)
+      }
     }
     closeForm()
   }
 
   function handleDeleteConfirm(reassignToId: CardId) {
     if (!deleteTarget) return
-    deleteCard(deleteTarget.id, reassignToId)
+    try {
+      deleteCard(deleteTarget.id, reassignToId)
+    } catch (error) {
+      reportStaleWrite(error)
+    }
     setDeleteTarget(null)
     setTimeout(() => newCardButtonRef.current?.focus(), 0)
   }

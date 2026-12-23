@@ -9,11 +9,13 @@ import type { Month } from '@/domain/month'
 import { expandMonth } from '@/domain/recurrence'
 import { installmentOccurrence } from '@/domain/installments'
 import { makeExpense, makeInstallment, makeRecurrence } from '@/domain/testing/fixtures'
+import { act } from '@testing-library/react'
 import { render, screen, waitFor, within } from '@/test/render'
 import { useCatalogStore } from '@/stores/catalog-store'
 import { useLedgerStore } from '@/stores/ledger-store'
 import { usePlanningStore } from '@/stores/planning-store'
 import { useSettingsStore } from '@/stores/settings-store'
+import { useToastStore } from '@/stores/toast-store'
 import { EntryFormDialog } from './EntryFormDialog'
 
 const m = (value: string) => value as Month
@@ -587,6 +589,24 @@ describe('EntryFormDialog', () => {
         usePlanningStore.setState({ installments: [plan], goals: [] })
       })
 
+      it('saves a new name after another tab moved the plan to another card', async () => {
+        const own: CreditCard = { ...NUBANK, id: plan.cardId }
+        const other: CreditCard = { ...NUBANK, id: 'other' as CardId, name: 'Other', order: 1 }
+        useCatalogStore.setState({ creditCards: [own, other] })
+        const { user, onOpenChange } = renderForm(planTarget(DECEMBER))
+        await user.type(screen.getByTestId('entry-name'), ' 2')
+        act(() => {
+          useCatalogStore.getState().deleteCard(own.id, other.id)
+        })
+        await save(user)
+
+        expect(onOpenChange).toHaveBeenCalledWith(false)
+        expect(usePlanningStore.getState().installments[0]).toMatchObject({
+          name: `${plan.name} 2`,
+          cardId: 'other',
+        })
+      })
+
       it('keeps it a plan: no Repeats, no Payment, no "No card"', async () => {
         const { user } = renderForm(planTarget(DECEMBER))
         expect(screen.queryByTestId('entry-repeat')).toBeNull()
@@ -643,6 +663,108 @@ describe('EntryFormDialog', () => {
         await user.click(await screen.findByTestId('entry-installment-past-save'))
         expect(usePlanningStore.getState().installments[0]?.amountPerInstallment).toBe(15000)
       })
+    })
+  })
+
+  describe('after another tab changed the data', () => {
+    const MASTER: CreditCard = { ...NUBANK, id: 'master' as CardId, name: 'Master', order: 1 }
+    const RENT = makeRecurrence({
+      id: 'rent' as Uuid,
+      startMonth: m('2026-07'),
+      template: {
+        name: 'Rent',
+        day: 5,
+        amount: 240000 as Cents,
+        categoryId: 'housing' as CategoryId,
+      },
+    })
+
+    beforeEach(() => {
+      useToastStore.setState({ toasts: [] })
+      useCatalogStore.setState({ creditCards: [NUBANK, MASTER] })
+    })
+
+    const lastToast = () => useToastStore.getState().toasts.at(-1)?.message
+    const GONE = 'This item was changed or removed in another tab'
+
+    it('closes and says so when the entry is gone', async () => {
+      const entry = makeExpense({ month: DECEMBER, date: '2026-12-16' as IsoDate })
+      useLedgerStore.setState({ expenses: { [DECEMBER]: [entry] } })
+      const { user, onOpenChange } = renderForm(entryTarget(entry))
+      await user.type(screen.getByTestId('entry-name'), ' again')
+      act(() => {
+        useLedgerStore.setState({ expenses: {} })
+      })
+      await save(user)
+
+      expect(onOpenChange).toHaveBeenCalledWith(false)
+      expect(lastToast()).toBe(GONE)
+      expect(ledger().expenses).toEqual({})
+    })
+
+    it('closes and says so when the rule goes while the scope is asked', async () => {
+      useLedgerStore.setState({ recurrences: [RENT] })
+      const { user, onOpenChange } = renderForm(ruleTarget(RENT, DECEMBER))
+      await user.type(screen.getByTestId('entry-name'), ' again')
+      await save(user)
+      act(() => {
+        useLedgerStore.setState({ recurrences: [] })
+      })
+      await user.click(screen.getByRole('button', { name: 'Only December' }))
+
+      expect(onOpenChange).toHaveBeenCalledWith(false)
+      expect(lastToast()).toBe(GONE)
+    })
+
+    it.each([
+      ['Master', 'master'],
+      ['No card', undefined],
+    ])('keeps the form open when only the card is gone, until %s is chosen', async (name, id) => {
+      const { user, onOpenChange } = renderForm()
+      await user.type(screen.getByTestId('entry-amount'), '10')
+      await pick(user, 'Category', 'Groceries')
+      await user.type(screen.getByTestId('entry-name'), 'Bread')
+      await user.click(screen.getByTestId('entry-details-toggle'))
+      await pick(user, 'Card', 'Nubank')
+      await user.click(screen.getByTestId('entry-details-toggle'))
+      act(() => {
+        useCatalogStore.getState().deleteCard(NUBANK.id, MASTER.id)
+      })
+      await save(user)
+
+      const card = screen.getByRole('combobox', { name: 'Card' })
+      expect(card).toHaveAccessibleDescription(
+        'This card was removed in another tab. Choose another.',
+      )
+      expect(card).toHaveTextContent('Choose a card')
+      await waitFor(() => expect(card).toHaveFocus())
+      // Closed over the error, the section opens again on the next refusal.
+      await user.click(screen.getByTestId('entry-details-toggle'))
+      await save(user)
+      expect(screen.getByTestId('entry-details-toggle')).toHaveAttribute('aria-expanded', 'true')
+      expect(onOpenChange).not.toHaveBeenCalled()
+      expect(ledger().expenses).toEqual({})
+      expect(useToastStore.getState().toasts).toEqual([])
+
+      await pick(user, 'Card', name)
+      await save(user)
+      expect(onOpenChange).toHaveBeenCalledWith(false)
+      expect(ledger().expenses[DECEMBER]?.[0]?.cardId).toBe(id)
+    })
+
+    it('keeps the form open when the category goes while the scope is asked', async () => {
+      useLedgerStore.setState({ recurrences: [RENT] })
+      const { user, onOpenChange } = renderForm(ruleTarget(RENT, DECEMBER))
+      await pick(user, 'Category', 'Groceries')
+      await save(user)
+      act(() => {
+        useCatalogStore.getState().deleteCategory('groceries' as CategoryId)
+      })
+      await user.click(screen.getByRole('button', { name: 'Only December' }))
+
+      expect(onOpenChange).not.toHaveBeenCalled()
+      expect(screen.getByText('Choose a category.')).toBeInTheDocument()
+      expect(ledger().recurrences).toEqual([RENT])
     })
   })
 })

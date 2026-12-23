@@ -1894,12 +1894,21 @@ read those stores again. Settings do the same through the browser's own
 - **No write may name a category, card or goal that is gone.** The stores check
   it, not only the forms, because a stored id that resolves to nothing makes
   the backup one the import refuses. A category of another type counts as gone.
-  Undoing a skip whose month named a deleted card or category does nothing: the
-  month stays skipped. That includes data that already named something missing
+  Undoing a skip whose month named a deleted card or category leaves the
+  month skipped. That includes data that already named something missing
   before the skip.
-- **An open form is not told.** Saving over an entry, plan or goal that another
-  tab deleted, or with a card it deleted, stores nothing and leaves the form
-  open without a message, since none is drawn.
+- **A refused save says so** (#205), with components that already exist, since
+  no message is drawn. When what a form or a delete dialog is about was removed
+  by another tab, or its month went to another rule, it closes and a toast
+  reads "This item was changed or removed in another tab" / "Nothing was changed
+  here". What was typed is lost: there is nothing left to save it on.
+- **A chosen card or category that is gone keeps the form open**, with that
+  field in error and the rest as typed. It is not a toast: on a phone the form
+  covers the place where toasts appear.
+- **Undoing a skip that cannot be put back** shows "Couldn't bring {name} back
+  in {month}" and why. It stays silent when the rule is gone or
+  no longer reaches the month, or the month is already back, since the screen
+  shows that.
 
 ### Theme, language and currency on the settings screen
 

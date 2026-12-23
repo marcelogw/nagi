@@ -1,10 +1,18 @@
-import { CalendarX, Trash, Trash2 } from 'lucide-react'
+import { CalendarX, CircleAlert, Trash, Trash2 } from 'lucide-react'
 import { useTranslations } from 'use-intl'
 import { ConfirmAction, ConfirmDialog } from '@/components/overlays/ConfirmDialog'
 import type { EditTarget } from '@/domain/entry-form'
 import { NotFoundError } from '@/domain/errors'
+import type { RecurrenceException } from '@/domain/entities'
+import { requireRule } from '@/domain/ledger'
 import type { Month } from '@/domain/month'
-import { covers, producesRowIn, type RecurrenceOccurrence } from '@/domain/recurrence'
+import {
+  covers,
+  MonthOutsideRecurrenceError,
+  producesRowIn,
+  type RecurrenceOccurrence,
+} from '@/domain/recurrence'
+import { useReportStaleWrite } from '@/hooks/use-report-stale-write'
 import { useFormatters } from '@/i18n/formatters'
 import { useLedgerStore } from '@/stores/ledger-store'
 import { usePlanningStore } from '@/stores/planning-store'
@@ -54,6 +62,7 @@ export function DeleteEntryDialog({ open, onOpenChange, month, target }: DeleteE
 
 function DeleteSingleDialog({ open, onOpenChange, target }: DeleteEntryDialogProps) {
   const t = useTranslations('entryDelete')
+  const reportStaleWrite = useReportStaleWrite()
   const format = useFormatters()
   if (target.kind === 'expense' && target.row.source === 'installment') {
     const plan = target.row.occurrence.installment
@@ -71,7 +80,13 @@ function DeleteSingleDialog({ open, onOpenChange, target }: DeleteEntryDialogPro
         <ConfirmAction
           variant="destructive"
           data-testid="entry-delete-confirm"
-          onClick={() => usePlanningStore.getState().deleteInstallment(plan.id)}
+          onClick={() => {
+            try {
+              usePlanningStore.getState().deleteInstallment(plan.id)
+            } catch (error) {
+              reportStaleWrite(error)
+            }
+          }}
         >
           {t('confirm')}
         </ConfirmAction>
@@ -88,8 +103,12 @@ function DeleteSingleDialog({ open, onOpenChange, target }: DeleteEntryDialogPro
 
   function remove() {
     const ledger = useLedgerStore.getState()
-    if (target.kind === 'savings') ledger.deleteSavingsEntry(target.entry.month, target.entry.id)
-    else if (entry !== null) ledger.deleteEntry(target.kind, entry.month, entry.id)
+    try {
+      if (target.kind === 'savings') ledger.deleteSavingsEntry(target.entry.month, target.entry.id)
+      else if (entry !== null) ledger.deleteEntry(target.kind, entry.month, entry.id)
+    } catch (error) {
+      reportStaleWrite(error)
+    }
   }
 
   return (
@@ -120,13 +139,23 @@ function DeleteRuleMonthDialog({ open, onOpenChange, occurrence }: DeleteRuleMon
   const t = useTranslations('entryScope')
   const format = useFormatters()
   const showToast = useToastStore((state) => state.show)
+  const reportStaleWrite = useReportStaleWrite()
   const { recurrence: rule, month, template } = occurrence
   const atStart = month === rule.startMonth
   const monthName = format.monthName(month)
 
   function skip() {
-    const ledger = useLedgerStore.getState()
-    const previous = ledger.setRuleException(rule.id, month, { skip: true })
+    let previous: RecurrenceException | undefined
+    try {
+      const ledger = useLedgerStore.getState()
+      // Skipped in another tab already: the undo would put that skip back.
+      if (!producesRowIn(requireRule(ledger.recurrences, rule.id), month)) {
+        throw new MonthOutsideRecurrenceError(month)
+      }
+      previous = ledger.setRuleException(rule.id, month, { skip: true })
+    } catch (error) {
+      return reportStaleWrite(error)
+    }
     showToast({
       icon: CalendarX,
       message: t('skipped', { name: template.name, month: monthName }),
@@ -135,8 +164,9 @@ function DeleteRuleMonthDialog({ open, onOpenChange, occurrence }: DeleteRuleMon
         label: t('undo'),
         run: () => {
           // While the toast was up the rule may have been deleted or cut short,
-          // the month brought back, or the card or category its override named
-          // deleted: then there is nothing to put back, and the undo is a no-op.
+          // or the month brought back: then there is nothing to put back, and
+          // the undo is a no-op. A card or category its override named may have
+          // been deleted: the month stays skipped, and a toast says why.
           const ledger = useLedgerStore.getState()
           const current = ledger.recurrences.find((candidate) => candidate.id === rule.id)
           if (current === undefined || !covers(current, month)) return
@@ -145,10 +175,23 @@ function DeleteRuleMonthDialog({ open, onOpenChange, occurrence }: DeleteRuleMon
             ledger.setRuleException(rule.id, month, previous ?? null)
           } catch (error) {
             if (!(error instanceof NotFoundError)) throw error
+            showToast({
+              icon: CircleAlert,
+              message: t('undoRefused', { name: template.name, month: monthName }),
+              description: t('undoRefusedDescription'),
+            })
           }
         },
       },
     })
+  }
+
+  function deleteOnwards() {
+    try {
+      useLedgerStore.getState().deleteRuleFrom(rule.id, month)
+    } catch (error) {
+      reportStaleWrite(error)
+    }
   }
 
   const since = t('deleteMessage', { start: format.monthShort(rule.startMonth) })
@@ -170,7 +213,7 @@ function DeleteRuleMonthDialog({ open, onOpenChange, occurrence }: DeleteRuleMon
       <ConfirmAction
         variant="destructive"
         data-testid="entry-delete-onwards"
-        onClick={() => useLedgerStore.getState().deleteRuleFrom(rule.id, month)}
+        onClick={deleteOnwards}
       >
         {atStart
           ? t('deleteAll')

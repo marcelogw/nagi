@@ -1,4 +1,4 @@
-import { useId, useMemo, useState } from 'react'
+import { useId, useMemo, useRef } from 'react'
 import { Check, ChevronDown, ChevronUp, Plus } from 'lucide-react'
 import { Select as SelectPrimitive } from 'radix-ui'
 import { useTranslations } from 'use-intl'
@@ -30,6 +30,11 @@ type EntryDetailsProps = {
    * not offered and the card cannot be taken away — "Sem cartão" is left out.
    */
   plan: boolean
+  /** Set when the chosen card was refused: the message under Cartão. */
+  cardError?: string
+  /** Owned by the form, which opens the section to show `cardError`. */
+  open: boolean
+  onOpenChange: (open: boolean) => void
   onCardChange: (cardId: CardId | null) => void
   onDescriptionChange: (description: string) => void
   onPaymentChange: (payment: Payment) => void
@@ -56,6 +61,9 @@ export function EntryDetails({
   payment,
   installmentCount,
   plan,
+  cardError,
+  open,
+  onOpenChange,
   onCardChange,
   onDescriptionChange,
   onPaymentChange,
@@ -63,9 +71,10 @@ export function EntryDetails({
 }: EntryDetailsProps) {
   const t = useTranslations('entryForm.details')
   const bodyId = useId()
-  const [open, setOpen] = useState(false)
+  const cardFieldRef = useRef<HTMLDivElement>(null)
+  const hasCardError = cardError !== undefined
 
-  const showCard = type === 'expense' && cards.length > 0
+  const showCard = type === 'expense' && (cards.length > 0 || hasCardError)
   const card = showCard ? cards.find((c) => c.id === cardId) : undefined
   const hasNote = description.trim() !== ''
   // A rule and an installment plan are two schedules: Pagamento is for once.
@@ -109,7 +118,7 @@ export function EntryDetails({
         aria-expanded={open}
         aria-controls={bodyId}
         data-testid="entry-details-toggle"
-        onClick={() => setOpen((current) => !current)}
+        onClick={() => onOpenChange(!open)}
         className="inline-flex items-center gap-1.5 self-start rounded-sm py-1 pr-2 text-body font-semibold text-primary-text transition-colors duration-fast ease-settle hover:bg-primary-tint focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring motion-reduce:transition-none"
       >
         {open ? (
@@ -135,6 +144,13 @@ export function EntryDetails({
       <div
         id={bodyId}
         inert={!open}
+        onTransitionEnd={(event) => {
+          // Focused while the section still had no height, the field in error
+          // could not be scrolled to; it can once the section has opened.
+          if (event.target === event.currentTarget && open && hasCardError) {
+            cardFieldRef.current?.scrollIntoView({ block: 'nearest' })
+          }
+        }}
         className={cn(
           'grid transition-all duration-base ease-settle motion-reduce:transition-none',
           open ? 'grid-rows-(--rows-expanded)' : 'grid-rows-(--rows-collapsed)',
@@ -144,7 +160,14 @@ export function EntryDetails({
           {/* The gap sits inside the clipped box, so a closed section takes no room. */}
           <div className="flex flex-col gap-4 pt-4">
             {showCard ? (
-              <CardSelect cards={cards} value={cardId} allowNone={!plan} onChange={onCardChange} />
+              <CardSelect
+                ref={cardFieldRef}
+                cards={cards}
+                value={cardId}
+                allowNone={!plan}
+                error={cardError}
+                onChange={onCardChange}
+              />
             ) : null}
             {showPayment ? (
               <div className="flex flex-col gap-2">
@@ -184,6 +207,8 @@ type CardSelectProps = {
   value: CardId | null
   /** Whether "Sem cartão" is offered — not for an installment plan, which needs a card. */
   allowNone: boolean
+  error?: string
+  ref?: React.RefObject<HTMLDivElement | null>
   onChange: (cardId: CardId | null) => void
 }
 
@@ -200,25 +225,35 @@ function CardDot({ color }: { color: string }) {
 }
 
 /** "Cartão": "Sem cartão" first, then the cards in their own order. */
-function CardSelect({ cards, value, allowNone, onChange }: CardSelectProps) {
+function CardSelect({ cards, value, allowNone, error, ref, onChange }: CardSelectProps) {
   const t = useTranslations('entryForm.details')
   const triggerId = useId()
+  const errorId = `${triggerId}-error`
   const ordered = useMemo(() => cards.toSorted((a, b) => a.order - b.order), [cards])
   const selected = ordered.find((card) => card.id === value)
 
   return (
-    <div className="flex flex-col gap-2">
+    <div ref={ref} className="flex flex-col gap-2">
       <label className="text-body font-medium text-foreground" htmlFor={triggerId}>
         {t('cardLabel')}
       </label>
       <SelectPrimitive.Root
-        value={selected?.id ?? NO_CARD}
-        onValueChange={(next) => onChange(next === NO_CARD ? null : (next as CardId))}
+        // Nothing is chosen while in error, so "Sem cartão" counts as a choice too.
+        value={selected?.id ?? (error === undefined && allowNone ? NO_CARD : '')}
+        onValueChange={(next) => {
+          // Radix reports '' by itself when the chosen card leaves the list.
+          if (next !== '') onChange(next === NO_CARD ? null : (next as CardId))
+        }}
       >
         <SelectPrimitive.Trigger
           id={triggerId}
           data-testid="entry-card"
-          className="flex items-center gap-2.5 rounded-md border border-input bg-surface px-2.5 py-1.5 text-left transition-colors duration-fast ease-settle hover:border-border-strong focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring motion-reduce:transition-none"
+          aria-invalid={error !== undefined || undefined}
+          aria-describedby={error !== undefined ? errorId : undefined}
+          className={cn(
+            'flex items-center gap-2.5 rounded-md border bg-surface px-2.5 py-1.5 text-left transition-colors duration-fast ease-settle focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring motion-reduce:transition-none',
+            error !== undefined ? 'border-danger' : 'border-input hover:border-border-strong',
+          )}
         >
           {selected ? <CardDot color={selected.color} /> : null}
           <span
@@ -227,7 +262,9 @@ function CardSelect({ cards, value, allowNone, onChange }: CardSelectProps) {
               selected ? 'text-foreground' : 'text-foreground-muted',
             )}
           >
-            <SelectPrimitive.Value>{selected ? selected.name : t('noCard')}</SelectPrimitive.Value>
+            <SelectPrimitive.Value placeholder={t('cardPlaceholder')}>
+              {selected?.name ?? t('noCard')}
+            </SelectPrimitive.Value>
           </span>
           <SelectPrimitive.Icon asChild>
             <ChevronDown aria-hidden className="size-icon-sm shrink-0 text-foreground-muted" />
@@ -260,6 +297,11 @@ function CardSelect({ cards, value, allowNone, onChange }: CardSelectProps) {
           </SelectPrimitive.Content>
         </SelectPrimitive.Portal>
       </SelectPrimitive.Root>
+      {error !== undefined ? (
+        <span id={errorId} role="alert" className="text-body text-danger">
+          {error}
+        </span>
+      ) : null}
     </div>
   )
 }

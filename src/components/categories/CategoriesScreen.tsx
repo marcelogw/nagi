@@ -10,6 +10,7 @@ import {
 import { changedFields } from '@/domain/changes'
 import type { Category, CategoryId } from '@/domain/entities'
 import { useDragReorder } from '@/hooks/use-drag-reorder'
+import { useReportStaleWrite } from '@/hooks/use-report-stale-write'
 import { useCatalogStore } from '@/stores/catalog-store'
 import {
   CategoryFormDialog,
@@ -40,6 +41,7 @@ const BLANK_CATEGORY: CategoryFormValues = {
  */
 export function CategoriesScreen() {
   const t = useTranslations('categories.screen')
+  const reportStaleWrite = useReportStaleWrite()
 
   const categories = useCatalogStore((state) => state.categories)
   const createCategory = useCatalogStore((state) => state.createCategory)
@@ -64,7 +66,8 @@ export function CategoriesScreen() {
   function closeForm() {
     setFormTarget(null)
     const trigger = formTriggerRef.current
-    setTimeout(() => trigger?.focus(), 0)
+    // The row may have gone with a category another tab deleted.
+    setTimeout(() => (trigger?.isConnected ? trigger : newCategoryButtonRef.current)?.focus(), 0)
   }
 
   // Deleting a category unmounts its row synchronously — the same click that
@@ -127,13 +130,20 @@ export function CategoriesScreen() {
       if (error instanceof DuplicateCategoryIdError) setNameErrorKind('taken')
       else if (error instanceof CategoryInUseError) setTypeInUse(true)
       else if (error instanceof InvalidCategoryIdError) setNameErrorKind('invalid')
-      else throw error
+      else {
+        reportStaleWrite(error)
+        closeForm()
+      }
     }
   }
 
   function handleDeleteConfirm() {
     if (!deleteTarget) return
-    deleteCategory(deleteTarget.id)
+    try {
+      deleteCategory(deleteTarget.id)
+    } catch (error) {
+      reportStaleWrite(error)
+    }
     setDeleteTarget(null)
     // The row (and its edit/delete buttons) that triggered this dialog is
     // already gone by the time Radix's own close-focus handling runs, so its

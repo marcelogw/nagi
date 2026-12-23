@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import { render, screen, waitFor, within } from '@/test/render'
 import { DEFAULT_CATEGORIES } from '@/domain/categories'
 import { SYSTEM_CATEGORY_IDS, type CategoryId } from '@/domain/entities'
+import { useToastStore } from '@/stores/toast-store'
 import { useCatalogStore } from '@/stores/catalog-store'
 import { useLedgerStore } from '@/stores/ledger-store'
 import { CategoriesScreen } from './CategoriesScreen'
@@ -75,6 +76,25 @@ describe('CategoriesScreen', () => {
     expect(updated?.customLabel).toBe('Supermarket')
     expect(screen.getByTestId('category-row-groceries')).toHaveTextContent('Supermarket')
   })
+
+  it.each(['edit', 'delete'])(
+    'says so when another tab deleted the category: %s',
+    async (action) => {
+      const { user } = render(<CategoriesScreen />)
+
+      await user.click(screen.getByTestId(`category-${action}-groceries`))
+      useCatalogStore.getState().deleteCategory('groceries' as CategoryId)
+      if (action === 'edit') await user.type(screen.getByTestId('category-name'), ' 2')
+      await user.click(
+        screen.getByTestId(action === 'edit' ? 'category-form-submit' : 'delete-category-confirm'),
+      )
+
+      await waitFor(() => expect(screen.getByTestId('category-new')).toHaveFocus())
+      expect(useToastStore.getState().toasts.at(-1)?.message).toBe(
+        'This item was changed or removed in another tab',
+      )
+    },
+  )
 
   it('saves only what was changed, keeping what another tab changed meanwhile', async () => {
     const { user } = render(<CategoriesScreen />)

@@ -210,6 +210,8 @@
       "summaryNote": "· Com nota",
       "cardLabel": "Cartão",
       "noCard": "Sem cartão",
+      "cardPlaceholder": "Escolha um cartão",
+      "cardGone": "Este cartão foi removido em outra aba. Escolha outro.",
       "paymentLabel": "Pagamento",
       "paymentUpfront": "À vista",
       "paymentInstallments": "Parcelado",
@@ -250,7 +252,9 @@
     "cancel": "Cancelar",
     "skipped": "{name}: {month} pulado",
     "skippedDescription": "Os outros meses continuam.",
-    "undo": "Desfazer"
+    "undo": "Desfazer",
+    "undoRefused": "Não deu para trazer {name} de volta em {month}",
+    "undoRefusedDescription": "O cartão ou a categoria que ele usava nesse mês não existe mais."
   },
   "entryDelete": {
     "title": "Excluir lançamento?",
@@ -258,6 +262,10 @@
     "installmentMessage": "Isso remove “{name}” e as suas {count} parcelas, em todos os meses. Não dá para desfazer depois.",
     "cancel": "Cancelar",
     "confirm": "Excluir"
+  },
+  "staleWrite": {
+    "message": "Este item foi alterado ou removido em outra aba",
+    "description": "Nada mudou por aqui."
   },
   "toast": {
     "label": "Notificação",

@@ -1,4 +1,4 @@
-import { useId, useMemo, useState, type FormEvent } from 'react'
+import { useId, useMemo, useRef, useState, type FormEvent } from 'react'
 import {
   ArrowDownLeft,
   ArrowUpRight,
@@ -20,8 +20,9 @@ import { SegmentedControl, type SegmentedOption } from '@/components/forms/Segme
 import { ConfirmAction, ConfirmDialog } from '@/components/overlays/ConfirmDialog'
 import { ModalSheet } from '@/components/overlays/ModalSheet'
 import { Button } from '@/components/ui/button'
+import { CardNotFoundError } from '@/domain/creditCards'
 import { dayOfMonth, monthOfDate, today } from '@/domain/date'
-import type { CategoryType } from '@/domain/entities'
+import type { CardId, CategoryType } from '@/domain/entities'
 import {
   conversionOf,
   endMonthOptions,
@@ -42,8 +43,10 @@ import {
   lastInstallmentMonth,
   rewritesPastMonths,
 } from '@/domain/installments'
+import { CategoryNotFoundError } from '@/domain/categories'
 import { currentMonth, effectiveHorizon, nextMonth, type Month } from '@/domain/month'
 import type { RecurrenceOccurrence } from '@/domain/recurrence'
+import { useReportStaleWrite } from '@/hooks/use-report-stale-write'
 import { useFormatters } from '@/i18n/formatters'
 import { cn } from '@/lib/utils'
 import { useCatalogStore } from '@/stores/catalog-store'
@@ -66,6 +69,8 @@ type EntryFormDialogProps = {
   month: Month
   /** What is being edited. Absent: a new entry. */
   target?: EditTarget
+  /** Where focus goes on close when the row that opened the form is gone. */
+  fallbackFocus?: () => HTMLElement | null
 }
 
 /**
@@ -90,7 +95,13 @@ type EntryFormDialogProps = {
  * The dialog closes itself after a save. Its values are read from `target`
  * each time it opens, so one instance serves every row of a screen.
  */
-export function EntryFormDialog({ open, onOpenChange, month, target }: EntryFormDialogProps) {
+export function EntryFormDialog({
+  open,
+  onOpenChange,
+  month,
+  target,
+  fallbackFocus,
+}: EntryFormDialogProps) {
   const t = useTranslations('entryForm')
   const formId = useId()
 
@@ -100,6 +111,7 @@ export function EntryFormDialog({ open, onOpenChange, month, target }: EntryForm
       onOpenChange={onOpenChange}
       title={target === undefined ? t('createTitle') : t('editTitle')}
       description={t('description')}
+      fallbackFocus={fallbackFocus}
       data-testid="entry-form"
       footer={
         <>
@@ -169,6 +181,12 @@ function EntryForm({ formId, month, target, onSaved }: EntryFormProps) {
   const [submitted, setSubmitted] = useState(false)
   const [scopePlan, setScopePlan] = useState<RuleEditPlan | null>(null)
   const [pastPlan, setPastPlan] = useState<InstallmentEditPlan | null>(null)
+  // The card a save was refused over: another tab deleted it.
+  const [goneCardId, setGoneCardId] = useState<CardId | null>(null)
+  const [detailsOpen, setDetailsOpen] = useState(false)
+  // The form stays clickable while it animates out: a second click must not save twice.
+  const savedRef = useRef(false)
+  const reportStaleWrite = useReportStaleWrite()
 
   const occurrence = occurrenceOf(target)
   const ruleMonth = occurrence?.month
@@ -177,6 +195,11 @@ function EntryForm({ formId, month, target, onSaved }: EntryFormProps) {
     [values, categories, ruleMonth],
   )
   const errors: EntryFormErrors = submitted && !result.ok ? result.errors : {}
+  const cardGone =
+    values.type === 'expense' &&
+    goneCardId !== null &&
+    values.cardId === goneCardId &&
+    !cards.some((card) => card.id === goneCardId)
   const conversion = conversionOf(target, values.repeat)
   // Editing a month of an installment plan edits the plan, which stays one.
   const editsPlan = target?.kind === 'expense' && target.row.source === 'installment'
@@ -198,9 +221,32 @@ function EntryForm({ formId, month, target, onSaved }: EntryFormProps) {
    * After a refused save, focus goes to the first field in error — the errors
    * render on this submit, so the lookup waits for the next frame.
    */
-  function focusFirstInvalid(form: EventTarget) {
-    if (!(form instanceof HTMLFormElement)) return
-    requestAnimationFrame(() => form.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus())
+  function focusFirstInvalid() {
+    requestAnimationFrame(() =>
+      document.getElementById(formId)?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus(),
+    )
+  }
+
+  /**
+   * Runs the plan and closes the form, also when what it edits is gone. A
+   * chosen card or category that is gone keeps the form open instead, with the
+   * field in error: the rest of what was typed can still be saved.
+   */
+  function save(plan: SavePlan, scope?: EditScope) {
+    try {
+      runSavePlan(plan, scope)
+    } catch (error) {
+      if (error instanceof CardNotFoundError) {
+        setGoneCardId(values.cardId)
+        setDetailsOpen(true)
+        return focusFirstInvalid()
+      }
+      // `validateEntryForm` reads the live categories, so it is already in error.
+      if (error instanceof CategoryNotFoundError) return focusFirstInvalid()
+      reportStaleWrite(error)
+    }
+    savedRef.current = true
+    onSaved()
   }
 
   function update(changes: Partial<EntryFormValues>) {
@@ -209,8 +255,10 @@ function EntryForm({ formId, month, target, onSaved }: EntryFormProps) {
 
   function handleSubmit(event: FormEvent) {
     event.preventDefault()
+    if (savedRef.current) return
     setSubmitted(true)
-    if (!result.ok) return focusFirstInvalid(event.currentTarget)
+    if (cardGone) setDetailsOpen(true)
+    if (!result.ok || cardGone) return focusFirstInvalid()
     const plan = planSave(target, result.entry)
     if (plan === null) return onSaved()
     if (plan.action === 'editRule' && plan.scope === 'ask') return setScopePlan(plan)
@@ -220,15 +268,13 @@ function EntryForm({ formId, month, target, onSaved }: EntryFormProps) {
     ) {
       return setPastPlan(plan)
     }
-    runSavePlan(plan)
-    onSaved()
+    save(plan)
   }
 
   function confirmPast() {
     if (pastPlan === null) return
-    runSavePlan(pastPlan)
     setPastPlan(null)
-    onSaved()
+    save(pastPlan)
   }
 
   /** "12 × R$ 200,00 = R$ 2.400,00. Última em nov 2027." — once there is an amount and a date. */
@@ -253,9 +299,8 @@ function EntryForm({ formId, month, target, onSaved }: EntryFormProps) {
 
   function answerScope(scope: EditScope) {
     if (scopePlan === null) return
-    runSavePlan(scopePlan, scope)
     setScopePlan(null)
-    onSaved()
+    save(scopePlan, scope)
   }
 
   const typeOptions: SegmentedOption<CategoryType>[] = [
@@ -441,6 +486,9 @@ function EntryForm({ formId, month, target, onSaved }: EntryFormProps) {
         payment={values.payment}
         installmentCount={values.installmentCount}
         plan={editsPlan}
+        open={detailsOpen}
+        onOpenChange={setDetailsOpen}
+        cardError={cardGone ? t('details.cardGone') : undefined}
         onCardChange={(cardId) => update({ cardId })}
         onDescriptionChange={(description) => update({ description })}
         onPaymentChange={(payment) => update({ payment })}

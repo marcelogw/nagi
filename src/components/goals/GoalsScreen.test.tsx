@@ -473,15 +473,16 @@ describe('GoalsScreen', () => {
       )
       await user.click(screen.getByRole('button', { name: 'R$250.00' }))
       const before = useLedgerStore.getState().savingsEntries
-      const { toasts } = useToastStore.getState()
       act(() => {
         usePlanningStore.setState({ goals: [] })
       })
       await user.click(screen.getByTestId('contribution-save'))
 
-      expect(screen.getByRole('dialog')).toBeInTheDocument()
+      await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
       expect(useLedgerStore.getState().savingsEntries).toBe(before)
-      expect(useToastStore.getState().toasts).toBe(toasts)
+      expect(useToastStore.getState().toasts.at(-1)?.message).toBe(
+        messagesFor('en').staleWrite.message,
+      )
     })
 
     it('opens from the list row too', async () => {

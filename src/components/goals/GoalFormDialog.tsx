@@ -19,6 +19,7 @@ import {
   type GoalFormValues,
 } from '@/domain/goal-form'
 import { currentMonth, type Month } from '@/domain/month'
+import { useReportStaleWrite } from '@/hooks/use-report-stale-write'
 import { useFormatters } from '@/i18n/formatters'
 import { cn } from '@/lib/utils'
 import { usePlanningStore } from '@/stores/planning-store'
@@ -148,6 +149,7 @@ function GoalForm({ formId, goal, nameRef, deadlineRef, onIconChange, onSaved }:
   const createGoal = usePlanningStore((state) => state.createGoal)
   const updateGoal = usePlanningStore((state) => state.updateGoal)
   const showToast = useToastStore((state) => state.show)
+  const reportStaleWrite = useReportStaleWrite()
   const month = currentMonth()
 
   const [values, setValues] = useState<GoalFormValues>(() => goalFormValuesOf(goal, month))
@@ -175,8 +177,13 @@ function GoalForm({ formId, goal, nameRef, deadlineRef, onIconChange, onSaved }:
       showToast({ message: t('toast.created'), icon: CheckCircle2 })
     } else {
       const { name, icon, targetAmount, deadline } = goal
-      updateGoal(goal.id, changedFields({ name, icon, targetAmount, deadline }, result.draft))
-      showToast({ message: t('toast.updated'), icon: CheckCircle2 })
+      const changes = changedFields({ name, icon, targetAmount, deadline }, result.draft)
+      try {
+        updateGoal(goal.id, changes)
+        showToast({ message: t('toast.updated'), icon: CheckCircle2 })
+      } catch (error) {
+        reportStaleWrite(error)
+      }
     }
     onSaved()
   }

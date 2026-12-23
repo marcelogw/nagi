@@ -54,7 +54,8 @@ export function DeleteCardDialog({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open])
 
-  const canDelete = otherCards.length > 0 && reassignTo !== undefined
+  // Another tab may delete the chosen card while the dialog is open.
+  const target = otherCards.find((card) => card.id === reassignTo)?.id
 
   return (
     <AlertDialog open={open} onOpenChange={onOpenChange}>
@@ -80,7 +81,7 @@ export function DeleteCardDialog({
             >
               {t('reassignLabel')}
             </label>
-            <Select value={reassignTo} onValueChange={(value) => setReassignTo(value as CardId)}>
+            <Select value={target ?? ''} onValueChange={(value) => setReassignTo(value as CardId)}>
               <SelectTrigger
                 id="card-reassign"
                 data-testid="card-reassign-select"
@@ -108,11 +109,11 @@ export function DeleteCardDialog({
             variant="destructive"
             size="lg"
             data-testid="delete-card-confirm"
-            disabled={!canDelete}
+            disabled={target === undefined}
             onClick={() => {
-              if (!reassignTo) return
+              if (target === undefined) return
               confirmedRef.current = true
-              onConfirm(reassignTo)
+              onConfirm(target)
             }}
           >
             {t('confirm')}

@@ -210,6 +210,8 @@
       "summaryNote": "· With a note",
       "cardLabel": "Card",
       "noCard": "No card",
+      "cardPlaceholder": "Choose a card",
+      "cardGone": "This card was removed in another tab. Choose another.",
       "paymentLabel": "Payment",
       "paymentUpfront": "Paid in full",
       "paymentInstallments": "In installments",
@@ -250,7 +252,9 @@
     "cancel": "Cancel",
     "skipped": "{name} skipped in {month}",
     "skippedDescription": "The other months carry on.",
-    "undo": "Undo"
+    "undo": "Undo",
+    "undoRefused": "Couldn't bring {name} back in {month}",
+    "undoRefusedDescription": "The card or category it used that month no longer exists."
   },
   "entryDelete": {
     "title": "Delete entry?",
@@ -258,6 +262,10 @@
     "installmentMessage": "This removes “{name}” and all {count} of its installments, in every month. It can't be undone afterwards.",
     "cancel": "Cancel",
     "confirm": "Delete"
+  },
+  "staleWrite": {
+    "message": "This item was changed or removed in another tab",
+    "description": "Nothing was changed here."
   },
   "toast": {
     "label": "Notification",

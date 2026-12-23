@@ -15,7 +15,9 @@ import {
 } from '@/domain/contribution'
 import { today } from '@/domain/date'
 import type { Goal, SavingsEntry } from '@/domain/entities'
+import { requireGoal } from '@/domain/goals'
 import type { GoalView } from '@/domain/goal-list'
+import { useReportStaleWrite } from '@/hooks/use-report-stale-write'
 import { useFormatters } from '@/i18n/formatters'
 import { useCatalogStore } from '@/stores/catalog-store'
 import { useLedgerStore } from '@/stores/ledger-store'
@@ -154,6 +156,7 @@ function ContributionForm({
   const categories = useCatalogStore((state) => state.categories)
   const createSavingsEntry = useLedgerStore((state) => state.createSavingsEntry)
   const showToast = useToastStore((state) => state.show)
+  const reportStaleWrite = useReportStaleWrite()
 
   // Read once, as the form opens: the entry this save adds must not move the prefill.
   const [values, setValues] = useState<ContributionValues>(() =>
@@ -187,11 +190,16 @@ function ContributionForm({
     // The date is read again at save time: a form left open past midnight saves today.
     const saved = validateContribution(values, goal, categories, today())
     if (!saved.ok) return
-    // Another tab may have deleted the goal since the form opened. Nothing is
-    // drawn to say so (`docs/decisions.md`, "Open tabs read again what another one writes").
-    if (!usePlanningStore.getState().goals.some(({ id }) => id === goal.id)) return
     savedRef.current = true
-    createSavingsEntry(saved.draft)
+    try {
+      // The store only refuses a goal no other entry names, and another tab's
+      // deletion reaches the goals and the entries one after the other.
+      requireGoal(usePlanningStore.getState().goals, goal.id)
+      createSavingsEntry(saved.draft)
+    } catch (error) {
+      reportStaleWrite(error)
+      return onSaved()
+    }
     const amount = format.currency(saved.draft.amount)
     showToast({
       message: saved.draft.location
