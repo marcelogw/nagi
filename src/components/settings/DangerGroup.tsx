@@ -39,8 +39,8 @@ export function DangerGroup() {
     setOpen(true)
   }
 
-  // The dialog has no trigger of its own, so Radix has nowhere to return focus
-  // to. A row that has nothing left to delete is disabled and cannot take it.
+  // A row that has nothing left to delete is disabled and cannot take the focus
+  // back, so where it goes is decided here.
   function returnFocus() {
     const row = scope === 'all' ? allRow.current : yearRow.current
     const target = row && !row.disabled ? row : group.current

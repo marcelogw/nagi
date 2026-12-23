@@ -31,12 +31,9 @@ export function DeleteCategoryDialog({
 }: DeleteCategoryDialogProps) {
   const t = useTranslations('categories.delete')
 
-  // Cancel leaves the row that opened this dialog in place, so Radix's
-  // default close behaviour — restore focus to that trigger — is correct
-  // and left alone. Confirm removes that same row, so the same restore
-  // always lands on a detached node and silently drops focus to <body>;
-  // `onConfirm` is expected to send focus somewhere real itself, and this
-  // flag is only what stops Radix from undoing that right afterwards.
+  // Cancel leaves the row that opened this dialog in place, and the overlay
+  // gives it the focus back. Confirm removes that row: `onConfirm` sends the
+  // focus somewhere real itself, and this flag keeps the overlay out of it.
   const confirmedRef = useRef(false)
 
   return (

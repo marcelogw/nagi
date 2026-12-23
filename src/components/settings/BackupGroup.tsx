@@ -70,8 +70,8 @@ export function BackupGroup() {
     showToast({ message: t('undoFailed'), description: t('undoFailedHint'), icon: TriangleAlert })
   }
 
-  // The dialog has no trigger of its own, so Radix has nowhere to return focus
-  // to: however it closes, the button that began the import gets it back.
+  // The file picker opened this dialog, not a button the overlay could remember:
+  // however it closes, the button that began the import gets the focus.
   function handleConfirmingChange(open: boolean) {
     setConfirming(open)
     if (!open) setTimeout(() => importButton.current?.focus(), 0)

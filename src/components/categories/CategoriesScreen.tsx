@@ -56,12 +56,8 @@ export function CategoriesScreen() {
   const [typeInUse, setTypeInUse] = useState(false)
   const newCategoryButtonRef = useRef<HTMLButtonElement>(null)
 
-  // Radix's own default close-focus restore turned out not to fire
-  // reliably for this Dialog even in a real browser (verified: cancelling
-  // an edit left focus on <body>, not the "Edit" button that opened it) —
-  // captured explicitly instead, at the moment the dialog opens, and
-  // restored on every close path (cancel, Escape, outside click, and a
-  // successful submit, none of which go through the same code path).
+  // The overlay gives the focus back once its exit animation has played. This
+  // does it at once, and knows where to go when the opener is gone.
   const formTriggerRef = useRef<HTMLElement | null>(null)
   function closeForm() {
     setFormTarget(null)

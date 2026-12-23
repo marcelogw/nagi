@@ -23,6 +23,10 @@ export function useFocusReturn(fallback?: () => HTMLElement | null) {
     giveBack(event: Event) {
       if (event.defaultPrevented) return
       event.preventDefault()
+      // The exit animation has played by now, and the reader may have moved on
+      // to something else. Lost focus sits on what is left around the opener.
+      const active = document.activeElement
+      if (active && active !== document.body && !active.contains(opener.current)) return
       if (opener.current?.isConnected) opener.current.focus()
       // The fallback may be far from where the reader was: the page stays put.
       else fallback?.()?.focus({ preventScroll: true })
